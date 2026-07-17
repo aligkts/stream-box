@@ -1,0 +1,7 @@
+# Copy to key.properties in the project root (never commit key.properties or the .keystore).
+# Paths are relative to the repo root.
+
+storeFile=androidApp/streambox-release.keystore
+storePassword=REPLACE_ME
+keyAlias=streambox
+keyPassword=REPLACE_ME

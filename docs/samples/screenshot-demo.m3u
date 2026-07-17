@@ -1,0 +1,20 @@
+#EXTM3U
+# StreamBox screenshot demo — public legal HLS samples only (not hosted by StreamBox).
+# Import via Add Source → M3U (URL in docs/STORE.md).
+
+#EXTINF:-1 group-title="News",Morning Briefing
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 group-title="News",World Desk
+https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8
+#EXTINF:-1 group-title="Movies",Classic Film
+https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8
+#EXTINF:-1 group-title="Movies",Open Movie
+https://bitdash-a.akamaihd.net/content/MI201109210084_1/m3u8s/f08e80da-bf1d-4e3d-9689-95a0e9b5a8fc.m3u8
+#EXTINF:-1 group-title="Nature",Forest Loop
+https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8
+#EXTINF:-1 group-title="Nature",Ocean View
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8
+#EXTINF:-1 group-title="Sports",Arena Demo
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 group-title="Kids",Story Time
+https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8

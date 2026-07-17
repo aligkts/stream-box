@@ -33,30 +33,79 @@ StreamBox plays media playlists you provide. Add an M3U URL or XTREAM Codes cred
 - Android: INTERNET; possibly FOREGROUND_SERVICE only if background play is added later (not v1)
 - iOS: network; ATS exceptions only if justified for HTTP streams
 
-## Screenshot checklist (capture from final UI)
+## Screenshot demo playlist (legal public HLS)
 
-Phone frames (6.7" / 6.1" Android + 6.7" iPhone):
+File in repo: [`docs/samples/screenshot-demo.m3u`](samples/screenshot-demo.m3u)  
+Channels use neutral names (News / Movies / Nature / …). Streams are public test HLS only — StreamBox does not host them.
 
-1. Onboarding — brand + disclaimer
-2. Home empty state — “Add Source”
-3. Add Source — M3U tab filled
-4. Channel list — categories + search
-5. Player — live playback (use a legal test stream)
-6. Favorites — at least one starred channel
-7. Settings — privacy row visible
+**Import URL (after this file is on `main`):**
 
-Do **not** show third-party logos as if StreamBox owns the content.
+```
+https://raw.githubusercontent.com/aligkts/stream-box/main/docs/samples/screenshot-demo.m3u
+```
+
+**Local fallback (same Wi‑Fi as device):**
+
+```bash
+cd docs/samples && python3 -m http.server 8765
+# Phone: http://<your-lan-ip>:8765/screenshot-demo.m3u
+# Android emulator: http://10.0.2.2:8765/screenshot-demo.m3u
+```
+
+Do **not** show third-party logos as if StreamBox owns the content. This sample has no `tvg-logo` entries on purpose.
+
+### Capture order (7 screens) — exact UI state
+
+Use **EN** locale for App Store / Play primary listing. Status bar: full time, full battery, wifi (hide notifications). Light / dark: stick to the app’s dark theme.
+
+| # | Screen | App state before capture | What must be visible | Avoid |
+|---|--------|--------------------------|----------------------|--------|
+| **1** | **Onboarding** | Fresh install / clear app data so onboarding shows. Do **not** tap Continue yet. | Brand (StreamBox), headline, disclaimer / legal framing, primary CTA | Any playlist already loaded; system dialogs |
+| **2** | **Home — empty** | Finish onboarding. **No** playlists imported yet. | Empty state + clear **Add Source** affordance | Demo playlist already on Home |
+| **3** | **Add Source — M3U** | From empty Home → Add Source. Stay on **M3U** tab. Paste the import URL above into the URL field. **Do not** tap Import yet (or wait until after shot #3). | M3U tab selected, URL field filled with the raw GitHub (or local) URL, Import enabled | XTREAM tab; password fields; error snackbars |
+| **4** | **Channel list** | Import the demo playlist. Open it from Home. Optionally filter group **Movies** or leave **All**. Search field empty (or type nothing). | Category/group chips + a scrollable list of neutral channel names | Search keyboard open; empty list; real IPTV brand names |
+| **5** | **Player** | Tap **Classic Film** or **Open Movie**. Wait until video is playing (not buffering spinner). Controls visible briefly if needed, then capture with title readable. | Playing video, channel title, play/pause chrome | Buffering forever; error retry; third-party watermark that looks like StreamBox content |
+| **6** | **Favorites** | From channel list, star **Morning Briefing** + **Classic Film** (at least one). Open Favorites tab/screen. | ≥1 favorited channel row | Empty favorites; paywall (soft launch has paywall off) |
+| **7** | **Settings** | Open Settings. Scroll so **SUPPORT** (or Privacy / About) is in frame. No status pill needed. | Privacy row (and preferably About / version) visible | Dialogs open; “cache cleared” toast covering UI |
+
+**Suggested shoot path:** #1 → #2 → #3 → Import → #4 → #5 → back → favorite → #6 → #7.
+
+Phone frames: 6.7" / 6.1" Android + 6.7" iPhone (capture native screenshots, frame later in Play / ASC).
 
 ## Soft launch / closed testing
+
+### Android — release signing (one-time)
+
+Repo already wires signing when `key.properties` exists. **You only create the keystore and fill passwords.**
+
+```bash
+cd /Users/aligoktas/GeneralProjects/stream-box
+
+# 1) Create keystore (save passwords in a password manager — losing them blocks updates)
+keytool -genkeypair -v \
+  -keystore androidApp/streambox-release.keystore \
+  -alias streambox \
+  -keyalg RSA -keysize 2048 -validity 10000
+
+# 2) Copy example → real file (gitignored)
+cp key.properties.example key.properties
+# Edit key.properties: set storePassword + keyPassword to what you just chose
+
+# 3) Build Play upload
+./gradlew :androidApp:bundleRelease
+# Output: androidApp/build/outputs/bundle/release/androidApp-release.aab
+```
+
+Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`).
 
 ### Android — Internal testing
 
 ```bash
-./gradlew :androidApp:assembleRelease   # or bundleRelease for Play
+./gradlew :androidApp:bundleRelease
 ```
 
 1. Play Console → Internal testing track
-2. Upload AAB/APK
+2. Upload AAB
 3. Add testers by email / Google Group
 4. Share opt-in link
 

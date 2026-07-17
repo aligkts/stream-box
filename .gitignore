@@ -1,0 +1,63 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.fleet/
+.vscode/
+!.vscode/extensions.json
+
+# Gradle / Kotlin
+.gradle/
+.kotlin/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+*.hprof
+
+# Android
+*.apk
+*.aab
+*.ap_
+*.dex
+captures/
+.externalNativeBuild/
+.cxx/
+*.keystore
+*.jks
+key.properties
+**/google-services.json.bak
+
+# iOS / Xcode
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.moved-aside
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.mobileprovision
+*.p12
+iosApp/iosApp.xcodeproj/project.xcworkspace/xcuserdata/
+iosApp/iosApp.xcodeproj/xcuserdata/
+shared/build/xcode-frameworks/
+shared/build/bin/
+
+# Compose / SQLDelight generated (under build/ — kept for clarity)
+**/generated/
+
+# Logs & temp
+*.log
+.tmp-*
+*.swp
+*~
+
+# Cursor local state (keep .cursor/rules in repo)
+.cursor/*
+!.cursor/rules/
+!.cursor/rules/**

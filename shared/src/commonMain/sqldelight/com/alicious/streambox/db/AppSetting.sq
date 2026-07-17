@@ -1,0 +1,8 @@
+select:
+SELECT value
+FROM app_setting
+WHERE key = ?;
+
+upsert:
+INSERT OR REPLACE INTO app_setting(key, value)
+VALUES (?, ?);

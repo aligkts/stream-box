@@ -1,0 +1,33 @@
+---
+description: StreamBox core agent rules — always read docs first
+alwaysApply: true
+---
+
+# StreamBox Agent Rules
+
+## Before coding
+
+1. Read `docs/PRD.md`, `docs/ARCHITECTURE.md`, and the current phase in `docs/ROADMAP.md`.
+2. Implement only the active ROADMAP item(s) requested in the chat.
+3. Do not add EPG, VOD/series, backend, or sync unless ROADMAP explicitly opens them.
+
+## Stack locks
+
+- Compose Multiplatform (Android + iOS)
+- Package: `com.alicious.streambox`
+- Koin, Ktor, SQLDelight, ExoPlayer/AVPlayer via expect/actual
+- Single branch: `main` (fast iteration; no drive-by refactors)
+
+## Token efficiency
+
+- Prefer editing existing files over new abstractions
+- No parallel agents on overlapping files
+- No unsolicited markdown docs beyond `docs/`
+- Match existing project structure; don't invent a second architecture
+
+## Product invariants
+
+- App never hosts content; users supply M3U/XTREAM
+- Unlimited playlists; monetize favorites/categories later after analytics
+- EN primary, TR secondary
+- Dark streaming UI; follow `docs/DESIGN_BRIEF.md` / Figma when available

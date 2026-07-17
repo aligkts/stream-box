@@ -1,0 +1,229 @@
+package com.alicious.streambox
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.alicious.streambox.presentation.components.BottomNavBar
+import com.alicious.streambox.presentation.components.MainTab
+import com.alicious.streambox.presentation.screens.about.AboutScreen
+import com.alicious.streambox.presentation.screens.addsource.AddSourceScreen
+import com.alicious.streambox.presentation.screens.addsource.AddSourceTab
+import com.alicious.streambox.presentation.screens.channels.ChannelsScreen
+import com.alicious.streambox.presentation.screens.favorites.FavoritesScreen
+import com.alicious.streambox.presentation.screens.home.HomeScreen
+import com.alicious.streambox.presentation.screens.main.MainViewModel
+import com.alicious.streambox.presentation.screens.onboarding.OnboardingScreen
+import com.alicious.streambox.presentation.screens.paywall.PaywallScreen
+import com.alicious.streambox.presentation.screens.player.PlayerScreen
+import com.alicious.streambox.presentation.screens.privacy.PrivacyScreen
+import com.alicious.streambox.presentation.screens.settings.SettingsScreen
+import com.alicious.streambox.presentation.theme.StreamBoxColors
+import com.alicious.streambox.presentation.theme.StreamBoxTheme
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import com.alicious.streambox.resources.Res
+import com.alicious.streambox.resources.nav_favorites
+import com.alicious.streambox.resources.nav_home
+import com.alicious.streambox.resources.nav_settings
+
+@Serializable
+data object MainDestination
+
+@Serializable
+data object OnboardingDestination
+
+@Serializable
+data object PrivacyDestination
+
+@Serializable
+data object AboutDestination
+
+@Serializable
+data object PaywallDestination
+
+@Serializable
+data class AddSourceDestination(val tab: String = "m3u")
+
+@Serializable
+data class ChannelsDestination(val playlistId: String)
+
+@Serializable
+data class PlayerDestination(val channelId: String)
+
+@Composable
+fun App() {
+    StreamBoxTheme {
+        val mainViewModel: MainViewModel = koinViewModel()
+        val onboardingCompleted by mainViewModel.onboardingCompleted.collectAsStateWithLifecycle()
+        var startDestination by remember { mutableStateOf<Any?>(null) }
+
+        LaunchedEffect(onboardingCompleted) {
+            if (onboardingCompleted != null && startDestination == null) {
+                startDestination = if (onboardingCompleted == true) {
+                    MainDestination
+                } else {
+                    OnboardingDestination
+                }
+            }
+        }
+
+        if (startDestination == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(StreamBoxColors.Bg),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = StreamBoxColors.Teal)
+            }
+            return@StreamBoxTheme
+        }
+
+        val navController = rememberNavController()
+        NavHost(
+            navController = navController,
+            startDestination = startDestination!!,
+        ) {
+            composable<OnboardingDestination> {
+                OnboardingScreen(
+                    onAddPlaylist = {
+                        mainViewModel.completeOnboarding()
+                        navController.navigate(AddSourceDestination("m3u")) {
+                            popUpTo(OnboardingDestination) { inclusive = true }
+                        }
+                    },
+                    onAddXtream = {
+                        mainViewModel.completeOnboarding()
+                        navController.navigate(AddSourceDestination("xtream")) {
+                            popUpTo(OnboardingDestination) { inclusive = true }
+                        }
+                    },
+                )
+            }
+            composable<MainDestination> {
+                val tab by mainViewModel.tab.collectAsStateWithLifecycle()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(StreamBoxColors.Bg)
+                        .statusBarsPadding(),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        when (tab) {
+                            MainTab.Home -> HomeScreen(
+                                onAddPlaylist = {
+                                    navController.navigate(AddSourceDestination("m3u"))
+                                },
+                                onOpenPlaylist = { id ->
+                                    navController.navigate(ChannelsDestination(id))
+                                },
+                            )
+                            MainTab.Favorites -> FavoritesScreen(
+                                onPlayChannel = { id ->
+                                    navController.navigate(PlayerDestination(id))
+                                },
+                                onOpenPaywall = {
+                                    navController.navigate(PaywallDestination)
+                                },
+                            )
+                            MainTab.Settings -> SettingsScreen(
+                                onOpenPrivacy = {
+                                    navController.navigate(PrivacyDestination)
+                                },
+                                onOpenAbout = {
+                                    navController.navigate(AboutDestination)
+                                },
+                            )
+                        }
+                    }
+                    BottomNavBar(
+                        active = tab,
+                        onHome = { mainViewModel.selectTab(MainTab.Home) },
+                        onFavorites = { mainViewModel.selectTab(MainTab.Favorites) },
+                        onSettings = { mainViewModel.selectTab(MainTab.Settings) },
+                        homeLabel = stringResource(Res.string.nav_home),
+                        favoritesLabel = stringResource(Res.string.nav_favorites),
+                        settingsLabel = stringResource(Res.string.nav_settings),
+                    )
+                }
+            }
+            composable<AddSourceDestination> { entry ->
+                val route = entry.toRoute<AddSourceDestination>()
+                val initialTab = if (route.tab.equals("xtream", ignoreCase = true)) {
+                    AddSourceTab.XTREAM
+                } else {
+                    AddSourceTab.M3U
+                }
+                AddSourceScreen(
+                    initialTab = initialTab,
+                    onBack = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate(MainDestination)
+                        }
+                    },
+                    onImported = { playlistId ->
+                        mainViewModel.selectTab(MainTab.Home)
+                        navController.navigate(MainDestination) {
+                            launchSingleTop = true
+                        }
+                        navController.navigate(ChannelsDestination(playlistId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable<ChannelsDestination> { entry ->
+                val route = entry.toRoute<ChannelsDestination>()
+                ChannelsScreen(
+                    playlistId = route.playlistId,
+                    onBack = { navController.popBackStack() },
+                    onPlayChannel = { channelId ->
+                        navController.navigate(PlayerDestination(channelId))
+                    },
+                    onOpenPaywall = {
+                        navController.navigate(PaywallDestination)
+                    },
+                )
+            }
+            composable<PlayerDestination> { entry ->
+                val route = entry.toRoute<PlayerDestination>()
+                PlayerScreen(
+                    channelId = route.channelId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable<PrivacyDestination> {
+                PrivacyScreen(
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable<AboutDestination> {
+                AboutScreen(
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable<PaywallDestination> {
+                PaywallScreen(
+                    onBack = { navController.popBackStack() },
+                )
+            }
+        }
+    }
+}

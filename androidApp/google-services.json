@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "745999293687",
+    "project_id": "stream-box-77f8b",
+    "storage_bucket": "stream-box-77f8b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:745999293687:android:99c02ef22ef8b9962ac7f2",
+        "android_client_info": {
+          "package_name": "com.alicious.streambox"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBri23TWa3RR1658_1QFkky44mQjBUUky4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

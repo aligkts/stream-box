@@ -1,0 +1,129 @@
+package com.alicious.streambox.player
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import platform.AVFoundation.AVPlayer
+import platform.AVFoundation.AVPlayerItem
+import platform.AVFoundation.AVPlayerItemStatusFailed
+import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
+import platform.AVFoundation.AVPlayerItemStatusUnknown
+import platform.AVFoundation.AVPlayerTimeControlStatusPlaying
+import platform.AVFoundation.AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
+import platform.AVFoundation.currentItem
+import platform.AVFoundation.muted
+import platform.AVFoundation.pause
+import platform.AVFoundation.play
+import platform.AVFoundation.replaceCurrentItemWithPlayerItem
+import platform.AVFoundation.timeControlStatus
+import platform.Foundation.NSURL
+
+actual class StreamPlayerFactory {
+    actual fun create(): StreamPlayer = IosStreamPlayer()
+}
+
+internal class IosStreamPlayer : StreamPlayer {
+
+    private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
+    override val state: StateFlow<PlaybackState> = _state.asStateFlow()
+
+    val avPlayer: AVPlayer = AVPlayer().also {
+        it.muted = false
+    }
+
+    private var lastUrl: String? = null
+    private var lastUserAgent: String? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var pollJob: Job? = null
+
+    override fun setMedia(url: String, userAgent: String?) {
+        lastUrl = url
+        lastUserAgent = userAgent
+        _state.value = PlaybackState.Buffering
+
+        val nsUrl = NSURL.URLWithString(url)
+        if (nsUrl == null) {
+            _state.value = PlaybackState.Error("Invalid stream URL")
+            return
+        }
+
+        val item = AVPlayerItem(uRL = nsUrl)
+        avPlayer.replaceCurrentItemWithPlayerItem(item)
+        avPlayer.muted = false
+        avPlayer.play()
+        startPolling()
+    }
+
+    override fun play() {
+        avPlayer.play()
+        _state.value = PlaybackState.Playing
+    }
+
+    override fun pause() {
+        avPlayer.pause()
+        _state.value = PlaybackState.Paused
+    }
+
+    override fun togglePlayPause() {
+        if (avPlayer.timeControlStatus == AVPlayerTimeControlStatusPlaying) {
+            pause()
+        } else {
+            play()
+        }
+    }
+
+    override fun setMuted(muted: Boolean) {
+        avPlayer.muted = muted
+    }
+
+    override fun isMuted(): Boolean = avPlayer.muted
+
+    override fun retry() {
+        val url = lastUrl ?: return
+        setMedia(url, lastUserAgent)
+    }
+
+    override fun release() {
+        pollJob?.cancel()
+        avPlayer.pause()
+        avPlayer.replaceCurrentItemWithPlayerItem(null)
+        _state.value = PlaybackState.Idle
+    }
+
+    private fun startPolling() {
+        pollJob?.cancel()
+        pollJob = scope.launch {
+            while (isActive) {
+                updateFromPlayer()
+                delay(250)
+            }
+        }
+    }
+
+    private fun updateFromPlayer() {
+        val item = avPlayer.currentItem
+        when (item?.status) {
+            AVPlayerItemStatusFailed -> {
+                _state.value = PlaybackState.Error(item.error?.localizedDescription)
+            }
+            AVPlayerItemStatusUnknown -> {
+                _state.value = PlaybackState.Buffering
+            }
+            AVPlayerItemStatusReadyToPlay -> {
+                _state.value = when (avPlayer.timeControlStatus) {
+                    AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate -> PlaybackState.Buffering
+                    AVPlayerTimeControlStatusPlaying -> PlaybackState.Playing
+                    else -> PlaybackState.Paused
+                }
+            }
+            else -> Unit
+        }
+    }
+}

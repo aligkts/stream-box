@@ -1,0 +1,231 @@
+package com.alicious.streambox.presentation.screens.addsource
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.alicious.streambox.presentation.components.SegmentedTabs
+import com.alicious.streambox.presentation.components.StreamBoxBackButton
+import com.alicious.streambox.presentation.components.StreamBoxPrimaryButton
+import com.alicious.streambox.presentation.theme.StreamBoxColors
+import com.alicious.streambox.resources.Res
+import com.alicious.streambox.resources.add_source
+import com.alicious.streambox.resources.add_source_subtitle
+import com.alicious.streambox.resources.connect_xtream
+import com.alicious.streambox.resources.hide
+import com.alicious.streambox.resources.import_playlist
+import com.alicious.streambox.resources.m3u_url
+import com.alicious.streambox.resources.name_optional
+import com.alicious.streambox.resources.password
+import com.alicious.streambox.resources.server_url
+import com.alicious.streambox.resources.show
+import com.alicious.streambox.resources.tab_m3u
+import com.alicious.streambox.resources.tab_xtream
+import com.alicious.streambox.resources.user_agent_optional
+import com.alicious.streambox.resources.username
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+
+@Composable
+fun AddSourceScreen(
+    initialTab: AddSourceTab = AddSourceTab.M3U,
+    onBack: () -> Unit,
+    onImported: (playlistId: String) -> Unit,
+    viewModel: AddSourceViewModel = koinViewModel { parametersOf(initialTab) },
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(state.successPlaylistId) {
+        val id = state.successPlaylistId ?: return@LaunchedEffect
+        viewModel.consumeSuccess()
+        onImported(id)
+    }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = StreamBoxColors.Teal,
+        unfocusedBorderColor = StreamBoxColors.Line2,
+        focusedTextColor = StreamBoxColors.Text,
+        unfocusedTextColor = StreamBoxColors.Text,
+        cursorColor = StreamBoxColors.Teal,
+        focusedLabelColor = StreamBoxColors.Muted,
+        unfocusedLabelColor = StreamBoxColors.Muted,
+        focusedContainerColor = StreamBoxColors.Surface2,
+        unfocusedContainerColor = StreamBoxColors.Surface2,
+    )
+
+    val m3uLabel = stringResource(Res.string.tab_m3u)
+    val xtreamLabel = stringResource(Res.string.tab_xtream)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(StreamBoxColors.Bg)
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        StreamBoxBackButton(onClick = onBack)
+
+        Text(
+            text = stringResource(Res.string.add_source),
+            style = MaterialTheme.typography.headlineMedium,
+            color = StreamBoxColors.Text,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(Res.string.add_source_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = StreamBoxColors.Sub,
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+
+        SegmentedTabs(
+            options = listOf(m3uLabel, xtreamLabel),
+            selectedIndex = if (state.tab == AddSourceTab.M3U) 0 else 1,
+            onSelect = { index ->
+                viewModel.onTabChange(if (index == 0) AddSourceTab.M3U else AddSourceTab.XTREAM)
+            },
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+        OutlinedTextField(
+            value = state.name,
+            onValueChange = viewModel::onNameChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(Res.string.name_optional)) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = fieldColors,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        when (state.tab) {
+            AddSourceTab.M3U -> {
+                OutlinedTextField(
+                    value = state.m3uUrl,
+                    onValueChange = viewModel::onM3uUrlChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.m3u_url)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = state.userAgent,
+                    onValueChange = viewModel::onUserAgentChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.user_agent_optional)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                )
+            }
+            AddSourceTab.XTREAM -> {
+                OutlinedTextField(
+                    value = state.xtreamServer,
+                    onValueChange = viewModel::onXtreamServerChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.server_url)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = state.xtreamUsername,
+                    onValueChange = viewModel::onXtreamUsernameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.username)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = state.xtreamPassword,
+                    onValueChange = viewModel::onXtreamPasswordChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.password)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    visualTransformation = if (state.passwordVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        TextButton(onClick = viewModel::togglePasswordVisible) {
+                            Text(
+                                if (state.passwordVisible) stringResource(Res.string.hide)
+                                else stringResource(Res.string.show),
+                            )
+                        }
+                    },
+                )
+            }
+        }
+
+        if (state.errorMessage != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = state.errorMessage.orEmpty(),
+                color = StreamBoxColors.Red,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+        val canSubmit = when (state.tab) {
+            AddSourceTab.M3U -> state.m3uUrl.isNotBlank()
+            AddSourceTab.XTREAM ->
+                state.xtreamServer.isNotBlank() &&
+                    state.xtreamUsername.isNotBlank() &&
+                    state.xtreamPassword.isNotBlank()
+        }
+        if (state.isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                color = StreamBoxColors.Teal,
+            )
+        } else {
+            StreamBoxPrimaryButton(
+                text = if (state.tab == AddSourceTab.M3U) {
+                    stringResource(Res.string.import_playlist)
+                } else {
+                    stringResource(Res.string.connect_xtream)
+                },
+                onClick = viewModel::import,
+                enabled = canSubmit,
+            )
+        }
+        Spacer(modifier = Modifier.height(32.dp))
+    }
+}

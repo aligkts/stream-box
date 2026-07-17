@@ -1,0 +1,127 @@
+package com.alicious.streambox.player
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+actual class StreamPlayerFactory(
+    private val context: Context,
+) {
+    actual fun create(): StreamPlayer = AndroidStreamPlayer(context.applicationContext)
+}
+
+@OptIn(UnstableApi::class)
+internal class AndroidStreamPlayer(
+    context: Context,
+) : StreamPlayer {
+
+    private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
+    override val state: StateFlow<PlaybackState> = _state.asStateFlow()
+
+    private var lastUrl: String? = null
+    private var lastUserAgent: String? = null
+
+    val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).build().also { player ->
+        player.addListener(
+            object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    updateState(player)
+                }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    updateState(player)
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    _state.value = PlaybackState.Error(error.message ?: error.errorCodeName)
+                }
+            },
+        )
+        player.playWhenReady = true
+    }
+
+    override fun setMedia(url: String, userAgent: String?) {
+        lastUrl = url
+        lastUserAgent = userAgent
+        _state.value = PlaybackState.Buffering
+
+        val dataSourceFactory = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20_000)
+            .setReadTimeoutMs(20_000)
+            .apply {
+                val ua = userAgent?.trim()?.takeIf { it.isNotEmpty() }
+                if (ua != null) setUserAgent(ua)
+            }
+
+        val mediaItem = MediaItem.fromUri(url)
+        val mediaSource = if (url.contains(".m3u8", ignoreCase = true)) {
+            HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+        } else {
+            ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+        }
+
+        exoPlayer.setMediaSource(mediaSource)
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+    }
+
+    override fun play() {
+        exoPlayer.playWhenReady = true
+        exoPlayer.play()
+    }
+
+    override fun pause() {
+        exoPlayer.playWhenReady = false
+        exoPlayer.pause()
+    }
+
+    override fun togglePlayPause() {
+        if (exoPlayer.isPlaying) pause() else play()
+    }
+
+    override fun setMuted(muted: Boolean) {
+        exoPlayer.volume = if (muted) 0f else 1f
+    }
+
+    override fun isMuted(): Boolean = exoPlayer.volume <= 0.001f
+
+    override fun retry() {
+        val url = lastUrl ?: return
+        setMedia(url, lastUserAgent)
+    }
+
+    override fun release() {
+        exoPlayer.release()
+        _state.value = PlaybackState.Idle
+    }
+
+    private fun updateState(player: ExoPlayer) {
+        _state.value = when {
+            player.playerError != null ->
+                PlaybackState.Error(player.playerError?.message)
+            player.playbackState == Player.STATE_BUFFERING ->
+                PlaybackState.Buffering
+            player.playbackState == Player.STATE_ENDED ->
+                PlaybackState.Ended
+            player.playbackState == Player.STATE_READY && player.isPlaying ->
+                PlaybackState.Playing
+            player.playbackState == Player.STATE_READY ->
+                PlaybackState.Paused
+            player.playbackState == Player.STATE_IDLE ->
+                PlaybackState.Idle
+            else ->
+                PlaybackState.Ready
+        }
+    }
+}

@@ -1,0 +1,38 @@
+package com.alicious.streambox.domain.repository
+
+import com.alicious.streambox.domain.model.Category
+import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.model.Playlist
+import kotlinx.coroutines.flow.Flow
+
+interface PlaylistRepository {
+    fun observePlaylists(): Flow<List<Playlist>>
+    fun observePlaylist(id: String): Flow<Playlist?>
+    fun observeCategories(playlistId: String): Flow<List<Category>>
+    fun observeChannels(
+        playlistId: String,
+        categoryId: String? = null,
+        query: String? = null,
+    ): Flow<List<Channel>>
+    fun observeFavorites(): Flow<List<Channel>>
+    fun observeChannel(id: String): Flow<Channel?>
+
+    suspend fun getPlaylist(id: String): Playlist?
+    suspend fun getChannel(id: String): Channel?
+
+    suspend fun upsertPlaylist(playlist: Playlist)
+    suspend fun deletePlaylist(id: String)
+
+    /**
+     * Replaces all categories/channels for a playlist in one transaction.
+     * Favorite flags for matching channel ids are preserved when [preserveFavorites] is true.
+     */
+    suspend fun replacePlaylistContent(
+        playlistId: String,
+        categories: List<Category>,
+        channels: List<Channel>,
+        preserveFavorites: Boolean = true,
+    )
+
+    suspend fun setFavorite(channelId: String, isFavorite: Boolean)
+}

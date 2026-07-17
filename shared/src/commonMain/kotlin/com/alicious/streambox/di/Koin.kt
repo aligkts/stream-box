@@ -1,0 +1,110 @@
+package com.alicious.streambox.di
+
+import com.alicious.streambox.analytics.Analytics
+import com.alicious.streambox.analytics.CompositeAnalytics
+import com.alicious.streambox.analytics.LoggingAnalytics
+import com.alicious.streambox.analytics.createPlatformAnalytics
+import com.alicious.streambox.billing.BillingRepository
+import com.alicious.streambox.billing.createBillingRepository
+import com.alicious.streambox.crash.CrashReporter
+import com.alicious.streambox.crash.createPlatformCrashReporter
+import com.alicious.streambox.data.local.DatabaseDriverFactory
+import com.alicious.streambox.data.m3u.M3uParser
+import com.alicious.streambox.data.network.createHttpClient
+import com.alicious.streambox.data.repository.SqlDelightPlaylistRepository
+import com.alicious.streambox.data.repository.SqlDelightSettingsRepository
+import com.alicious.streambox.data.xtream.XtreamApi
+import com.alicious.streambox.db.StreamBoxDatabase
+import com.alicious.streambox.domain.m3u.ImportM3uPlaylistUseCase
+import com.alicious.streambox.domain.playlist.RefreshAllPlaylistsUseCase
+import com.alicious.streambox.domain.repository.PlaylistRepository
+import com.alicious.streambox.domain.repository.SettingsRepository
+import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
+import com.alicious.streambox.player.StreamPlayerFactory
+import com.alicious.streambox.presentation.screens.addsource.AddSourceTab
+import com.alicious.streambox.presentation.screens.addsource.AddSourceViewModel
+import com.alicious.streambox.presentation.screens.channels.ChannelsViewModel
+import com.alicious.streambox.presentation.screens.favorites.FavoritesViewModel
+import com.alicious.streambox.presentation.screens.home.HomeViewModel
+import com.alicious.streambox.presentation.screens.main.MainViewModel
+import com.alicious.streambox.presentation.screens.paywall.PaywallViewModel
+import com.alicious.streambox.presentation.screens.player.PlayerViewModel
+import com.alicious.streambox.presentation.screens.settings.SettingsViewModel
+import org.koin.core.context.startKoin
+import org.koin.core.module.dsl.factoryOf
+import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.module
+
+fun appModule(
+    driverFactory: DatabaseDriverFactory,
+    playerFactory: StreamPlayerFactory,
+) = module {
+    single { createHttpClient() }
+
+    single {
+        val reporter = createPlatformCrashReporter()
+        CrashReporter.install(reporter)
+        reporter
+    }
+    single<Analytics> {
+        val delegates = buildList {
+            add(LoggingAnalytics())
+            createPlatformAnalytics()?.let { add(it) }
+        }
+        CompositeAnalytics(delegates)
+    }
+    single<BillingRepository> { createBillingRepository() }
+    single { StreamBoxDatabase(driverFactory.createDriver()) }
+    single<PlaylistRepository> { SqlDelightPlaylistRepository(get()) }
+    single<SettingsRepository> { SqlDelightSettingsRepository(get()) }
+    single { playerFactory }
+    single { M3uParser() }
+    single { XtreamApi(get()) }
+    factoryOf(::ImportM3uPlaylistUseCase)
+    factoryOf(::ImportXtreamPlaylistUseCase)
+    factoryOf(::RefreshAllPlaylistsUseCase)
+
+    viewModelOf(::HomeViewModel)
+    viewModelOf(::MainViewModel)
+    viewModelOf(::FavoritesViewModel)
+    viewModelOf(::PaywallViewModel)
+    viewModelOf(::SettingsViewModel)
+    viewModel { parameters ->
+        val initialTab = runCatching { parameters.get<AddSourceTab>() }
+            .getOrDefault(AddSourceTab.M3U)
+        AddSourceViewModel(
+            importM3uPlaylist = get(),
+            importXtreamPlaylist = get(),
+            settingsRepository = get(),
+            analytics = get(),
+            initialTab = initialTab,
+        )
+    }
+    viewModel { parameters ->
+        ChannelsViewModel(
+            playlistId = parameters.get(),
+            repository = get(),
+            analytics = get(),
+            billing = get(),
+        )
+    }
+    viewModel { parameters ->
+        PlayerViewModel(
+            initialChannelId = parameters.get(),
+            repository = get(),
+            settingsRepository = get(),
+            playerFactory = get(),
+            analytics = get(),
+        )
+    }
+}
+
+fun initKoin(
+    driverFactory: DatabaseDriverFactory,
+    playerFactory: StreamPlayerFactory,
+) {
+    startKoin {
+        modules(appModule(driverFactory, playerFactory))
+    }
+}

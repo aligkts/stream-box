@@ -1,0 +1,360 @@
+package com.alicious.streambox.presentation.screens.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ScreenLockRotation
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.alicious.streambox.player.PlaybackState
+import com.alicious.streambox.player.PipSession
+import com.alicious.streambox.player.StreamPlayerSurface
+import com.alicious.streambox.presentation.components.StreamBoxBackButton
+import com.alicious.streambox.presentation.theme.StreamBoxColors
+import com.alicious.streambox.resources.Res
+import com.alicious.streambox.resources.cancel
+import com.alicious.streambox.resources.player_error_generic
+import com.alicious.streambox.resources.player_landscape_lock
+import com.alicious.streambox.resources.player_landscape_locked
+import com.alicious.streambox.resources.player_mute
+import com.alicious.streambox.resources.player_next
+import com.alicious.streambox.resources.player_pip
+import com.alicious.streambox.resources.player_previous
+import com.alicious.streambox.resources.player_retry
+import com.alicious.streambox.resources.player_rotation_unlocked
+import com.alicious.streambox.resources.player_sleep_ended
+import com.alicious.streambox.resources.player_sleep_off
+import com.alicious.streambox.resources.player_sleep_started
+import com.alicious.streambox.resources.player_sleep_timer
+import com.alicious.streambox.resources.player_sleep_timer_15
+import com.alicious.streambox.resources.player_sleep_timer_30
+import com.alicious.streambox.resources.player_sleep_timer_45
+import com.alicious.streambox.resources.player_sleep_timer_60
+import com.alicious.streambox.resources.player_sleep_timer_off
+import com.alicious.streambox.resources.player_sleep_timer_title
+import com.alicious.streambox.resources.player_unmute
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+
+@Composable
+fun PlayerScreen(
+    channelId: String,
+    onBack: () -> Unit,
+    viewModel: PlayerViewModel = koinViewModel { parametersOf(channelId) },
+) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val playback by viewModel.playbackState.collectAsStateWithLifecycle()
+
+    DisposableEffect(Unit) {
+        PipSession.active = true
+        onDispose { PipSession.active = false }
+    }
+
+    LaunchedEffect(ui.controlsVisible, playback, ui.sleepMenuVisible) {
+        if (ui.controlsVisible && !ui.sleepMenuVisible && playback is PlaybackState.Playing) {
+            delay(3_500)
+            viewModel.hideControls()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+            ) {
+                viewModel.toggleControls()
+            },
+    ) {
+        StreamPlayerSurface(
+            player = viewModel.player,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        when (playback) {
+            is PlaybackState.Buffering, PlaybackState.Idle -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center),
+                    color = StreamBoxColors.Teal,
+                )
+            }
+            is PlaybackState.Error -> {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = ui.friendlyError ?: stringResource(Res.string.player_error_generic),
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    TextButton(onClick = viewModel::retry) {
+                        Text(stringResource(Res.string.player_retry), color = StreamBoxColors.Teal)
+                    }
+                }
+            }
+            else -> Unit
+        }
+
+        ui.status?.let { status ->
+            Text(
+                text = statusLabel(status),
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 56.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.Black.copy(alpha = 0.7f))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+
+        if (ui.controlsVisible && playback !is PlaybackState.Error) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent),
+                        ),
+                    )
+                    .statusBarsPadding()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StreamBoxBackButton(onClick = onBack, tint = Color.White)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = ui.channel?.name.orEmpty(),
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                    )
+                    ui.sleepRemainingLabel?.let { remaining ->
+                        Text(
+                            text = remaining,
+                            color = StreamBoxColors.Teal,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+                IconButton(onClick = viewModel::toggleLandscapeLock) {
+                    Icon(
+                        imageVector = if (ui.landscapeLocked) {
+                            Icons.Filled.ScreenLockRotation
+                        } else {
+                            Icons.Filled.ScreenRotation
+                        },
+                        contentDescription = stringResource(Res.string.player_landscape_lock),
+                        tint = if (ui.landscapeLocked) StreamBoxColors.Teal else Color.White,
+                    )
+                }
+                IconButton(onClick = viewModel::openSleepMenu) {
+                    Icon(
+                        imageVector = Icons.Filled.Timer,
+                        contentDescription = stringResource(Res.string.player_sleep_timer),
+                        tint = if (ui.sleepTimer != SleepTimerOption.Off) {
+                            StreamBoxColors.Teal
+                        } else {
+                            Color.White
+                        },
+                    )
+                }
+                if (ui.pipSupported) {
+                    IconButton(onClick = viewModel::enterPip) {
+                        Icon(
+                            imageVector = Icons.Filled.PictureInPictureAlt,
+                            contentDescription = stringResource(Res.string.player_pip),
+                            tint = Color.White,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.align(Alignment.Center),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                IconButton(
+                    onClick = viewModel::playPrevious,
+                    enabled = ui.hasPrevious,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = if (ui.hasPrevious) 0.45f else 0.2f)),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SkipPrevious,
+                        contentDescription = stringResource(Res.string.player_previous),
+                        tint = Color.White.copy(alpha = if (ui.hasPrevious) 1f else 0.35f),
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.5f))
+                        .clickable { viewModel.togglePlayPause() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (playback is PlaybackState.Playing) {
+                            Icons.Filled.Pause
+                        } else {
+                            Icons.Filled.PlayArrow
+                        },
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(40.dp),
+                    )
+                }
+
+                IconButton(
+                    onClick = viewModel::playNext,
+                    enabled = ui.hasNext,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = if (ui.hasNext) 0.45f else 0.2f)),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SkipNext,
+                        contentDescription = stringResource(Res.string.player_next),
+                        tint = Color.White.copy(alpha = if (ui.hasNext) 1f else 0.35f),
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)),
+                        ),
+                    )
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = viewModel::toggleMute) {
+                    Icon(
+                        imageVector = if (ui.muted) {
+                            Icons.AutoMirrored.Filled.VolumeOff
+                        } else {
+                            Icons.AutoMirrored.Filled.VolumeUp
+                        },
+                        contentDescription = stringResource(
+                            if (ui.muted) Res.string.player_unmute else Res.string.player_mute,
+                        ),
+                        tint = Color.White,
+                    )
+                }
+            }
+        }
+
+        if (ui.sleepMenuVisible) {
+            AlertDialog(
+                onDismissRequest = viewModel::dismissSleepMenu,
+                title = { Text(stringResource(Res.string.player_sleep_timer_title)) },
+                text = {
+                    Column {
+                        SleepTimerOption.entries.forEach { option ->
+                            val label = when (option) {
+                                SleepTimerOption.Off -> stringResource(Res.string.player_sleep_timer_off)
+                                SleepTimerOption.Min15 -> stringResource(Res.string.player_sleep_timer_15)
+                                SleepTimerOption.Min30 -> stringResource(Res.string.player_sleep_timer_30)
+                                SleepTimerOption.Min45 -> stringResource(Res.string.player_sleep_timer_45)
+                                SleepTimerOption.Min60 -> stringResource(Res.string.player_sleep_timer_60)
+                            }
+                            Text(
+                                text = label,
+                                color = if (ui.sleepTimer == option) {
+                                    StreamBoxColors.Teal
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.setSleepTimer(option) }
+                                    .padding(vertical = 12.dp),
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = viewModel::dismissSleepMenu) {
+                        Text(stringResource(Res.string.cancel))
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun statusLabel(status: PlayerStatus): String = when (status) {
+    PlayerStatus.LandscapeLocked -> stringResource(Res.string.player_landscape_locked)
+    PlayerStatus.RotationUnlocked -> stringResource(Res.string.player_rotation_unlocked)
+    PlayerStatus.SleepOff -> stringResource(Res.string.player_sleep_off)
+    is PlayerStatus.SleepStarted -> stringResource(Res.string.player_sleep_started, status.minutes)
+    PlayerStatus.SleepEnded -> stringResource(Res.string.player_sleep_ended)
+}

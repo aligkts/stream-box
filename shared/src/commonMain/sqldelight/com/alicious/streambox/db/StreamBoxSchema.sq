@@ -1,0 +1,40 @@
+CREATE TABLE playlist (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  source_type TEXT NOT NULL,
+  m3u_url TEXT,
+  user_agent TEXT,
+  xtream_server_url TEXT,
+  xtream_username TEXT,
+  xtream_password TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE category (
+  id TEXT NOT NULL PRIMARY KEY,
+  playlist_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE channel (
+  id TEXT NOT NULL PRIMARY KEY,
+  playlist_id TEXT NOT NULL,
+  category_id TEXT,
+  name TEXT NOT NULL,
+  stream_url TEXT NOT NULL,
+  logo_url TEXT,
+  is_favorite INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE app_setting (
+  key TEXT NOT NULL PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE INDEX category_playlist_idx ON category(playlist_id);
+CREATE INDEX channel_playlist_idx ON channel(playlist_id);
+CREATE INDEX channel_favorite_idx ON channel(is_favorite);
+CREATE INDEX channel_category_idx ON channel(category_id);

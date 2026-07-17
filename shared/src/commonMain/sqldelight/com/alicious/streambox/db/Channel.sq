@@ -1,0 +1,50 @@
+selectByPlaylist:
+SELECT *
+FROM channel
+WHERE playlist_id = ?
+ORDER BY sort_order ASC, name ASC;
+
+selectByPlaylistAndCategory:
+SELECT *
+FROM channel
+WHERE playlist_id = ? AND category_id = ?
+ORDER BY sort_order ASC, name ASC;
+
+selectById:
+SELECT *
+FROM channel
+WHERE id = ?;
+
+selectFavorites:
+SELECT *
+FROM channel
+WHERE is_favorite = 1
+ORDER BY name ASC;
+
+searchByPlaylist:
+SELECT *
+FROM channel
+WHERE playlist_id = ? AND name LIKE '%' || ? || '%'
+ORDER BY sort_order ASC, name ASC;
+
+insert:
+INSERT INTO channel(
+  id, playlist_id, category_id, name, stream_url, logo_url, is_favorite, sort_order
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+setFavorite:
+UPDATE channel SET is_favorite = ?
+WHERE id = ?;
+
+deleteByPlaylist:
+DELETE FROM channel
+WHERE playlist_id = ?;
+
+deleteById:
+DELETE FROM channel
+WHERE id = ?;
+
+countByPlaylist:
+SELECT COUNT(*)
+FROM channel
+WHERE playlist_id = ?;

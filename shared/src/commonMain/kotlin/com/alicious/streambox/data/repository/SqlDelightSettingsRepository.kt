@@ -1,0 +1,79 @@
+package com.alicious.streambox.data.repository
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToOneOrNull
+import com.alicious.streambox.db.StreamBoxDatabase
+import com.alicious.streambox.domain.repository.SettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+class SqlDelightSettingsRepository(
+    private val database: StreamBoxDatabase,
+) : SettingsRepository {
+
+    private val io = Dispatchers.IO
+
+    override fun observeOnboardingCompleted(): Flow<Boolean> =
+        database.appSettingQueries
+            .select(KEY_ONBOARDING)
+            .asFlow()
+            .mapToOneOrNull(io)
+            .map { it == "1" }
+
+    override suspend fun setOnboardingCompleted(completed: Boolean) = withContext(io) {
+        upsert(KEY_ONBOARDING, if (completed) "1" else "0")
+    }
+
+    override fun observeDefaultUserAgent(): Flow<String> =
+        database.appSettingQueries
+            .select(KEY_DEFAULT_USER_AGENT)
+            .asFlow()
+            .mapToOneOrNull(io)
+            .map { it.orEmpty() }
+
+    override suspend fun getDefaultUserAgent(): String = withContext(io) {
+        database.appSettingQueries.select(KEY_DEFAULT_USER_AGENT).executeAsOneOrNull().orEmpty()
+    }
+
+    override suspend fun setDefaultUserAgent(value: String) = withContext(io) {
+        upsert(KEY_DEFAULT_USER_AGENT, value.trim())
+    }
+
+    override fun observeAutoPip(): Flow<Boolean> =
+        database.appSettingQueries
+            .select(KEY_AUTO_PIP)
+            .asFlow()
+            .mapToOneOrNull(io)
+            .map { stored ->
+                when (stored) {
+                    null -> true
+                    "0" -> false
+                    else -> true
+                }
+            }
+
+    override suspend fun getAutoPip(): Boolean = withContext(io) {
+        when (database.appSettingQueries.select(KEY_AUTO_PIP).executeAsOneOrNull()) {
+            null -> true
+            "0" -> false
+            else -> true
+        }
+    }
+
+    override suspend fun setAutoPip(enabled: Boolean) = withContext(io) {
+        upsert(KEY_AUTO_PIP, if (enabled) "1" else "0")
+    }
+
+    private fun upsert(key: String, value: String) {
+        database.appSettingQueries.upsert(key = key, value_ = value)
+    }
+
+    private companion object {
+        const val KEY_ONBOARDING = "onboarding_completed"
+        const val KEY_DEFAULT_USER_AGENT = "default_user_agent"
+        const val KEY_AUTO_PIP = "auto_pip"
+    }
+}

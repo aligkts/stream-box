@@ -1,0 +1,12 @@
+---
+description: Keep docs and ROADMAP in sync when features change
+globs: "docs/**"
+alwaysApply: false
+---
+
+# Docs Discipline
+
+- PRD = product truth; ARCHITECTURE = technical truth; ROADMAP = execution order
+- When completing a ROADMAP checkbox item, mark it `[x]` in the same change set
+- DESIGN_BRIEF changes only if product scope or visual direction changes
+- Do not duplicate long explanations across docs — link/section reference instead

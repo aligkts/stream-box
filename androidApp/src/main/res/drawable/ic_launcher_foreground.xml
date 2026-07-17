@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!--
+      StreamBox waveform — 9 bars, centered at (54,54).
+      bar=4.2, gap=2.4, total=57 → start=(108-57)/2=25.5
+    -->
+    <path android:fillColor="#00CEC2" android:pathData="M25.5,48.6h4.2v10.8h-4.2z" />
+    <path android:fillColor="#00CEC2" android:pathData="M32.1,43.6h4.2v20.8h-4.2z" />
+    <path android:fillColor="#00CEC2" android:pathData="M38.7,37.5h4.2v33h-4.2z" />
+    <path android:fillColor="#00CEC2" android:pathData="M45.3,33.1h4.2v41.8h-4.2z" />
+    <path android:fillColor="#00CEC2" android:pathData="M51.9,29.7h4.2v48.6h-4.2z" />
+    <path android:fillColor="#00CEC2" android:pathData="M58.5,33.1h4.2v41.8h-4.2z" />
+    <path android:fillColor="#00CEC2" android:pathData="M65.1,37.5h4.2v33h-4.2z" />
+    <path android:fillColor="#00CEC2" android:pathData="M71.7,43.6h4.2v20.8h-4.2z" />
+    <path android:fillColor="#00CEC2" android:pathData="M78.3,48.6h4.2v10.8h-4.2z" />
+</vector>

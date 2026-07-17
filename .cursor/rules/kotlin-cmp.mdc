@@ -1,0 +1,15 @@
+---
+description: Kotlin / CMP conventions for StreamBox source
+globs: "**/*.{kt,kts}"
+alwaysApply: false
+---
+
+# Kotlin & CMP Conventions
+
+- Prefer `commonMain` for logic and UI; use `expect`/`actual` only for player and platform APIs
+- Unidirectional flow: Screen → ViewModel → UseCase/Repository → Flow UI state
+- Keep ViewModels thin; parsing/network in data layer
+- Never log XTREAM passwords or credential-bearing URLs
+- Name composables as nouns (`ChannelList`, `AddSourceScreen`); previews when useful
+- Material 3 + project theme tokens; no one-off unreused colors in screens
+- Errors: map to user-facing messages (EN/TR), keep technical detail in logs only

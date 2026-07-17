@@ -1,0 +1,213 @@
+package com.alicious.streambox.data.repository
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
+import com.alicious.streambox.data.local.toDomain
+import com.alicious.streambox.db.StreamBoxDatabase
+import com.alicious.streambox.domain.model.Category
+import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.model.Playlist
+import com.alicious.streambox.domain.repository.PlaylistRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+class SqlDelightPlaylistRepository(
+    private val database: StreamBoxDatabase,
+) : PlaylistRepository {
+
+    private val queries get() = database
+    private val io = Dispatchers.IO
+
+    override fun observePlaylists(): Flow<List<Playlist>> =
+        queries.playlistQueries
+            .selectAllWithChannelCount()
+            .asFlow()
+            .mapToList(io)
+            .map { rows -> rows.map { it.toDomain() } }
+
+    override fun observePlaylist(id: String): Flow<Playlist?> =
+        queries.playlistQueries
+            .selectById(id)
+            .asFlow()
+            .mapToOneOrNull(io)
+            .map { entity ->
+                entity?.let {
+                    val count = queries.channelQueries.countByPlaylist(id).executeAsOne()
+                    it.toDomain(channelCount = count)
+                }
+            }
+
+    override fun observeCategories(playlistId: String): Flow<List<Category>> =
+        queries.categoryQueries
+            .selectByPlaylist(playlistId)
+            .asFlow()
+            .mapToList(io)
+            .map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeChannels(
+        playlistId: String,
+        categoryId: String?,
+        query: String?,
+    ): Flow<List<Channel>> {
+        val q = query?.trim().orEmpty()
+        return when {
+            q.isNotEmpty() ->
+                queries.channelQueries
+                    .searchByPlaylist(playlistId, q)
+                    .asFlow()
+                    .mapToList(io)
+            categoryId != null ->
+                queries.channelQueries
+                    .selectByPlaylistAndCategory(playlistId, categoryId)
+                    .asFlow()
+                    .mapToList(io)
+            else ->
+                queries.channelQueries
+                    .selectByPlaylist(playlistId)
+                    .asFlow()
+                    .mapToList(io)
+        }.map { rows ->
+            val mapped = rows.map { it.toDomain() }
+            if (q.isNotEmpty() && categoryId != null) {
+                mapped.filter { it.categoryId == categoryId }
+            } else {
+                mapped
+            }
+        }
+    }
+
+    override fun observeFavorites(): Flow<List<Channel>> =
+        queries.channelQueries
+            .selectFavorites()
+            .asFlow()
+            .mapToList(io)
+            .map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeChannel(id: String): Flow<Channel?> =
+        queries.channelQueries
+            .selectById(id)
+            .asFlow()
+            .mapToOneOrNull(io)
+            .map { it?.toDomain() }
+
+    override suspend fun getPlaylist(id: String): Playlist? = withContext(io) {
+        val entity = queries.playlistQueries.selectById(id).executeAsOneOrNull() ?: return@withContext null
+        val count = queries.channelQueries.countByPlaylist(id).executeAsOne()
+        entity.toDomain(channelCount = count)
+    }
+
+    override suspend fun getChannel(id: String): Channel? = withContext(io) {
+        queries.channelQueries.selectById(id).executeAsOneOrNull()?.toDomain()
+    }
+
+    override suspend fun upsertPlaylist(playlist: Playlist) {
+        withContext(io) {
+            val existing = queries.playlistQueries.selectById(playlist.id).executeAsOneOrNull()
+            if (existing == null) {
+                queries.playlistQueries.insert(
+                    id = playlist.id,
+                    name = playlist.name,
+                    source_type = playlist.sourceType.name,
+                    m3u_url = playlist.m3uUrl,
+                    user_agent = playlist.userAgent,
+                    xtream_server_url = playlist.xtreamServerUrl,
+                    xtream_username = playlist.xtreamUsername,
+                    xtream_password = playlist.xtreamPassword,
+                    created_at = playlist.createdAt,
+                    updated_at = playlist.updatedAt,
+                )
+            } else {
+                queries.playlistQueries.update(
+                    name = playlist.name,
+                    source_type = playlist.sourceType.name,
+                    m3u_url = playlist.m3uUrl,
+                    user_agent = playlist.userAgent,
+                    xtream_server_url = playlist.xtreamServerUrl,
+                    xtream_username = playlist.xtreamUsername,
+                    xtream_password = playlist.xtreamPassword,
+                    updated_at = playlist.updatedAt,
+                    id = playlist.id,
+                )
+            }
+            Unit
+        }
+    }
+
+    override suspend fun deletePlaylist(id: String) {
+        withContext(io) {
+            database.transaction {
+                queries.channelQueries.deleteByPlaylist(id)
+                queries.categoryQueries.deleteByPlaylist(id)
+                queries.playlistQueries.deleteById(id)
+            }
+        }
+    }
+
+    override suspend fun replacePlaylistContent(
+        playlistId: String,
+        categories: List<Category>,
+        channels: List<Channel>,
+        preserveFavorites: Boolean,
+    ) {
+        withContext(io) {
+            database.transaction {
+                val favoriteIds = if (preserveFavorites) {
+                    queries.channelQueries
+                        .selectByPlaylist(playlistId)
+                        .executeAsList()
+                        .filter { it.is_favorite != 0L }
+                        .map { it.id }
+                        .toSet()
+                } else {
+                    emptySet()
+                }
+
+                queries.channelQueries.deleteByPlaylist(playlistId)
+                queries.categoryQueries.deleteByPlaylist(playlistId)
+
+                categories.forEach { category ->
+                    queries.categoryQueries.insert(
+                        id = category.id,
+                        playlist_id = category.playlistId,
+                        name = category.name,
+                        sort_order = category.sortOrder,
+                    )
+                }
+
+                channels.forEach { channel ->
+                    val favorite = if (preserveFavorites && channel.id in favoriteIds) {
+                        1L
+                    } else if (channel.isFavorite) {
+                        1L
+                    } else {
+                        0L
+                    }
+                    queries.channelQueries.insert(
+                        id = channel.id,
+                        playlist_id = channel.playlistId,
+                        category_id = channel.categoryId,
+                        name = channel.name,
+                        stream_url = channel.streamUrl,
+                        logo_url = channel.logoUrl,
+                        is_favorite = favorite,
+                        sort_order = channel.sortOrder,
+                    )
+                }
+            }
+        }
+    }
+
+    override suspend fun setFavorite(channelId: String, isFavorite: Boolean) {
+        withContext(io) {
+            queries.channelQueries.setFavorite(
+                is_favorite = if (isFavorite) 1L else 0L,
+                id = channelId,
+            )
+            Unit
+        }
+    }
+}

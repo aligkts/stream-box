@@ -1,0 +1,43 @@
+selectAll:
+SELECT *
+FROM playlist
+ORDER BY updated_at DESC;
+
+selectById:
+SELECT *
+FROM playlist
+WHERE id = ?;
+
+selectAllWithChannelCount:
+SELECT
+  playlist.*,
+  (
+    SELECT COUNT(*)
+    FROM channel
+    WHERE channel.playlist_id = playlist.id
+  ) AS channel_count
+FROM playlist
+ORDER BY playlist.updated_at DESC;
+
+insert:
+INSERT INTO playlist(
+  id, name, source_type, m3u_url, user_agent,
+  xtream_server_url, xtream_username, xtream_password,
+  created_at, updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+update:
+UPDATE playlist SET
+  name = ?,
+  source_type = ?,
+  m3u_url = ?,
+  user_agent = ?,
+  xtream_server_url = ?,
+  xtream_username = ?,
+  xtream_password = ?,
+  updated_at = ?
+WHERE id = ?;
+
+deleteById:
+DELETE FROM playlist
+WHERE id = ?;

@@ -1,0 +1,44 @@
+package com.alicious.streambox.presentation.screens.main
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.alicious.streambox.analytics.Analytics
+import com.alicious.streambox.analytics.AnalyticsEvents
+import com.alicious.streambox.domain.repository.SettingsRepository
+import com.alicious.streambox.player.PipSession
+import com.alicious.streambox.presentation.components.MainTab
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class MainViewModel(
+    private val settingsRepository: SettingsRepository,
+    private val analytics: Analytics,
+) : ViewModel() {
+
+    val onboardingCompleted: StateFlow<Boolean?> = settingsRepository
+        .observeOnboardingCompleted()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _tab = MutableStateFlow(MainTab.Home)
+    val tab: StateFlow<MainTab> = _tab.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            PipSession.autoEnabled = settingsRepository.getAutoPip()
+        }
+    }
+    fun selectTab(tab: MainTab) {
+        _tab.value = tab
+    }
+
+    fun completeOnboarding() {
+        viewModelScope.launch {
+            settingsRepository.setOnboardingCompleted(true)
+            analytics.track(AnalyticsEvents.ONBOARDING_COMPLETED)
+        }
+    }
+}

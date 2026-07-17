@@ -1,0 +1,87 @@
+# StreamBox — Roadmap
+
+Single branch: `main`. Work top-to-bottom. Check items when done.  
+Agents: implement **only the current unchecked phase item** unless told otherwise.
+
+## Phase 0 — Project foundation
+
+- [x] Docs locked (PRD, ARCHITECTURE, ROADMAP, DESIGN_BRIEF, STORE)
+- [x] Cursor rules in `.cursor/rules/`
+- [x] CMP project bootstrapped (`com.alicious.streambox`)
+- [x] Android debug APK builds (`:androidApp:assembleDebug`)
+- [x] iOS shared framework links (`linkDebugFrameworkIosSimulatorArm64`)
+- [ ] App verified on Android emulator / physical device
+- [ ] App verified on iOS simulator
+- [x] Theme tokens placeholder (dark streaming) ready for Figma handoff
+
+## Phase 1 — Domain + storage
+
+- [x] Domain models: Playlist, Category, Channel, SourceType
+- [x] SQLDelight schema + migrations strategy
+- [x] PlaylistRepository (CRUD + observe)
+- [x] Favorites persistence
+
+## Phase 2 — M3U
+
+- [x] Ktor client setup
+- [x] `M3uParser` (EXTINF, tvg-logo, group-title, URL)
+- [x] Add M3U flow (URL → fetch → parse → save)
+- [x] Error states: invalid URL, empty list, HTTP failure
+- [x] commonTest for parser fixtures
+
+## Phase 3 — XTREAM (live only)
+
+- [x] XTREAM API client (auth, live categories, live streams)
+- [x] Map streams to playable URLs
+- [x] Add XTREAM flow (server + user + pass)
+- [x] Category browsing for XTREAM playlists
+- [x] No VOD/series in this phase
+
+## Phase 4 — UI (post-Figma)
+
+- [x] Apply Figma tokens/components to theme
+- [x] Onboarding + disclaimer
+- [x] Home (playlist list + empty state)
+- [x] Add Source (tabs: M3U | XTREAM)
+- [x] Channel list (search, group filter)
+- [x] Favorites screen
+- [x] EN + TR string resources
+
+## Phase 5 — Player
+
+- [x] `PlayerController` expect/actual
+- [x] Android Media3/ExoPlayer actual
+- [x] iOS AVPlayer actual
+- [x] Player UI: play/pause, buffering, error retry
+- [x] Rotate / fullscreen basics
+- [x] Playlist delete (Home)
+- [x] Player chrome: title, play/pause icons, mute, PiP button
+- [x] Picture-in-Picture (Android + iOS auto/background)
+
+## Phase 6 — Soft launch polish
+
+- [x] Analytics events (see PRD §8) — `LoggingAnalytics` facade; swap provider later
+- [x] Crash-safe error messages — `UserFacingErrors` for network/HTTP/playback
+- [x] Privacy policy URL + in-app link — `docs/PRIVACY.md` + Settings → Privacy
+- [ ] Store screenshots from final UI — checklist in `docs/STORE.md` (capture on device)
+- [ ] Internal Test / TestFlight build — steps in `docs/STORE.md` (upload from your accounts)
+
+## Phase 7 — Monetization (after 1–2 weeks data)
+
+- [x] Paywall UI + Premium gate wiring (favorites) — **disabled for soft launch**
+- [x] Soft-launch free flag: `AppConfig.PAYWALL_ENABLED = false`
+- [ ] Add RevenueCat API keys + store products, then set `PAYWALL_ENABLED = true`
+- [ ] Review analytics → confirm favorites (or categories) as gated feature
+
+## Deferred (do not start unless opened)
+
+- EPG / XMLTV
+- XTREAM VOD & Series
+- Multi-device sync
+- Parental PIN
+- Cloud backup
+- iOS Firebase Analytics / Crashlytics (Android wired; needs GoogleService-Info.plist)
+
+## Current focus
+
+**Soft launch (free):** ship v1 with `PAYWALL_ENABLED = false`. Add `google-services.json`, screenshots, Internal Test / TestFlight.

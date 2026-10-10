@@ -17,6 +17,7 @@ import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
 import platform.AVFoundation.AVPlayerItemStatusUnknown
 import platform.AVFoundation.AVPlayerTimeControlStatusPlaying
 import platform.AVFoundation.AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
+import platform.AVFoundation.allowsExternalPlayback
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.muted
 import platform.AVFoundation.pause
@@ -36,6 +37,7 @@ internal class IosStreamPlayer : StreamPlayer {
 
     val avPlayer: AVPlayer = AVPlayer().also {
         it.muted = false
+        it.allowsExternalPlayback = true
     }
 
     private var lastUrl: String? = null

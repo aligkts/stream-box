@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.PipSession
+import com.alicious.streambox.player.AirPlayButton
 import com.alicious.streambox.player.StreamPlayerSurface
 import com.alicious.streambox.presentation.components.StreamBoxBackButton
 import com.alicious.streambox.presentation.theme.StreamBoxColors
@@ -211,6 +212,7 @@ fun PlayerScreen(
                         },
                     )
                 }
+                AirPlayButton()
                 if (ui.pipSupported) {
                     IconButton(onClick = viewModel::enterPip) {
                         Icon(

@@ -1,0 +1,68 @@
+package com.alicious.streambox.data.local
+
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlSchema
+import app.cash.sqldelight.driver.native.inMemoryDriver
+import com.alicious.streambox.db.StreamBoxDatabase
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class MigrationTest {
+
+    /** Schema as shipped in v1.0 (version 1). */
+    private val schemaV1 = listOf(
+        """
+        CREATE TABLE playlist (
+          id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, source_type TEXT NOT NULL,
+          m3u_url TEXT, user_agent TEXT, xtream_server_url TEXT, xtream_username TEXT,
+          xtream_password TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE category (
+          id TEXT NOT NULL PRIMARY KEY, playlist_id TEXT NOT NULL, name TEXT NOT NULL,
+          sort_order INTEGER NOT NULL DEFAULT 0
+        )
+        """,
+        """
+        CREATE TABLE channel (
+          id TEXT NOT NULL PRIMARY KEY, playlist_id TEXT NOT NULL, category_id TEXT,
+          name TEXT NOT NULL, stream_url TEXT NOT NULL, logo_url TEXT,
+          is_favorite INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL DEFAULT 0
+        )
+        """,
+        "CREATE TABLE app_setting (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL)",
+        "INSERT INTO playlist(id, name, source_type, created_at, updated_at) VALUES ('p1', 'List', 'M3U', 1, 1)",
+        "INSERT INTO channel(id, playlist_id, name, stream_url, is_favorite) VALUES ('a', 'p1', 'A', 'https://example.test/a.m3u8', 1)",
+    )
+
+    private object EmptySchema : SqlSchema<QueryResult.Value<Unit>> {
+        override val version: Long = 1
+        override fun create(driver: app.cash.sqldelight.db.SqlDriver) = QueryResult.Unit
+        override fun migrate(
+            driver: app.cash.sqldelight.db.SqlDriver,
+            oldVersion: Long,
+            newVersion: Long,
+            vararg callbacks: app.cash.sqldelight.db.AfterVersion,
+        ) = QueryResult.Unit
+    }
+
+    @Test
+    fun schemaVersionIsTwo() {
+        assertEquals(2, StreamBoxDatabase.Schema.version)
+    }
+
+    @Test
+    fun migrate1to2_keepsDataAndAddsRecentTable() {
+        val driver = inMemoryDriver(EmptySchema)
+        schemaV1.forEach { driver.execute(null, it, 0) }
+
+        StreamBoxDatabase.Schema.migrate(driver, 1, 2)
+
+        val database = StreamBoxDatabase(driver)
+        assertEquals(listOf("a"), database.channelQueries.selectFavorites().executeAsList().map { it.id })
+        assertEquals(listOf("p1"), database.playlistQueries.selectAllWithChannelCount().executeAsList().map { it.id })
+        assertTrue(database.recentChannelQueries.selectRecentChannels().executeAsList().isEmpty())
+    }
+}

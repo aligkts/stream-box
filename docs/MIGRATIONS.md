@@ -5,7 +5,9 @@
 - Database: `StreamBoxDatabase`
 - Package: `com.alicious.streambox.db`
 - File: `streambox.db`
-- Schema version: **1** (includes `playlist`, `category`, `channel`, `app_setting`)
+- Schema version: **2**
+  - v1: `playlist`, `category`, `channel`, `app_setting`
+  - v2 (`migrations/1.sqm`): adds `recent_channel` (recently watched, capped at 50 rows)
 
 ## Strategy
 
@@ -17,6 +19,12 @@
 4. Cascading deletes are done in `SqlDelightPlaylistRepository` (explicit transaction), not FK PRAGMA
 
 ## Verify
+
+Migration and recents tests live in `shared/src/iosTest` (in-memory native driver):
+
+```bash
+./gradlew :shared:iosSimulatorArm64Test
+```
 
 ```bash
 ./gradlew :shared:generateCommonMainStreamBoxDatabaseInterface

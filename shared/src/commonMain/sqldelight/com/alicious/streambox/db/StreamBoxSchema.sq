@@ -34,6 +34,11 @@ CREATE TABLE app_setting (
   value TEXT NOT NULL
 );
 
+CREATE TABLE recent_channel (
+  channel_id TEXT NOT NULL PRIMARY KEY,
+  last_watched_at INTEGER NOT NULL
+);
+
 CREATE INDEX category_playlist_idx ON category(playlist_id);
 CREATE INDEX channel_playlist_idx ON channel(playlist_id);
 CREATE INDEX channel_favorite_idx ON channel(is_favorite);

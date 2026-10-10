@@ -9,6 +9,7 @@ import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.Playlist
 import com.alicious.streambox.domain.repository.PlaylistRepository
+import com.alicious.streambox.util.nowEpochMs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.withContext
 
 class SqlDelightPlaylistRepository(
     private val database: StreamBoxDatabase,
+    private val now: () -> Long = ::nowEpochMs,
 ) : PlaylistRepository {
 
     private val queries get() = database
@@ -87,6 +89,13 @@ class SqlDelightPlaylistRepository(
             .mapToList(io)
             .map { rows -> rows.map { it.toDomain() } }
 
+    override fun observeRecents(): Flow<List<Channel>> =
+        queries.recentChannelQueries
+            .selectRecentChannels()
+            .asFlow()
+            .mapToList(io)
+            .map { rows -> rows.map { it.toDomain() } }
+
     override fun observeChannel(id: String): Flow<Channel?> =
         queries.channelQueries
             .selectById(id)
@@ -140,6 +149,7 @@ class SqlDelightPlaylistRepository(
     override suspend fun deletePlaylist(id: String) {
         withContext(io) {
             database.transaction {
+                queries.recentChannelQueries.deleteByPlaylist(id)
                 queries.channelQueries.deleteByPlaylist(id)
                 queries.categoryQueries.deleteByPlaylist(id)
                 queries.playlistQueries.deleteById(id)
@@ -209,5 +219,25 @@ class SqlDelightPlaylistRepository(
             )
             Unit
         }
+    }
+
+    override suspend fun markWatched(channelId: String) {
+        withContext(io) {
+            database.transaction {
+                queries.channelQueries.selectById(channelId).executeAsOneOrNull() ?: return@transaction
+                // Strictly increasing so ordering holds even within one clock tick.
+                val latest = queries.recentChannelQueries.selectMaxWatchedAt().executeAsOne().MAX ?: 0L
+                queries.recentChannelQueries.upsert(
+                    channel_id = channelId,
+                    last_watched_at = maxOf(now(), latest + 1),
+                )
+                queries.recentChannelQueries.deleteOrphans()
+                queries.recentChannelQueries.pruneBeyond(MAX_RECENTS)
+            }
+        }
+    }
+
+    companion object {
+        const val MAX_RECENTS = 50L
     }
 }

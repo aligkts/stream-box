@@ -17,6 +17,9 @@ interface PlaylistRepository {
     fun observeFavorites(): Flow<List<Channel>>
     fun observeChannel(id: String): Flow<Channel?>
 
+    /** Recently watched channels, newest first. */
+    fun observeRecents(): Flow<List<Channel>>
+
     suspend fun getPlaylist(id: String): Playlist?
     suspend fun getChannel(id: String): Channel?
 
@@ -35,4 +38,7 @@ interface PlaylistRepository {
     )
 
     suspend fun setFavorite(channelId: String, isFavorite: Boolean)
+
+    /** Records [channelId] as just watched. Unknown ids are ignored. */
+    suspend fun markWatched(channelId: String)
 }

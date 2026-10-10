@@ -1,0 +1,4 @@
+CREATE TABLE recent_channel (
+  channel_id TEXT NOT NULL PRIMARY KEY,
+  last_watched_at INTEGER NOT NULL
+);

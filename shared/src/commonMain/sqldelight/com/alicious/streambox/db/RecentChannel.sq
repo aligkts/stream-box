@@ -1,0 +1,28 @@
+upsert:
+INSERT OR REPLACE INTO recent_channel(channel_id, last_watched_at)
+VALUES (?, ?);
+
+selectRecentChannels:
+SELECT channel.*
+FROM recent_channel
+JOIN channel ON channel.id = recent_channel.channel_id
+ORDER BY recent_channel.last_watched_at DESC;
+
+selectMaxWatchedAt:
+SELECT MAX(last_watched_at) FROM recent_channel;
+
+pruneBeyond:
+DELETE FROM recent_channel
+WHERE channel_id NOT IN (
+  SELECT channel_id FROM recent_channel
+  ORDER BY last_watched_at DESC
+  LIMIT ?
+);
+
+deleteOrphans:
+DELETE FROM recent_channel
+WHERE channel_id NOT IN (SELECT id FROM channel);
+
+deleteByPlaylist:
+DELETE FROM recent_channel
+WHERE channel_id IN (SELECT id FROM channel WHERE playlist_id = ?);

@@ -73,6 +73,30 @@ Agents: implement **only the current unchecked phase item** unless told otherwis
 - [ ] Add RevenueCat API keys + store products, then set `PAYWALL_ENABLED = true`
 - [ ] Review analytics → confirm favorites (or categories) as gated feature
 
+## Phase 8 — CarPlay video (iOS)
+
+Spec: `docs/superpowers/specs/2026-10-11-carplay-video-design.md` · Plan: `docs/superpowers/plans/2026-10-11-carplay-video-8a.md`
+
+### 8a — Car display
+
+- [ ] CarPlay scene scaffold + video-path verification — scaffold in, verification blocked (Xcode 27 Device Hub has no CarPlay display)
+- [x] Recently watched storage (schema v2)
+- [x] Shared `PlaybackSession`
+- [x] `CarCatalog` + Swift bridge
+- [ ] Car browser (Channels / Favorites / Recent)
+- [ ] Now Playing, audio fallback, error alert
+- [x] AirPlay button on phone player
+- [ ] Docs + full regression
+- [ ] Real-vehicle test (after Apple approves `com.apple.developer.carplay-video`)
+
+### 8b — iPhone as remote for the car session
+
+- [ ] Spec + plan
+
+### 8c — DLNA receiver + paywall activation
+
+- [ ] Spec + plan
+
 ## Deferred (do not start unless opened)
 
 - EPG / XMLTV
@@ -84,4 +108,4 @@ Agents: implement **only the current unchecked phase item** unless told otherwis
 
 ## Current focus
 
-**Soft launch (free):** ship v1 with `PAYWALL_ENABLED = false`. Add `google-services.json`, screenshots, Internal Test / TestFlight.
+**Phase 8a — CarPlay car display.** Soft-launch items in Phase 6–7 stay open in parallel.

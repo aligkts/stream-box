@@ -14,6 +14,7 @@
 | Payments | Soft-launch free; Paywall UI ready; `PAYWALL_ENABLED` gate; RevenueCat keys later |
 | Analytics | Facade + Logging + Firebase Analytics (Android when `google-services.json` present) |
 | Crash | Firebase Crashlytics (Android when configured) |
+| CarPlay | Swift templates in `iosApp/iosApp/CarPlay` over shared Kotlin (`CarCatalog`, `PlaybackSession`); iOS 26.4+ |
 
 **Package:** `com.alicious.streambox`  
 **No backend.** All data is on-device.
@@ -122,6 +123,26 @@ data class Channel(
 1. UI requests `PlayerController.play(url)`
 2. Platform actual uses ExoPlayer / AVPlayer
 3. Emit buffering / playing / error states to UI
+
+### Shared playback session
+
+`PlaybackSession` (commonMain, Koin singleton) owns the only `StreamPlayer` in the process, plus the
+current channel and the next/previous queue. The phone `PlayerViewModel` and the CarPlay scene both
+drive it, so the car can keep playing after the phone player screen closes (`carConnected`). The
+player is created on first use and re-created after `stop()`. Play analytics are emitted here with
+a `surface` parameter (`phone` | `car`). A channel is recorded in `recent_channel` when it reaches
+`Playing`.
+
+### CarPlay (iOS, Phase 8)
+
+1. `CarPlayBridge.ensureStarted()` (iosMain) starts Koin; it is called from both the phone view
+   controller and the CarPlay scene, because the app can be launched from the car alone.
+2. `CarCatalog` (iosMain) exposes playlists, categories (with counts and a synthetic uncategorized
+   group), channels, favorites, and recents as callbacks, since Swift does not collect Flows.
+3. `iosApp/iosApp/CarPlay` builds the templates and calls `PlaybackSession`.
+
+The `com.apple.developer.carplay-video` entitlement is applied to simulator builds only until Apple
+approves it for the team; then `CODE_SIGN_ENTITLEMENTS` must be made unconditional.
 
 ## Navigation
 

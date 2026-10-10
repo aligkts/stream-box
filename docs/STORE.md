@@ -28,6 +28,12 @@ StreamBox plays media playlists you provide. Add an M3U URL or XTREAM Codes cred
 - Crash reporting: Firebase Crashlytics when configured (Android); iOS Firebase TBD
 - Contact: `alicious.apps@gmail.com`
 
+## CarPlay (Phase 8)
+
+- Entitlement: `com.apple.developer.carplay-video` — requested 2026-10-11 via developer.apple.com/contact/carplay (category: Video). Awaiting approval.
+- Listing wording: "watch on the car display in supported vehicles when parked". Never mention watching while driving.
+- Before submitting a CarPlay build: make `CODE_SIGN_ENTITLEMENTS` unconditional and regenerate the provisioning profile with the CarPlay video capability.
+
 ## Permissions
 
 - Android: INTERNET; possibly FOREGROUND_SERVICE only if background play is added later (not v1)

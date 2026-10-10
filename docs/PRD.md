@@ -35,7 +35,8 @@ Legal stance: StreamBox is a generic media playlist player. Copyright responsibi
 - EPG / TV guide
 - VOD / series catalogs (XTREAM VOD deferred)
 - Cloud sync / accounts / backend
-- Multi-room casting beyond OS share where free
+- Multi-room casting beyond OS share where free (AirPlay route picker and CarPlay video are in scope from Phase 8)
+- Screen mirroring, in-car browser
 - Content discovery or curated lists
 
 ## 5. User flows
@@ -78,8 +79,19 @@ Legal stance: StreamBox is a generic media playlist player. Copyright responsibi
 | 2+ XTREAM accounts extras | — | Optional paywall |
 | EPG | ❌ | v1.1+ candidate |
 | XTREAM VOD/Series | ❌ | Later |
+| AirPlay route picker (iOS) | — | ✅ free (Phase 8a) |
+| Recently watched | — | ✅ free (Phase 8a, car display first) |
+| CarPlay video: browse + play own channels (iOS 26.4+) | — | ✅ free, unlimited (Phase 8a) |
+| iPhone as remote for the car session | — | ✅ free (Phase 8b) |
+| Receive casts from other apps (DLNA) on the car display | — | 10 free successful casts, then Pro (Phase 8c) |
 
 ## 7. Monetization
+
+**Decided 2026-10-11 (supersedes the favorites/categories paywall candidates below for the CarPlay release):** playing your own channels, including on the car display, is free and unlimited. Receiving casts from other apps is free for 10 successful casts, then requires **Pro**, a one-time purchase. The paywall and RevenueCat are activated in Phase 8c.
+
+CarPlay video is shown only in supported vehicles and is subject to the system's playback policy; never describe it as watching while driving.
+
+Earlier soft-launch notes:
 
 - Soft launch: **fully free for 1–2 weeks**
 - Instrument analytics: add source, parse success, play success/fail, favorite taps, category usage

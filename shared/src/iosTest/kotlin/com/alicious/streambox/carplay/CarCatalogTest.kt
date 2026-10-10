@@ -1,0 +1,100 @@
+package com.alicious.streambox.carplay
+
+import com.alicious.streambox.domain.model.Category
+import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.model.Playlist
+import com.alicious.streambox.domain.model.SourceType
+import com.alicious.streambox.fakes.FakePlaylistRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CarCatalogTest {
+
+    private fun channel(id: String, categoryId: String?, favorite: Boolean = false) = Channel(
+        id = id, playlistId = "p1", categoryId = categoryId, name = id,
+        streamUrl = "https://example.test/$id.m3u8", isFavorite = favorite,
+    )
+
+    private val repository = FakePlaylistRepository(
+        playlists = listOf(Playlist(id = "p1", name = "List", sourceType = SourceType.M3U, createdAt = 0, updatedAt = 0)),
+        categories = listOf(
+            Category(id = "news", playlistId = "p1", name = "News", sortOrder = 0),
+            Category(id = "sport", playlistId = "p1", name = "Sport", sortOrder = 1),
+        ),
+        channels = listOf(
+            channel("n1", "news"), channel("n2", "news"),
+            channel("s1", "sport"),
+            channel("loose", null),
+        ),
+    )
+
+    private fun TestScope.catalog() = CarCatalog(
+        repository = repository,
+        scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+    )
+
+    @Test
+    fun categories_reportChannelCounts() = runTest {
+        var latest: List<CarCategory>? = null
+        catalog().observeCategories("p1", otherLabel = "Other") { latest = it }
+        assertEquals(
+            listOf(CarCategory("news", "News", 2), CarCategory("sport", "Sport", 1), CarCategory(null, "Other", 1)),
+            latest,
+        )
+    }
+
+    @Test
+    fun categories_includeOtherOnlyWhenUncategorizedChannelsExist() = runTest {
+        repository.channels.value = repository.channels.value.filterNot { it.id == "loose" }
+        var latest: List<CarCategory>? = null
+        catalog().observeCategories("p1", otherLabel = "Other") { latest = it }
+        assertEquals(listOf("news", "sport"), assertNotNull(latest).map { it.id })
+    }
+
+    @Test
+    fun categories_channelPointingAtMissingCategory_countsAsOther() = runTest {
+        repository.channels.value = repository.channels.value + channel("orphan", "deleted-category")
+        var latest: List<CarCategory>? = null
+        catalog().observeCategories("p1", otherLabel = "Other") { latest = it }
+        assertEquals(CarCategory(null, "Other", 2), assertNotNull(latest).last())
+    }
+
+    @Test
+    fun observeChannels_nullCategory_returnsOnlyUncategorized() = runTest {
+        repository.channels.value = repository.channels.value + channel("orphan", "deleted-category")
+        var latest: List<Channel>? = null
+        catalog().observeChannels("p1", categoryId = null) { latest = it }
+        assertEquals(listOf("loose", "orphan"), assertNotNull(latest).map { it.id })
+    }
+
+    @Test
+    fun observeChannels_category_returnsItsChannels() = runTest {
+        var latest: List<Channel>? = null
+        catalog().observeChannels("p1", categoryId = "news") { latest = it }
+        assertEquals(listOf("n1", "n2"), assertNotNull(latest).map { it.id })
+    }
+
+    @Test
+    fun observeFavorites_updatesWhenFavoriteToggled() = runTest {
+        val emissions = mutableListOf<List<String>>()
+        catalog().observeFavorites { list -> emissions += list.map { it.id } }
+        repository.setFavorite("s1", true)
+        assertEquals(listOf(emptyList(), listOf("s1")), emissions)
+    }
+
+    @Test
+    fun cancel_stopsFurtherCallbacks() = runTest {
+        var calls = 0
+        val subscription = catalog().observeFavorites { calls++ }
+        subscription.cancel()
+        repository.setFavorite("s1", true)
+        assertEquals(1, calls)
+    }
+}

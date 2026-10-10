@@ -1,0 +1,75 @@
+package com.alicious.streambox.carplay
+
+import com.alicious.streambox.domain.model.Category
+import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.model.Playlist
+import com.alicious.streambox.domain.repository.PlaylistRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+
+fun interface Cancellable {
+    fun cancel()
+}
+
+/** A browsable group on the car display. [id] is null for channels that belong to no category. */
+data class CarCategory(
+    val id: String?,
+    val name: String,
+    val channelCount: Int,
+)
+
+/**
+ * Callback-based view of the playlist data for the Swift CarPlay layer, which cannot
+ * collect Kotlin Flows directly. Callbacks run on [scope]'s dispatcher (main in production).
+ */
+class CarCatalog(
+    private val repository: PlaylistRepository,
+    private val scope: CoroutineScope,
+) {
+    fun observePlaylists(onChange: (List<Playlist>) -> Unit): Cancellable =
+        repository.observePlaylists().subscribe(onChange)
+
+    fun observeCategories(
+        playlistId: String,
+        otherLabel: String,
+        onChange: (List<CarCategory>) -> Unit,
+    ): Cancellable =
+        combine(
+            repository.observeCategories(playlistId),
+            repository.observeChannels(playlistId),
+        ) { categories, channels ->
+            val known = categories.map { it.id }.toSet()
+            val counts = channels.groupingBy { it.categoryId.takeIf { id -> id in known } }.eachCount()
+            buildList {
+                categories.forEach { add(CarCategory(it.id, it.name, counts[it.id] ?: 0)) }
+                counts[null]?.let { add(CarCategory(null, otherLabel, it)) }
+            }
+        }.subscribe(onChange)
+
+    /** [categoryId] null means the channels that belong to no (existing) category. */
+    fun observeChannels(
+        playlistId: String,
+        categoryId: String?,
+        onChange: (List<Channel>) -> Unit,
+    ): Cancellable =
+        combine(
+            repository.observeCategories(playlistId),
+            repository.observeChannels(playlistId),
+        ) { categories: List<Category>, channels: List<Channel> ->
+            val known = categories.map { it.id }.toSet()
+            channels.filter { it.categoryId.takeIf { id -> id in known } == categoryId }
+        }.subscribe(onChange)
+
+    fun observeFavorites(onChange: (List<Channel>) -> Unit): Cancellable =
+        repository.observeFavorites().subscribe(onChange)
+
+    fun observeRecents(onChange: (List<Channel>) -> Unit): Cancellable =
+        repository.observeRecents().subscribe(onChange)
+
+    private fun <T> Flow<T>.subscribe(onChange: (T) -> Unit): Cancellable {
+        val job = scope.launch { collect { onChange(it) } }
+        return Cancellable { job.cancel() }
+    }
+}

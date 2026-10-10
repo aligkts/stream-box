@@ -20,6 +20,7 @@ import com.alicious.streambox.domain.playlist.RefreshAllPlaylistsUseCase
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
+import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.StreamPlayerFactory
 import com.alicious.streambox.presentation.screens.addsource.AddSourceTab
 import com.alicious.streambox.presentation.screens.addsource.AddSourceViewModel
@@ -30,6 +31,9 @@ import com.alicious.streambox.presentation.screens.main.MainViewModel
 import com.alicious.streambox.presentation.screens.paywall.PaywallViewModel
 import com.alicious.streambox.presentation.screens.player.PlayerViewModel
 import com.alicious.streambox.presentation.screens.settings.SettingsViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.viewModel
@@ -59,6 +63,15 @@ fun appModule(
     single<PlaylistRepository> { SqlDelightPlaylistRepository(get()) }
     single<SettingsRepository> { SqlDelightSettingsRepository(get()) }
     single { playerFactory }
+    single {
+        PlaybackSession(
+            playerFactory = get(),
+            repository = get(),
+            settingsRepository = get(),
+            analytics = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+        )
+    }
     single { M3uParser() }
     single { XtreamApi(get()) }
     factoryOf(::ImportM3uPlaylistUseCase)
@@ -94,8 +107,7 @@ fun appModule(
             initialChannelId = parameters.get(),
             repository = get(),
             settingsRepository = get(),
-            playerFactory = get(),
-            analytics = get(),
+            session = get(),
         )
     }
 }

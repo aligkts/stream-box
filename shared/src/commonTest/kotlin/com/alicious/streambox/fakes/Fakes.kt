@@ -1,0 +1,105 @@
+package com.alicious.streambox.fakes
+
+import com.alicious.streambox.analytics.Analytics
+import com.alicious.streambox.domain.model.Category
+import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.model.Playlist
+import com.alicious.streambox.domain.repository.PlaylistRepository
+import com.alicious.streambox.domain.repository.SettingsRepository
+import com.alicious.streambox.player.PlaybackState
+import com.alicious.streambox.player.StreamPlayer
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+class FakeStreamPlayer : StreamPlayer {
+    val mutableState = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
+    override val state: StateFlow<PlaybackState> = mutableState
+
+    val mediaCalls = mutableListOf<Pair<String, String?>>()
+    var released = false
+    var retryCount = 0
+    private var muted = false
+
+    override fun setMedia(url: String, userAgent: String?) {
+        mediaCalls += url to userAgent
+        mutableState.value = PlaybackState.Buffering
+    }
+
+    override fun play() { mutableState.value = PlaybackState.Playing }
+    override fun pause() { mutableState.value = PlaybackState.Paused }
+    override fun togglePlayPause() {
+        if (mutableState.value == PlaybackState.Playing) pause() else play()
+    }
+    override fun setMuted(muted: Boolean) { this.muted = muted }
+    override fun isMuted(): Boolean = muted
+    override fun retry() { retryCount++ }
+    override fun release() {
+        released = true
+        mutableState.value = PlaybackState.Idle
+    }
+}
+
+class FakePlaylistRepository(
+    playlists: List<Playlist> = emptyList(),
+    categories: List<Category> = emptyList(),
+    channels: List<Channel> = emptyList(),
+) : PlaylistRepository {
+    val playlists = MutableStateFlow(playlists)
+    val categories = MutableStateFlow(categories)
+    val channels = MutableStateFlow(channels)
+    val watched = mutableListOf<String>()
+
+    override fun observePlaylists(): Flow<List<Playlist>> = playlists
+    override fun observePlaylist(id: String): Flow<Playlist?> =
+        playlists.map { list -> list.firstOrNull { it.id == id } }
+    override fun observeCategories(playlistId: String): Flow<List<Category>> =
+        categories.map { list -> list.filter { it.playlistId == playlistId } }
+    override fun observeChannels(playlistId: String, categoryId: String?, query: String?): Flow<List<Channel>> =
+        channels.map { list ->
+            list.filter { it.playlistId == playlistId && (categoryId == null || it.categoryId == categoryId) }
+        }
+    override fun observeFavorites(): Flow<List<Channel>> = channels.map { list -> list.filter { it.isFavorite } }
+    override fun observeChannel(id: String): Flow<Channel?> = channels.map { list -> list.firstOrNull { it.id == id } }
+    override fun observeRecents(): Flow<List<Channel>> = flowOf(emptyList())
+    override suspend fun getPlaylist(id: String): Playlist? = playlists.value.firstOrNull { it.id == id }
+    override suspend fun getChannel(id: String): Channel? = channels.value.firstOrNull { it.id == id }
+    override suspend fun upsertPlaylist(playlist: Playlist) {
+        playlists.value = playlists.value.filterNot { it.id == playlist.id } + playlist
+    }
+    override suspend fun deletePlaylist(id: String) {
+        playlists.value = playlists.value.filterNot { it.id == id }
+        channels.value = channels.value.filterNot { it.playlistId == id }
+    }
+    override suspend fun replacePlaylistContent(
+        playlistId: String,
+        categories: List<Category>,
+        channels: List<Channel>,
+        preserveFavorites: Boolean,
+    ) {
+        this.categories.value = this.categories.value.filterNot { it.playlistId == playlistId } + categories
+        this.channels.value = this.channels.value.filterNot { it.playlistId == playlistId } + channels
+    }
+    override suspend fun setFavorite(channelId: String, isFavorite: Boolean) {
+        channels.value = channels.value.map { if (it.id == channelId) it.copy(isFavorite = isFavorite) else it }
+    }
+    override suspend fun markWatched(channelId: String) { watched += channelId }
+}
+
+class FakeSettingsRepository(var defaultUserAgent: String = "") : SettingsRepository {
+    override fun observeOnboardingCompleted(): Flow<Boolean> = flowOf(true)
+    override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
+    override fun observeDefaultUserAgent(): Flow<String> = flowOf(defaultUserAgent)
+    override suspend fun getDefaultUserAgent(): String = defaultUserAgent
+    override suspend fun setDefaultUserAgent(value: String) { defaultUserAgent = value }
+    override fun observeAutoPip(): Flow<Boolean> = flowOf(true)
+    override suspend fun getAutoPip(): Boolean = true
+    override suspend fun setAutoPip(enabled: Boolean) = Unit
+}
+
+class RecordingAnalytics : Analytics {
+    val events = mutableListOf<Pair<String, Map<String, String>>>()
+    override fun track(event: String, params: Map<String, String>) { events += event to params }
+}

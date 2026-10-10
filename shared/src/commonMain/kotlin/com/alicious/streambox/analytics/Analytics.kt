@@ -30,6 +30,7 @@ object AnalyticsEvents {
     const val PARAM_ERROR = "error"
     const val PARAM_FAVORITE = "is_favorite"
     const val PARAM_PRODUCT_ID = "product_id"
+    const val PARAM_SURFACE = "surface"
 }
 
 class LoggingAnalytics : Analytics {

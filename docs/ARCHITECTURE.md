@@ -144,6 +144,19 @@ a `surface` parameter (`phone` | `car`). A channel is recorded in `recent_channe
 The `com.apple.developer.carplay-video` entitlement is applied to simulator builds only until Apple
 approves it for the team; then `CODE_SIGN_ENTITLEMENTS` must be made unconditional.
 
+### DLNA receiver (iOS, Phase 8c)
+
+Other apps on the local network can send a video URL to StreamBox ("StreamBox (Car)").
+
+- `commonMain/dlna`: pure protocol code — `SsdpMessages` (discovery), `DlnaDescriptions` (device and
+  service XML), `Soap`, `DlnaRenderer` (control actions → `PlaybackSession.playExternal`),
+  `DlnaHttpRouter`, and `CastQuota` (10 free successful casts, then Premium).
+- `iosMain/dlna/DlnaBridge`: callback API for Swift; persists the device id in `app_setting`.
+- `iosApp/iosApp/Dlna`: sockets only (`NWConnectionGroup` for SSDP multicast, `NWListener` for HTTP).
+- Only `http`/`https` URLs are accepted; URLs and titles are never logged or sent to analytics.
+- Subscriptions (GENA) are acknowledged but no events are sent; seeking is not supported.
+- Test without a sender app: `tools/dlna_send.py`.
+
 ## Navigation
 
 Simple sealed routes (Compose Navigation):

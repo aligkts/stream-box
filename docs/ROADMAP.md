@@ -86,7 +86,7 @@ Spec: `docs/superpowers/specs/2026-10-11-carplay-video-design.md` · Plan: `docs
 - [ ] Car browser (Channels / Favorites / Recent)
 - [ ] Now Playing, audio fallback, error alert
 - [x] AirPlay button on phone player
-- [ ] Docs + full regression
+- [ ] Docs + full regression — docs done; regression pass run on iOS sim + Android emulator, PiP not exercised
 - [ ] Real-vehicle test (after Apple approves `com.apple.developer.carplay-video`)
 
 ### 8b — iPhone as remote for the car session
@@ -95,7 +95,19 @@ Spec: `docs/superpowers/specs/2026-10-11-carplay-video-design.md` · Plan: `docs
 
 ### 8c — DLNA receiver + paywall activation
 
-- [ ] Spec + plan
+Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs/superpowers/plans/2026-10-11-dlna-receiver-8c.md`
+
+- [x] Cast quota (10 free successful casts)
+- [x] External (non-channel) media in `PlaybackSession`
+- [x] SSDP messages + device/service descriptions
+- [x] SOAP handling + renderer
+- [x] HTTP router + Swift bridge
+- [x] Socket transport, debug receiver row, `tools/dlna_send.py` — control path verified on simulator
+- [x] Favorites are free (paywall gate removed)
+- [ ] SSDP discovery verified with a real control point (run `python3 tools/dlna_send.py discover` from a terminal with Local Network permission)
+- [ ] Car Cast tab (after 8a car browser)
+- [ ] Real sender apps on a device (after Apple approves `com.apple.developer.networking.multicast`)
+- [ ] RevenueCat activation: Pro product + keys, `PAYWALL_ENABLED = true`, and a phone entry point to the paywall (nothing navigates to it now that favorites are free)
 
 ## Deferred (do not start unless opened)
 

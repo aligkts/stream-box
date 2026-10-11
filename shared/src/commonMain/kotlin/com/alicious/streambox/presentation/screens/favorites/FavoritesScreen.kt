@@ -23,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,18 +42,9 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun FavoritesScreen(
     onPlayChannel: (channelId: String) -> Unit,
-    onOpenPaywall: () -> Unit = {},
     viewModel: FavoritesViewModel = koinViewModel(),
 ) {
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
-    val paywallRequested by viewModel.paywallRequested.collectAsStateWithLifecycle()
-
-    LaunchedEffect(paywallRequested) {
-        if (paywallRequested) {
-            viewModel.consumePaywallRequest()
-            onOpenPaywall()
-        }
-    }
 
     Column(
         modifier = Modifier

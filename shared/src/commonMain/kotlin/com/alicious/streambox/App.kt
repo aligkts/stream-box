@@ -139,9 +139,6 @@ fun App() {
                                 onPlayChannel = { id ->
                                     navController.navigate(PlayerDestination(id))
                                 },
-                                onOpenPaywall = {
-                                    navController.navigate(PaywallDestination)
-                                },
                             )
                             MainTab.Settings -> SettingsScreen(
                                 onOpenPrivacy = {
@@ -196,9 +193,6 @@ fun App() {
                     onBack = { navController.popBackStack() },
                     onPlayChannel = { channelId ->
                         navController.navigate(PlayerDestination(channelId))
-                    },
-                    onOpenPaywall = {
-                        navController.navigate(PaywallDestination)
                     },
                 )
             }

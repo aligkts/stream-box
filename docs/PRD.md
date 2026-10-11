@@ -84,10 +84,13 @@ Legal stance: StreamBox is a generic media playlist player. Copyright responsibi
 | CarPlay video: browse + play own channels (iOS 26.4+) | — | ✅ free, unlimited (Phase 8a) |
 | iPhone as remote for the car session | — | ✅ free (Phase 8b) |
 | Receive casts from other apps (DLNA) on the car display | — | 10 free successful casts, then Pro (Phase 8c) |
+| Favorites | ✅ | ✅ free (gate removed in Phase 8c) |
 
 ## 7. Monetization
 
 **Decided 2026-10-11 (supersedes the favorites/categories paywall candidates below for the CarPlay release):** playing your own channels, including on the car display, is free and unlimited. Receiving casts from other apps is free for 10 successful casts, then requires **Pro**, a one-time purchase. The paywall and RevenueCat are activated in Phase 8c.
+
+The cast counter runs from the first release that includes the receiver; blocking starts only when `PAYWALL_ENABLED` is turned on, so users who already used their 10 casts are asked for Pro on their next cast.
 
 CarPlay video is shown only in supported vehicles and is subject to the system's playback policy; never describe it as watching while driving.
 

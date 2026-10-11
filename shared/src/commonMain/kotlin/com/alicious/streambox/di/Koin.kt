@@ -111,7 +111,6 @@ fun appModule(
             playlistId = parameters.get(),
             repository = get(),
             analytics = get(),
-            billing = get(),
         )
     }
     viewModel { parameters ->

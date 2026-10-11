@@ -34,6 +34,12 @@ StreamBox plays media playlists you provide. Add an M3U URL or XTREAM Codes cred
 - Listing wording: "watch on the car display in supported vehicles when parked". Never mention watching while driving.
 - Before submitting a CarPlay build: make `CODE_SIGN_ENTITLEMENTS` unconditional and regenerate the provisioning profile with the CarPlay video capability.
 
+## DLNA receiver (Phase 8c)
+
+- Entitlement: `com.apple.developer.networking.multicast` — request via developer.apple.com/contact/request/networking-multicast. Simulator builds only until approved (same conditional `CODE_SIGN_ENTITLEMENTS` as CarPlay).
+- `NSLocalNetworkUsageDescription` is set (EN + TR). The receiver runs only while the car Cast tab is open; a phone debug row exists in Debug builds only.
+- Listing wording: "send video from other apps to the car display". Do not name third-party services, and note that protected (DRM) content is not supported.
+
 ## Permissions
 
 - Android: INTERNET; possibly FOREGROUND_SERVICE only if background play is added later (not v1)

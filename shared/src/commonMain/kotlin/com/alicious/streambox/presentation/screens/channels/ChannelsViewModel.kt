@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.alicious.streambox.analytics.Analytics
 import com.alicious.streambox.analytics.AnalyticsEvents
-import com.alicious.streambox.billing.BillingRepository
-import com.alicious.streambox.billing.canUsePremium
 import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.Playlist
@@ -14,7 +12,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -35,19 +32,11 @@ class ChannelsViewModel(
     private val playlistId: String,
     private val repository: PlaylistRepository,
     private val analytics: Analytics,
-    private val billing: BillingRepository,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
     private val selectedCategoryId = MutableStateFlow<String?>(null)
     private var searchTracked = false
-
-    private val _paywallRequested = MutableStateFlow(false)
-    val paywallRequested: StateFlow<Boolean> = _paywallRequested.asStateFlow()
-
-    fun consumePaywallRequest() {
-        _paywallRequested.value = false
-    }
 
     private val allChannels = repository.observeChannels(
         playlistId = playlistId,
@@ -105,10 +94,6 @@ class ChannelsViewModel(
     fun toggleFavorite(channel: Channel) {
         viewModelScope.launch {
             val next = !channel.isFavorite
-            if (next && !billing.canUsePremium()) {
-                _paywallRequested.value = true
-                return@launch
-            }
             repository.setFavorite(channel.id, next)
             analytics.track(
                 AnalyticsEvents.FAVORITE_TOGGLED,

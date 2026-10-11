@@ -123,6 +123,10 @@ class PlaybackSession internal constructor(
         activePlayer?.pause()
     }
 
+    fun resume() {
+        activePlayer?.play()
+    }
+
     fun retry() {
         val active = activePlayer ?: return
         resetTracking()

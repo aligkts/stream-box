@@ -14,6 +14,7 @@ final class SsdpSocket {
         }
         let parameters = NWParameters.udp
         parameters.allowLocalEndpointReuse = true
+        parameters.prohibitedInterfaceTypes = [.cellular]
         let group = NWConnectionGroup(with: multicast, using: parameters)
         self.group = group
 

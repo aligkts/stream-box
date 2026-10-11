@@ -20,7 +20,10 @@ final class DlnaHttpListener {
             reported = true
             onReady(port)
         }
-        guard let listener = try? NWListener(using: .tcp, on: .any) else {
+        // Local network only: never accept control requests over the cellular interface.
+        let parameters = NWParameters.tcp
+        parameters.prohibitedInterfaceTypes = [.cellular]
+        guard let listener = try? NWListener(using: parameters, on: .any) else {
             report(nil)
             return
         }

@@ -13,6 +13,10 @@
 		7555FF83242A565900829871 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7555FF82242A565900829871 /* ContentView.swift */; };
 		F1A2B3C52AD83DDC00CB74D6 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = F1A2B3C42AD83DDC00CB74D6 /* GoogleService-Info.plist */; };
 		C0A1000127A0000000CA0001 /* CarPlaySceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1000027A0000000CA0001 /* CarPlaySceneDelegate.swift */; };
+		C0A1001127A0000000CA0001 /* DlnaHttpListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1001027A0000000CA0001 /* DlnaHttpListener.swift */; };
+		C0A1001127A0000000CA0002 /* SsdpSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1001027A0000000CA0002 /* SsdpSocket.swift */; };
+		C0A1001127A0000000CA0003 /* DlnaReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1001027A0000000CA0003 /* DlnaReceiver.swift */; };
+		C0A1002127A0000000CA0001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0A1002027A0000000CA0001 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +30,11 @@
 		F1A2B3C42AD83DDC00CB74D6 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		C0A1000027A0000000CA0001 /* CarPlaySceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlaySceneDelegate.swift; sourceTree = "<group>"; };
 		C0A1000027A0000000CA0002 /* iosApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = iosApp.entitlements; sourceTree = "<group>"; };
+		C0A1001027A0000000CA0001 /* DlnaHttpListener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DlnaHttpListener.swift; sourceTree = "<group>"; };
+		C0A1001027A0000000CA0002 /* SsdpSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SsdpSocket.swift; sourceTree = "<group>"; };
+		C0A1001027A0000000CA0003 /* DlnaReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DlnaReceiver.swift; sourceTree = "<group>"; };
+		C0A1002227A0000000CA0001 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		C0A1002227A0000000CA0002 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -77,6 +86,8 @@
 			children = (
 				058557BA273AAA24004C7B11 /* Assets.xcassets */,
 				C0A1000227A0000000CA0001 /* CarPlay */,
+				C0A1001227A0000000CA0001 /* Dlna */,
+				C0A1002027A0000000CA0001 /* InfoPlist.strings */,
 				7555FF82242A565900829871 /* ContentView.swift */,
 				C0A1000027A0000000CA0002 /* iosApp.entitlements */,
 				F1A2B3C42AD83DDC00CB74D6 /* GoogleService-Info.plist */,
@@ -93,6 +104,16 @@
 				C0A1000027A0000000CA0001 /* CarPlaySceneDelegate.swift */,
 			);
 			path = CarPlay;
+			sourceTree = "<group>";
+		};
+		C0A1001227A0000000CA0001 /* Dlna */ = {
+			isa = PBXGroup;
+			children = (
+				C0A1001027A0000000CA0001 /* DlnaHttpListener.swift */,
+				C0A1001027A0000000CA0002 /* SsdpSocket.swift */,
+				C0A1001027A0000000CA0003 /* DlnaReceiver.swift */,
+			);
+			path = Dlna;
 			sourceTree = "<group>";
 		};
 		AB1DB47929225F7C00F7AF9C /* Configuration */ = {
@@ -149,6 +170,7 @@
 			knownRegions = (
 				en,
 				Base,
+				tr,
 			);
 			mainGroup = 7555FF72242A565900829871;
 			packageReferences = (
@@ -169,6 +191,7 @@
 			files = (
 				058557D9273AAEEB004C7B11 /* Preview Assets.xcassets in Resources */,
 				058557BB273AAA24004C7B11 /* Assets.xcassets in Resources */,
+				C0A1002127A0000000CA0001 /* InfoPlist.strings in Resources */,
 				F1A2B3C52AD83DDC00CB74D6 /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -203,11 +226,26 @@
 			files = (
 				2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */,
 				C0A1000127A0000000CA0001 /* CarPlaySceneDelegate.swift in Sources */,
+				C0A1001127A0000000CA0001 /* DlnaHttpListener.swift in Sources */,
+				C0A1001127A0000000CA0002 /* SsdpSocket.swift in Sources */,
+				C0A1001127A0000000CA0003 /* DlnaReceiver.swift in Sources */,
 				7555FF83242A565900829871 /* ContentView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		C0A1002027A0000000CA0001 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C0A1002227A0000000CA0001 /* en */,
+				C0A1002227A0000000CA0002 /* tr */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		7555FFA3242A565B00829871 /* Debug */ = {

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alicious.streambox.config.AppConfig
+import com.alicious.streambox.platform.CastReceiverControl
 import com.alicious.streambox.presentation.theme.StreamBoxColors
 import com.alicious.streambox.resources.Res
 import com.alicious.streambox.resources.cancel
@@ -188,6 +189,24 @@ fun SettingsScreen(
                     title = stringResource(Res.string.settings_version),
                     value = ui.version,
                 )
+            }
+
+            if (CastReceiverControl.start != null) {
+                // Debug builds only; not localized.
+                val castStatus by CastReceiverControl.status.collectAsStateWithLifecycle()
+                Spacer(modifier = Modifier.height(16.dp))
+                SettingsGroup {
+                    SettingsNavRow(
+                        title = "Cast receiver (debug): $castStatus",
+                        onClick = {
+                            if (castStatus == "stopped" || castStatus.startsWith("failed")) {
+                                CastReceiverControl.start?.invoke()
+                            } else {
+                                CastReceiverControl.stop?.invoke()
+                            }
+                        },
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))

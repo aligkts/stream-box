@@ -11,6 +11,12 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         configurePlaybackAudioSession()
+        #if DEBUG
+        // Lets the Settings debug row run the cast receiver on the phone, without a car.
+        DlnaReceiver.shared.onStatus = { CastReceiverControl.shared.reportStatus(text: $0) }
+        CastReceiverControl.shared.start = { DlnaReceiver.shared.start() }
+        CastReceiverControl.shared.stop = { DlnaReceiver.shared.stop() }
+        #endif
         orientationObserver = NotificationCenter.default.addObserver(
             forName: NSNotification.Name("StreamBoxOrientationLockChanged"),
             object: nil,

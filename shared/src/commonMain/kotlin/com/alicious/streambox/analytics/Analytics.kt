@@ -25,6 +25,8 @@ object AnalyticsEvents {
     const val PURCHASE_SUCCEEDED = "purchase_succeeded"
     const val PURCHASE_FAILED = "purchase_failed"
     const val PURCHASE_RESTORED = "purchase_restored"
+    const val CARPLAY_CONNECTED = "carplay_connected"
+    const val CARPLAY_PLAY_STARTED = "carplay_play_started"
     const val CAST_RECEIVED = "cast_received"
     const val CAST_PLAY_SUCCEEDED = "cast_play_succeeded"
     const val CAST_PLAY_FAILED = "cast_play_failed"
@@ -35,6 +37,8 @@ object AnalyticsEvents {
     const val PARAM_FAVORITE = "is_favorite"
     const val PARAM_PRODUCT_ID = "product_id"
     const val PARAM_SURFACE = "surface"
+    const val PARAM_SOURCE = "source"
+    const val PARAM_VIDEO_SUPPORTED = "video_supported"
 }
 
 class LoggingAnalytics : Analytics {

@@ -1,9 +1,11 @@
 package com.alicious.streambox.carplay
 
 import com.alicious.streambox.analytics.Analytics
+import com.alicious.streambox.analytics.AnalyticsEvents
 import com.alicious.streambox.data.local.DatabaseDriverFactory
 import com.alicious.streambox.di.initKoin
 import com.alicious.streambox.player.PlaybackSession
+import com.alicious.streambox.player.PlaybackSurface
 import com.alicious.streambox.player.StreamPlayerFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,15 @@ object CarPlayBridge {
         )
     }
 
+    val playback: CarPlayback by lazy {
+        ensureStarted()
+        CarPlayback(
+            session = KoinPlatform.getKoin().get(),
+            repository = KoinPlatform.getKoin().get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+        )
+    }
+
     val session: PlaybackSession
         get() {
             ensureStarted()
@@ -47,4 +58,28 @@ object CarPlayBridge {
             ensureStarted()
             return KoinPlatform.getKoin().get()
         }
+
+    /** Starts a channel from the car and records which tab it came from. */
+    fun playFromCar(channelId: String, queue: List<String>, source: String, videoSupported: Boolean) {
+        analytics.track(
+            AnalyticsEvents.CARPLAY_PLAY_STARTED,
+            mapOf(
+                AnalyticsEvents.PARAM_SOURCE to source,
+                AnalyticsEvents.PARAM_VIDEO_SUPPORTED to videoSupported.toString(),
+            ),
+        )
+        session.play(channelId, queue, PlaybackSurface.CAR)
+    }
+
+    fun carConnected(videoSupported: Boolean) {
+        session.carConnected = true
+        analytics.track(
+            AnalyticsEvents.CARPLAY_CONNECTED,
+            mapOf(AnalyticsEvents.PARAM_VIDEO_SUPPORTED to videoSupported.toString()),
+        )
+    }
+
+    fun carDisconnected() {
+        session.carConnected = false
+    }
 }

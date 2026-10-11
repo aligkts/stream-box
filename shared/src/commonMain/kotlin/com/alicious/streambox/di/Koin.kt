@@ -17,6 +17,7 @@ import com.alicious.streambox.data.repository.SqlDelightSettingsRepository
 import com.alicious.streambox.data.xtream.XtreamApi
 import com.alicious.streambox.db.StreamBoxDatabase
 import com.alicious.streambox.dlna.CastQuota
+import com.alicious.streambox.dlna.DlnaRenderer
 import com.alicious.streambox.domain.m3u.ImportM3uPlaylistUseCase
 import com.alicious.streambox.domain.playlist.RefreshAllPlaylistsUseCase
 import com.alicious.streambox.domain.repository.PlaylistRepository
@@ -75,6 +76,14 @@ fun appModule(
         )
     }
     single { CastQuota(get()) { get<BillingRepository>().canUsePremium() } }
+    single {
+        DlnaRenderer(
+            session = get(),
+            quota = get(),
+            analytics = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+        )
+    }
     single { M3uParser() }
     single { XtreamApi(get()) }
     factoryOf(::ImportM3uPlaylistUseCase)

@@ -36,7 +36,7 @@ StreamBox plays media playlists you provide. Add an M3U URL or XTREAM Codes cred
 
 ## DLNA receiver (Phase 8c)
 
-- Entitlement: `com.apple.developer.networking.multicast` — request via developer.apple.com/contact/request/networking-multicast. Simulator builds only until approved (same conditional `CODE_SIGN_ENTITLEMENTS` as CarPlay).
+- Entitlement: `com.apple.developer.networking.multicast` — requested 2026-10-11 via developer.apple.com/contact/request/networking-multicast. Awaiting approval. Simulator builds only until approved (same conditional `CODE_SIGN_ENTITLEMENTS` as CarPlay).
 - `NSLocalNetworkUsageDescription` is set (EN + TR). The receiver runs only while the car Cast tab is open; a phone debug row exists in Debug builds only.
 - Listing wording: "send video from other apps to the car display". Do not name third-party services, and note that protected (DRM) content is not supported.
 

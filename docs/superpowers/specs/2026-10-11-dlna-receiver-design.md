@@ -24,7 +24,7 @@ through the shared playback session; play, pause, and stop from the sender work.
 ## 3. Constraints
 
 - Discovery needs UDP multicast, which on a real device requires the
-  `com.apple.developer.networking.multicast` entitlement. The request is being submitted by the account owner; until
+  `com.apple.developer.networking.multicast` entitlement. Requested from Apple on 2026-10-11; until
   approved it is applied to simulator builds only, like the CarPlay entitlement.
 - Only `http` and `https` media URLs are accepted.
 - Never log received URLs, and never put them in analytics.

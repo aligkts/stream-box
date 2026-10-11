@@ -49,13 +49,31 @@ data class PlayerChrome(
  * The top bar (back button) must stay reachable when playback fails; otherwise there is
  * no way out of the player on iOS. Transport controls are meaningless in the error state.
  */
-fun playerChrome(controlsVisible: Boolean, playback: PlaybackState): PlayerChrome {
+fun playerChrome(
+    controlsVisible: Boolean,
+    playback: PlaybackState,
+    mode: PlayerMode = PlayerMode.Local,
+): PlayerChrome {
     val failed = playback is PlaybackState.Error
+    // A remote has no picture to get out of the way of, so its controls never hide.
+    val visible = controlsVisible || mode == PlayerMode.Remote
     return PlayerChrome(
-        topBar = controlsVisible || failed,
-        transport = controlsVisible && !failed,
+        topBar = visible || failed,
+        transport = visible && !failed,
     )
 }
+
+/** How the phone's player screen behaves. */
+enum class PlayerMode {
+    /** The phone shows the video. */
+    Local,
+
+    /** A car is showing the playback; the phone is a remote for it. */
+    Remote,
+}
+
+fun playerMode(carConnected: Boolean, watchOnPhone: Boolean): PlayerMode =
+    if (carConnected && !watchOnPhone) PlayerMode.Remote else PlayerMode.Local
 
 data class PlayerUiState(
     val channel: Channel? = null,
@@ -70,7 +88,11 @@ data class PlayerUiState(
     val sleepRemainingLabel: String? = null,
     val sleepMenuVisible: Boolean = false,
     val status: PlayerStatus? = null,
-)
+    val carConnected: Boolean = false,
+    val watchOnPhone: Boolean = false,
+) {
+    val mode: PlayerMode get() = playerMode(carConnected, watchOnPhone)
+}
 
 class PlayerViewModel(
     initialChannelId: String,
@@ -123,6 +145,19 @@ class PlayerViewModel(
             }
         }
         viewModelScope.launch {
+            session.carConnectedState.collect { connected ->
+                _ui.update {
+                    it.copy(
+                        carConnected = connected,
+                        // The choice to watch on the phone only lasts for one car connection.
+                        watchOnPhone = it.watchOnPhone && connected,
+                        controlsVisible = true,
+                    )
+                }
+                PipSession.active = _ui.value.mode == PlayerMode.Local
+            }
+        }
+        viewModelScope.launch {
             session.hasPrevious.collect { value -> _ui.update { it.copy(hasPrevious = value) } }
         }
         viewModelScope.launch {
@@ -160,6 +195,12 @@ class PlayerViewModel(
         _ui.update { it.copy(landscapeLocked = next) }
         showControls()
         flashStatus(if (next) PlayerStatus.LandscapeLocked else PlayerStatus.RotationUnlocked)
+    }
+
+    /** With a car connected, switches between the remote and watching on the phone. */
+    fun setWatchOnPhone(value: Boolean) {
+        _ui.update { it.copy(watchOnPhone = value && it.carConnected, controlsVisible = true) }
+        PipSession.active = _ui.value.mode == PlayerMode.Local
     }
 
     fun enterPip() {
@@ -215,6 +256,7 @@ class PlayerViewModel(
     fun retry() = session.retry()
 
     fun toggleControls() {
+        if (_ui.value.mode == PlayerMode.Remote) return
         _ui.update { it.copy(controlsVisible = !it.controlsVisible) }
     }
 
@@ -223,7 +265,7 @@ class PlayerViewModel(
     }
 
     fun hideControls() {
-        if (_ui.value.sleepMenuVisible) return
+        if (_ui.value.sleepMenuVisible || _ui.value.mode == PlayerMode.Remote) return
         _ui.update { it.copy(controlsVisible = false) }
     }
 

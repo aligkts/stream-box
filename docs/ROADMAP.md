@@ -93,7 +93,9 @@ Spec: `docs/superpowers/specs/2026-10-11-carplay-video-design.md` · Plan: `docs
 
 ### 8b — iPhone as remote for the car session
 
-- [ ] Spec + plan
+- [x] With a car connected, the phone player screen becomes a remote (channel, "Playing on car", previous / play-pause / next, mute, sleep timer); PiP, rotation lock and AirPlay are hidden
+- [x] "Watch on phone" switches to the normal player; a car button switches back; the choice resets when the car disconnects
+- [ ] Persistent "playing on car" bar on list screens (not started; optional)
 
 ### 8c — DLNA receiver + paywall activation
 

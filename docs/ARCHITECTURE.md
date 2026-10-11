@@ -133,6 +133,12 @@ player is created on first use and re-created after `stop()`. Play analytics are
 a `surface` parameter (`phone` | `car`). A channel is recorded in `recent_channel` when it reaches
 `Playing`.
 
+### Phone as remote (Phase 8b)
+
+`PlaybackSession.carConnectedState` drives `PlayerUiState.mode` (`playerMode(carConnected, watchOnPhone)`).
+In `PlayerMode.Remote` the phone player renders no video surface, keeps its controls on screen, and
+disables PiP; playback itself is the same shared session the car is showing.
+
 ### CarPlay (iOS, Phase 8)
 
 1. `CarPlayBridge.ensureStarted()` (iosMain) starts Koin; it is called from both the phone view

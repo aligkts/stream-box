@@ -116,4 +116,7 @@
     <string name="paywall_free_soft_launch">Soft launch: everything is free right now. Plans are shown for later — no purchase required.</string>
     <string name="paywall_unlocked">Premium unlocked</string>
     <string name="paywall_restore">Restore purchases</string>
+    <string name="player_on_car">Playing on car</string>
+    <string name="player_watch_on_phone">Watch on phone</string>
+    <string name="player_back_to_car">Control car playback</string>
 </resources>

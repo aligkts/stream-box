@@ -116,4 +116,7 @@
     <string name="paywall_free_soft_launch">Soft launch: şu an her şey ücretsiz. Planlar ilerisi için gösteriliyor — satın alma gerekmez.</string>
     <string name="paywall_unlocked">Premium açık</string>
     <string name="paywall_restore">Satın alımları geri yükle</string>
+    <string name="player_on_car">Araçta oynatılıyor</string>
+    <string name="player_watch_on_phone">Telefonda izle</string>
+    <string name="player_back_to_car">Araç kumandasına dön</string>
 </resources>

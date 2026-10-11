@@ -54,8 +54,15 @@ class PlaybackSession internal constructor(
     private val _hasNext = MutableStateFlow(false)
     val hasNext: StateFlow<Boolean> = _hasNext.asStateFlow()
 
+    private val _carConnected = MutableStateFlow(false)
+    val carConnectedState: StateFlow<Boolean> = _carConnected.asStateFlow()
+
     /** True while a CarPlay scene is connected; keeps playback alive when the phone player closes. */
-    var carConnected: Boolean = false
+    var carConnected: Boolean
+        get() = _carConnected.value
+        set(value) {
+            _carConnected.value = value
+        }
 
     private var activePlayer: StreamPlayer? = null
     private var stateJob: Job? = null

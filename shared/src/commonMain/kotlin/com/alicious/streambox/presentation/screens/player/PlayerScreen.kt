@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScreenLockRotation
@@ -51,6 +53,10 @@ import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.PipSession
 import com.alicious.streambox.player.AirPlayButton
 import com.alicious.streambox.player.StreamPlayerSurface
+import com.alicious.streambox.presentation.components.ChannelLogo
+import com.alicious.streambox.resources.player_back_to_car
+import com.alicious.streambox.resources.player_on_car
+import com.alicious.streambox.resources.player_watch_on_phone
 import com.alicious.streambox.presentation.components.StreamBoxBackButton
 import com.alicious.streambox.presentation.theme.StreamBoxColors
 import com.alicious.streambox.resources.Res
@@ -89,8 +95,11 @@ fun PlayerScreen(
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val playback by viewModel.playbackState.collectAsStateWithLifecycle()
 
-    DisposableEffect(Unit) {
-        PipSession.active = true
+    val remote = ui.mode == PlayerMode.Remote
+
+    DisposableEffect(remote) {
+        // No picture on the phone while it is a remote, so there is nothing to put in PiP.
+        PipSession.active = !remote
         onDispose { PipSession.active = false }
     }
 
@@ -112,10 +121,40 @@ fun PlayerScreen(
                 viewModel.toggleControls()
             },
     ) {
-        StreamPlayerSurface(
-            player = viewModel.player,
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (remote) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = (-170).dp)
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ChannelLogo(
+                    logoUrl = ui.channel?.logoUrl,
+                    channelName = ui.channel?.name.orEmpty(),
+                    size = 96.dp,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = stringResource(Res.string.player_on_car),
+                    color = StreamBoxColors.Teal,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            TextButton(
+                onClick = { viewModel.setWatchOnPhone(true) },
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = 110.dp),
+            ) {
+                Text(stringResource(Res.string.player_watch_on_phone), color = Color.White)
+            }
+        } else {
+            StreamPlayerSurface(
+                player = viewModel.player,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         when (playback) {
             is PlaybackState.Buffering, PlaybackState.Idle -> {
@@ -160,7 +199,7 @@ fun PlayerScreen(
             )
         }
 
-        val chrome = playerChrome(ui.controlsVisible, playback)
+        val chrome = playerChrome(ui.controlsVisible, playback, ui.mode)
 
         if (chrome.topBar) {
             Row(
@@ -192,7 +231,7 @@ fun PlayerScreen(
                         )
                     }
                 }
-                IconButton(onClick = viewModel::toggleLandscapeLock) {
+                if (!remote) IconButton(onClick = viewModel::toggleLandscapeLock) {
                     Icon(
                         imageVector = if (ui.landscapeLocked) {
                             Icons.Filled.ScreenLockRotation
@@ -214,8 +253,17 @@ fun PlayerScreen(
                         },
                     )
                 }
-                AirPlayButton()
-                if (ui.pipSupported) {
+                if (!remote && ui.carConnected) {
+                    IconButton(onClick = { viewModel.setWatchOnPhone(false) }) {
+                        Icon(
+                            imageVector = Icons.Filled.DirectionsCar,
+                            contentDescription = stringResource(Res.string.player_back_to_car),
+                            tint = Color.White,
+                        )
+                    }
+                }
+                if (!remote) AirPlayButton()
+                if (!remote && ui.pipSupported) {
                     IconButton(onClick = viewModel::enterPip) {
                         Icon(
                             imageVector = Icons.Filled.PictureInPictureAlt,

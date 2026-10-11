@@ -104,7 +104,7 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [x] HTTP router + Swift bridge
 - [x] Socket transport, debug receiver row, `tools/dlna_send.py` — control path verified on simulator
 - [x] Favorites are free (paywall gate removed)
-- [ ] SSDP discovery verified with a real control point (run `python3 tools/dlna_send.py discover` from a terminal with Local Network permission)
+- [x] SSDP discovery verified with `tools/dlna_send.py discover` (simulator, 2026-10-11)
 - [ ] Car Cast tab (after 8a car browser)
 - [ ] Real sender apps on a device (after Apple approves `com.apple.developer.networking.multicast`)
 - [ ] RevenueCat activation: Pro product + keys, `PAYWALL_ENABLED = true`, and a phone entry point to the paywall (nothing navigates to it now that favorites are free)

@@ -200,4 +200,102 @@ class PlaybackSessionTest {
         player.mutableState.value = PlaybackState.Playing
         assertEquals(PlaybackState.Playing, session.state.value)
     }
+
+    @Test
+    fun playExternal_startsMediaAndExposesTitle() = runTest {
+        val session = session()
+        session.playExternal("Movie", "https://cast.test/movie.m3u8")
+        assertEquals("https://cast.test/movie.m3u8", player.mediaCalls.single().first)
+        assertEquals("Movie", session.external.value?.title)
+        assertNull(session.current.value)
+    }
+
+    @Test
+    fun playExternal_disablesNextAndPrevious() = runTest {
+        val session = session()
+        session.play("b", queue, PlaybackSurface.CAR)
+        session.playExternal(null, "https://cast.test/movie.m3u8")
+        assertFalse(session.hasNext.value)
+        assertFalse(session.hasPrevious.value)
+        session.next()
+        assertEquals(2, player.mediaCalls.size)
+    }
+
+    @Test
+    fun playExternal_doesNotMarkWatched() = runTest {
+        val session = session()
+        session.playExternal("Movie", "https://cast.test/movie.m3u8")
+        player.mutableState.value = PlaybackState.Playing
+        assertTrue(repository.watched.isEmpty())
+    }
+
+    @Test
+    fun playExternal_callsOnFirstPlayingOnce() = runTest {
+        val session = session()
+        var calls = 0
+        session.playExternal("Movie", "https://cast.test/movie.m3u8") { calls++ }
+        player.mutableState.value = PlaybackState.Playing
+        player.mutableState.value = PlaybackState.Paused
+        player.mutableState.value = PlaybackState.Playing
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun playExternal_failure_neverCallsOnFirstPlaying() = runTest {
+        val session = session()
+        var calls = 0
+        session.playExternal("Movie", "https://cast.test/movie.m3u8") { calls++ }
+        player.mutableState.value = PlaybackState.Error("boom")
+        assertEquals(0, calls)
+        assertEquals(1, analytics.events.count { it.first == AnalyticsEvents.CAST_PLAY_FAILED })
+    }
+
+    @Test
+    fun playExternal_tracksCastEventsWithoutUrlOrTitle() = runTest {
+        val session = session()
+        session.playExternal("Secret Title", "https://cast.test/movie.m3u8")
+        player.mutableState.value = PlaybackState.Playing
+        player.mutableState.value = PlaybackState.Buffering
+        player.mutableState.value = PlaybackState.Playing
+        assertEquals(1, analytics.events.count { it.first == AnalyticsEvents.CAST_PLAY_SUCCEEDED })
+        assertTrue(analytics.events.none { it.first == AnalyticsEvents.CHANNEL_PLAY_SUCCEEDED })
+        assertTrue(
+            analytics.events.none { (_, params) ->
+                params.values.any { "cast.test" in it || "Secret" in it }
+            },
+        )
+    }
+
+    @Test
+    fun playExternal_usesSettingsUserAgent() = runTest {
+        val session = session()
+        session.playExternal(null, "https://cast.test/movie.m3u8")
+        assertEquals("SettingsUA", player.mediaCalls.single().second)
+    }
+
+    @Test
+    fun playChannelAfterExternal_clearsExternal() = runTest {
+        val session = session()
+        session.playExternal("Movie", "https://cast.test/movie.m3u8")
+        session.play("a", queue, PlaybackSurface.CAR)
+        assertNull(session.external.value)
+        assertEquals("a", session.current.value?.id)
+    }
+
+    @Test
+    fun stop_clearsExternal() = runTest {
+        val session = session()
+        session.playExternal("Movie", "https://cast.test/movie.m3u8")
+        session.stop()
+        assertNull(session.external.value)
+    }
+
+    @Test
+    fun pause_pausesActivePlayer() = runTest {
+        val session = session()
+        session.playExternal("Movie", "https://cast.test/movie.m3u8")
+        player.mutableState.value = PlaybackState.Playing
+        session.pause()
+        assertEquals(PlaybackState.Paused, session.state.value)
+    }
 }

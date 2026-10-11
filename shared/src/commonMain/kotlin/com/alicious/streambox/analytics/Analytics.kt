@@ -25,6 +25,10 @@ object AnalyticsEvents {
     const val PURCHASE_SUCCEEDED = "purchase_succeeded"
     const val PURCHASE_FAILED = "purchase_failed"
     const val PURCHASE_RESTORED = "purchase_restored"
+    const val CAST_RECEIVED = "cast_received"
+    const val CAST_PLAY_SUCCEEDED = "cast_play_succeeded"
+    const val CAST_PLAY_FAILED = "cast_play_failed"
+    const val CAST_BLOCKED_QUOTA = "cast_blocked_quota"
 
     const val PARAM_SOURCE_TYPE = "source_type"
     const val PARAM_ERROR = "error"

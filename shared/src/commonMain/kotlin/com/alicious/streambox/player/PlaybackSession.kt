@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** Media sent by another app rather than picked from a playlist. The URL is never exposed. */
+data class ExternalMedia(val title: String?)
+
 enum class PlaybackSurface(val analyticsValue: String) {
     PHONE("phone"),
     CAR("car"),
@@ -42,6 +45,9 @@ class PlaybackSession internal constructor(
     private val _current = MutableStateFlow<Channel?>(null)
     val current: StateFlow<Channel?> = _current.asStateFlow()
 
+    private val _external = MutableStateFlow<ExternalMedia?>(null)
+    val external: StateFlow<ExternalMedia?> = _external.asStateFlow()
+
     private val _hasPrevious = MutableStateFlow(false)
     val hasPrevious: StateFlow<Boolean> = _hasPrevious.asStateFlow()
 
@@ -61,6 +67,7 @@ class PlaybackSession internal constructor(
     private var successTracked = false
     private var failureTracked = false
     private var watchedMarked = false
+    private var onExternalPlaying: (() -> Unit)? = null
 
     /** Created on first use and re-created after [stop], because releasing a player is final. */
     val player: StreamPlayer
@@ -81,12 +88,39 @@ class PlaybackSession internal constructor(
         }
     }
 
+    /**
+     * Plays media that is not a channel (a cast from another app). It has no queue and is
+     * not added to recently watched. [onFirstPlaying] fires once, when it actually starts.
+     */
+    fun playExternal(title: String?, url: String, onFirstPlaying: () -> Unit = {}) {
+        playJob?.cancel()
+        playJob = scope.launch {
+            queue = emptyList()
+            index = -1
+            resetTracking()
+            onExternalPlaying = onFirstPlaying
+            _current.value = null
+            _external.value = ExternalMedia(title)
+            _hasPrevious.value = false
+            _hasNext.value = false
+            val settingsUa = settingsRepository.getDefaultUserAgent().trim().takeIf { it.isNotEmpty() }
+            val active = player
+            val keepMuted = active.isMuted()
+            active.setMedia(url = url, userAgent = settingsUa)
+            if (keepMuted) active.setMuted(true)
+        }
+    }
+
     fun next() = step(+1)
 
     fun previous() = step(-1)
 
     fun togglePlayPause() {
         activePlayer?.togglePlayPause()
+    }
+
+    fun pause() {
+        activePlayer?.pause()
     }
 
     fun retry() {
@@ -104,6 +138,8 @@ class PlaybackSession internal constructor(
         queue = emptyList()
         index = -1
         _current.value = null
+        _external.value = null
+        onExternalPlaying = null
         _hasPrevious.value = false
         _hasNext.value = false
         _state.value = PlaybackState.Idle
@@ -127,6 +163,8 @@ class PlaybackSession internal constructor(
 
     private suspend fun start(channel: Channel) {
         resetTracking()
+        _external.value = null
+        onExternalPlaying = null
         _current.value = channel
         _hasPrevious.value = index > 0
         _hasNext.value = index < queue.lastIndex
@@ -142,6 +180,10 @@ class PlaybackSession internal constructor(
 
     private fun onPlayerState(state: PlaybackState) {
         _state.value = state
+        if (_external.value != null) {
+            onExternalState(state)
+            return
+        }
         when (state) {
             is PlaybackState.Playing, PlaybackState.Ready -> {
                 if (!successTracked) {
@@ -161,6 +203,28 @@ class PlaybackSession internal constructor(
                         AnalyticsEvents.CHANNEL_PLAY_FAILED,
                         surfaceParams() + (AnalyticsEvents.PARAM_ERROR to "playback"),
                     )
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun onExternalState(state: PlaybackState) {
+        when (state) {
+            is PlaybackState.Playing, PlaybackState.Ready -> {
+                if (!successTracked) {
+                    successTracked = true
+                    analytics.track(AnalyticsEvents.CAST_PLAY_SUCCEEDED)
+                }
+                if (state is PlaybackState.Playing) {
+                    onExternalPlaying?.invoke()
+                    onExternalPlaying = null
+                }
+            }
+            is PlaybackState.Error -> {
+                if (!failureTracked) {
+                    failureTracked = true
+                    analytics.track(AnalyticsEvents.CAST_PLAY_FAILED)
                 }
             }
             else -> Unit

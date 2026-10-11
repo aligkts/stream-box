@@ -200,6 +200,22 @@ present the video on the car display by itself?
 The spike also confirms that CarPlay Simulator runs the video scene without the approved
 entitlement profile.
 
+## 9a. Verification results (2026-10-11, Xcode 26.5 simulator)
+
+- The car scene, browser, Now Playing, remote commands, error alert, and live updates work with the
+  audio entitlement on a car that reports no video support.
+- Not answered: whether video appears on the car display with no extra code. The simulator's vehicle
+  reports `supportsVideoPlayback == false`.
+- Changes to this spec that follow from the findings:
+  - §5.5: presentation is `.video` only when the session supports video; otherwise `.audio`, and the
+    Now Playing template is pushed. This is required, not a fallback: video items are inert otherwise.
+  - §5.8: the scene configuration needs `UISceneClassName`; the app delegate routes the CarPlay role.
+    Simulator builds use a separate entitlements file (audio + multicast).
+  - §7: the error alert shows Retry and Close only where two actions are allowed, otherwise Close;
+    closing it leaves Now Playing.
+  - The audio entitlement is requested in addition to video so the app appears in every CarPlay car.
+  - A fourth tab, Cast, hosts the DLNA receiver (Phase 8c).
+
 ## 10. Testing
 
 - **Unit (commonTest):** recents write / cap at 50 / prune / delete-with-playlist; `PlaybackSession`

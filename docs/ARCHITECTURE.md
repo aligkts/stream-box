@@ -139,7 +139,20 @@ a `surface` parameter (`phone` | `car`). A channel is recorded in `recent_channe
    controller and the CarPlay scene, because the app can be launched from the car alone.
 2. `CarCatalog` (iosMain) exposes playlists, categories (with counts and a synthetic uncategorized
    group), channels, favorites, and recents as callbacks, since Swift does not collect Flows.
-3. `iosApp/iosApp/CarPlay` builds the templates and calls `PlaybackSession`.
+3. `iosApp/iosApp/CarPlay` builds the templates and calls `PlaybackSession`:
+   `CarPlaySceneDelegate` (lifecycle), `CarPlayBrowser` (tabs: Channels, Favorites, Recent, Cast),
+   `CarPlayNowPlaying` (Now Playing info, remote commands, error alert), `CarPlayLogoLoader`.
+4. `CarPlayback` (iosMain) flattens the session into a `CarNowPlaying` snapshot for Swift.
+
+Things learned on the simulator that the code depends on:
+
+- The scene must be declared with `UISceneClassName = CPTemplateApplicationScene`; `AppDelegate`
+  also routes the CarPlay role explicitly because of the SwiftUI app lifecycle.
+- A list item whose `CPPlaybackConfiguration` prefers video does nothing when the car does not
+  support video. Presentation is therefore chosen per session from
+  `CPSessionConfiguration.supportsVideoPlayback` (video if supported, otherwise audio + Now Playing).
+- An app with only the video entitlement is hidden in cars without video support.
+- Some cars allow a single alert button, so the playback error alert always keeps Close.
 
 The `com.apple.developer.carplay-video` entitlement is applied to simulator builds only until Apple
 approves it for the team; then `CODE_SIGN_ENTITLEMENTS` must be made unconditional.

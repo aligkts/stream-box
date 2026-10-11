@@ -32,6 +32,8 @@ StreamBox plays media playlists you provide. Add an M3U URL or XTREAM Codes cred
 
 - Entitlement: `com.apple.developer.carplay-video` — requested 2026-10-11 via developer.apple.com/contact/carplay (category: Video). Awaiting approval.
 - Listing wording: "watch on the car display in supported vehicles when parked". Never mention watching while driving.
+- Second entitlement: `com.apple.developer.carplay-audio` (same form, App Type: Audio) — to be requested. With video only, the app is hidden in cars that do not report video support; with both it appears in every CarPlay car and plays audio when video is unavailable.
+- Simulator builds use `iosApp/iosApp/iosApp-simulator.entitlements` (audio + multicast). `iosApp/iosApp/iosApp.entitlements` is the device file and is not applied until Apple approves; add `carplay-audio` to it once approved.
 - Before submitting a CarPlay build: make `CODE_SIGN_ENTITLEMENTS` unconditional and regenerate the provisioning profile with the CarPlay video capability.
 
 ## DLNA receiver (Phase 8c)

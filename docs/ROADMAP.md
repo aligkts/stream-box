@@ -79,15 +79,17 @@ Spec: `docs/superpowers/specs/2026-10-11-carplay-video-design.md` · Plan: `docs
 
 ### 8a — Car display
 
-- [ ] CarPlay scene scaffold + video-path verification — scaffold in, verification blocked (Xcode 27 Device Hub has no CarPlay display)
+- [x] CarPlay scene scaffold — verified on Xcode 26.5 simulator (audio entitlement)
+- [ ] Video shown on the car display — unverified: needs a video-capable vehicle profile (standalone CarPlay Simulator from Additional Tools, or a real car) and Apple's approval
 - [x] Recently watched storage (schema v2)
 - [x] Shared `PlaybackSession`
 - [x] `CarCatalog` + Swift bridge
-- [ ] Car browser (Channels / Favorites / Recent)
-- [ ] Now Playing, audio fallback, error alert
+- [x] Car browser (Channels / Favorites / Recent) — verified on simulator; list truncation (limit 500) not exercised
+- [x] Now Playing, audio fallback, error alert — verified on simulator
 - [x] AirPlay button on phone player
 - [ ] Docs + full regression — docs done; regression pass run on iOS sim + Android emulator, PiP not exercised
-- [ ] Real-vehicle test (after Apple approves `com.apple.developer.carplay-video`)
+- [ ] Real-vehicle test (after Apple approves `com.apple.developer.carplay-video` and `carplay-audio`)
+- [ ] Verify video + audio entitlements together on iOS 27 (on the iOS 26.5 simulator the pair is hosted as a plain window scene and the templates never load)
 
 ### 8b — iPhone as remote for the car session
 
@@ -105,7 +107,7 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [x] Socket transport, debug receiver row, `tools/dlna_send.py` — control path verified on simulator
 - [x] Favorites are free (paywall gate removed)
 - [x] SSDP discovery verified with `tools/dlna_send.py discover` (simulator, 2026-10-11)
-- [ ] Car Cast tab (after 8a car browser)
+- [x] Car Cast tab — receiver starts on the tab and stops when leaving it; cast received and played on simulator
 - [ ] Real sender apps on a device (after Apple approves `com.apple.developer.networking.multicast`)
 - [ ] RevenueCat activation: Pro product + keys, `PAYWALL_ENABLED = true`, and a phone entry point to the paywall (nothing navigates to it now that favorites are free)
 

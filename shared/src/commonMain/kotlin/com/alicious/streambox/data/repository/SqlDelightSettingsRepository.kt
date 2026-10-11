@@ -67,6 +67,14 @@ class SqlDelightSettingsRepository(
         upsert(KEY_AUTO_PIP, if (enabled) "1" else "0")
     }
 
+    override suspend fun getValue(key: String): String? = withContext(io) {
+        database.appSettingQueries.select(key).executeAsOneOrNull()
+    }
+
+    override suspend fun setValue(key: String, value: String) = withContext(io) {
+        upsert(key, value)
+    }
+
     private fun upsert(key: String, value: String) {
         database.appSettingQueries.upsert(key = key, value_ = value)
     }

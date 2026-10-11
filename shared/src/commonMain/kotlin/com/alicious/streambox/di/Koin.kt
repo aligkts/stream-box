@@ -5,6 +5,7 @@ import com.alicious.streambox.analytics.CompositeAnalytics
 import com.alicious.streambox.analytics.LoggingAnalytics
 import com.alicious.streambox.analytics.createPlatformAnalytics
 import com.alicious.streambox.billing.BillingRepository
+import com.alicious.streambox.billing.canUsePremium
 import com.alicious.streambox.billing.createBillingRepository
 import com.alicious.streambox.crash.CrashReporter
 import com.alicious.streambox.crash.createPlatformCrashReporter
@@ -15,6 +16,7 @@ import com.alicious.streambox.data.repository.SqlDelightPlaylistRepository
 import com.alicious.streambox.data.repository.SqlDelightSettingsRepository
 import com.alicious.streambox.data.xtream.XtreamApi
 import com.alicious.streambox.db.StreamBoxDatabase
+import com.alicious.streambox.dlna.CastQuota
 import com.alicious.streambox.domain.m3u.ImportM3uPlaylistUseCase
 import com.alicious.streambox.domain.playlist.RefreshAllPlaylistsUseCase
 import com.alicious.streambox.domain.repository.PlaylistRepository
@@ -72,6 +74,7 @@ fun appModule(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
         )
     }
+    single { CastQuota(get()) { get<BillingRepository>().canUsePremium() } }
     single { M3uParser() }
     single { XtreamApi(get()) }
     factoryOf(::ImportM3uPlaylistUseCase)

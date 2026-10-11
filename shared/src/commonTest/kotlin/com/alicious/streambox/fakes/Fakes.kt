@@ -97,6 +97,10 @@ class FakeSettingsRepository(var defaultUserAgent: String = "") : SettingsReposi
     override fun observeAutoPip(): Flow<Boolean> = flowOf(true)
     override suspend fun getAutoPip(): Boolean = true
     override suspend fun setAutoPip(enabled: Boolean) = Unit
+
+    val values = mutableMapOf<String, String>()
+    override suspend fun getValue(key: String): String? = values[key]
+    override suspend fun setValue(key: String, value: String) { values[key] = value }
 }
 
 class RecordingAnalytics : Analytics {

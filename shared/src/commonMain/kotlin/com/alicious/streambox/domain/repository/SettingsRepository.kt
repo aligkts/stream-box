@@ -13,4 +13,8 @@ interface SettingsRepository {
     fun observeAutoPip(): Flow<Boolean>
     suspend fun getAutoPip(): Boolean
     suspend fun setAutoPip(enabled: Boolean)
+
+    /** Raw access for small feature-owned values (e.g. cast quota, DLNA device id). */
+    suspend fun getValue(key: String): String?
+    suspend fun setValue(key: String, value: String)
 }

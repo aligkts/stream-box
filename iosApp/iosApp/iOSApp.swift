@@ -1,3 +1,4 @@
+import CarPlay
 import SwiftUI
 import UIKit
 import AVFoundation
@@ -13,7 +14,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         configurePlaybackAudioSession()
         #if DEBUG
         // Lets the Settings debug row run the cast receiver on the phone, without a car.
-        DlnaReceiver.shared.onStatus = { CastReceiverControl.shared.reportStatus(text: $0) }
+        DlnaReceiver.shared.addObserver { status in
+            CastReceiverControl.shared.reportStatus(text: status.hasPrefix("receiving") ? "receiving" : status)
+        }
         CastReceiverControl.shared.start = { DlnaReceiver.shared.start() }
         CastReceiverControl.shared.stop = { DlnaReceiver.shared.stop() }
         #endif
@@ -32,6 +35,21 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             }
         }
         return true
+    }
+
+    // With the SwiftUI app lifecycle the CarPlay scene is not picked up from Info.plist alone;
+    // it has to be routed to its delegate here. Every other scene keeps SwiftUI's default handling.
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        if #available(iOS 26.4, *), connectingSceneSession.role == .carTemplateApplication {
+            configuration.sceneClass = CPTemplateApplicationScene.self
+            configuration.delegateClass = CarPlaySceneDelegate.self
+        }
+        return configuration
     }
 
     private func configurePlaybackAudioSession() {

@@ -11,15 +11,35 @@ final class DlnaReceiver {
     private var statusSubscription: Cancellable?
     private(set) var isRunning = false
 
-    /// Receives "stopped", "waiting", "receiving", "quotaExceeded" or "failed: <reason>".
-    var onStatus: ((String) -> Void)?
+    private var observers: [UUID: (String) -> Void] = [:]
+    private var lastStatus = "stopped"
+
+    /// Observers receive "stopped", "waiting", "receiving", "receiving:<title>", "quotaExceeded"
+    /// or "failed: <reason>".
+    /// The current status is delivered immediately.
+    @discardableResult
+    func addObserver(_ observer: @escaping (String) -> Void) -> UUID {
+        let id = UUID()
+        observers[id] = observer
+        observer(lastStatus)
+        return id
+    }
+
+    func removeObserver(_ id: UUID) {
+        observers[id] = nil
+    }
+
+    private func publish(_ status: String) {
+        lastStatus = status
+        observers.values.forEach { $0(status) }
+    }
 
     private init() {}
 
     func start() {
         guard !isRunning else { return }
         guard let address = Self.localIPv4() else {
-            onStatus?("failed: no local network")
+            publish("failed: no local network")
             return
         }
         isRunning = true
@@ -31,8 +51,9 @@ final class DlnaReceiver {
             }
             DlnaBridge.shared.configure(baseUrl: "http://\(address):\(port)") { [weak self] in
                 guard let self, self.isRunning else { return }
-                self.statusSubscription = DlnaBridge.shared.observeStatus { [weak self] kind, _ in
-                    self?.onStatus?(kind)
+                self.statusSubscription = DlnaBridge.shared.observeStatus { [weak self] kind, title in
+                    // The title is shown on the car's Cast tab only; it is never logged.
+                    self?.publish(kind == "receiving" && title != nil ? "receiving:\(title ?? "")" : kind)
                 }
                 self.ssdp.start { [weak self] in self?.fail("could not join the local network") }
             }
@@ -42,13 +63,13 @@ final class DlnaReceiver {
     func stop() {
         guard isRunning else { return }
         teardown()
-        onStatus?("stopped")
+        publish("stopped")
     }
 
     private func fail(_ reason: String) {
         guard isRunning else { return }
         teardown()
-        onStatus?("failed: \(reason)")
+        publish("failed: \(reason)")
     }
 
     private func teardown() {

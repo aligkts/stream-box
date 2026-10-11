@@ -1,5 +1,5 @@
-import AVFoundation
 import CarPlay
+import Shared
 import UIKit
 
 @available(iOS 26.4, *)
@@ -7,48 +7,41 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     var interfaceController: CPInterfaceController?
 
     private var sessionConfiguration: CPSessionConfiguration?
-    // Task 1 verification only; replaced by PlaybackSession in Task 5.
-    private var probePlayer: AVPlayer?
+    private var browser: CarPlayBrowser?
+    private var nowPlaying: CarPlayNowPlaying?
 
     func templateApplicationScene(
         _ templateApplicationScene: CPTemplateApplicationScene,
         didConnect interfaceController: CPInterfaceController
     ) {
         self.interfaceController = interfaceController
+        // The app can be launched straight onto the car display, before any phone UI exists.
+        CarPlayBridge.shared.ensureStarted()
+
         let configuration = CPSessionConfiguration(delegate: self)
         sessionConfiguration = configuration
-        NSLog("[StreamBox/CarPlay] connected supportsVideoPlayback=%d", configuration.supportsVideoPlayback ? 1 : 0)
+        let videoSupported = configuration.supportsVideoPlayback
+        CarPlayBridge.shared.carConnected(videoSupported: videoSupported)
 
-        let item = CPListItem(text: "Test stream", detailText: nil)
-        item.playbackConfiguration = CPPlaybackConfiguration(
-            preferredPresentation: .video,
-            playbackAction: .play,
-            elapsedTime: .zero,
-            duration: .zero
-        )
-        item.handler = { [weak self] _, completion in
-            self?.playProbe()
-            completion()
-        }
-        let template = CPListTemplate(title: "StreamBox", sections: [CPListSection(items: [item])])
-        interfaceController.setRootTemplate(template, animated: false, completion: nil)
+        let browser = CarPlayBrowser(interfaceController: interfaceController, videoSupported: videoSupported)
+        browser.start()
+        self.browser = browser
+
+        let nowPlaying = CarPlayNowPlaying(interfaceController: interfaceController)
+        nowPlaying.start()
+        self.nowPlaying = nowPlaying
     }
 
     func templateApplicationScene(
         _ templateApplicationScene: CPTemplateApplicationScene,
         didDisconnectInterfaceController interfaceController: CPInterfaceController
     ) {
-        probePlayer?.pause()
-        probePlayer = nil
+        browser?.stop()
+        browser = nil
+        nowPlaying?.stop()
+        nowPlaying = nil
         sessionConfiguration = nil
         self.interfaceController = nil
-    }
-
-    private func playProbe() {
-        guard let url = URL(string: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8") else { return }
-        let player = AVPlayer(url: url)
-        probePlayer = player
-        player.play()
-        NSLog("[StreamBox/CarPlay] probe playback started")
+        CarPlayBridge.shared.carDisconnected()
     }
 }

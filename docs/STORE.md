@@ -45,7 +45,7 @@ StreamBox plays media playlists you provide. Add an M3U URL or XTREAM Codes cred
 ## Permissions
 
 - Android: INTERNET; possibly FOREGROUND_SERVICE only if background play is added later (not v1)
-- iOS: network; ATS exceptions only if justified for HTTP streams
+- iOS: network. `NSAllowsArbitraryLoads` is enabled (2026-10-11) because users add their own playlist, XTREAM, stream, and logo URLs, many of which are plain HTTP; without it those sources fail (error -1022). Android already allows cleartext. **App Review justification to paste when asked:** "StreamBox is a media player for user-supplied playlists. The app does not know the hosts in advance and many user-provided media servers only offer HTTP, so App Transport Security exceptions cannot be scoped to specific domains. StreamBox's own requests (privacy policy, analytics) use HTTPS."
 
 ## Screenshot demo playlist (legal public HLS)
 

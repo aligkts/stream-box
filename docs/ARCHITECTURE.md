@@ -185,7 +185,7 @@ Simple sealed routes (Compose Navigation):
 
 - Do not log XTREAM passwords or full stream URLs with credentials
 - Clear “user-provided content” disclaimer in onboarding + store listing
-- HTTPS preferred; allow cleartext only if required for legacy IPTV hosts (Android network security config — deliberate, documented)
+- HTTPS preferred, but user-supplied sources are often plain HTTP, so cleartext is allowed on both platforms: Android `usesCleartextTraffic`, iOS `NSAllowsArbitraryLoads` (see `docs/STORE.md` for the review justification)
 
 ## Testing priority
 

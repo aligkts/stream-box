@@ -115,6 +115,8 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 
 ## Deferred (do not start unless opened)
 
+- Localization pass (decided 2026-10-11): new work is written in English only; Turkish and any other languages are added in one pass at the end. Existing TR strings stay as they are until then.
+
 - EPG / XMLTV
 - XTREAM VOD & Series
 - Multi-device sync

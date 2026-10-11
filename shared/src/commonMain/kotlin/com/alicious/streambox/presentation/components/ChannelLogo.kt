@@ -9,6 +9,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,21 +39,36 @@ fun ChannelLogo(
             .padding(4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val url = logoUrl?.trim()?.takeIf { it.startsWith("http", ignoreCase = true) }
+        val url = usableLogoUrl(logoUrl)
+        // A logo that is still loading or fails to load must not leave an empty box.
+        var imageLoaded by remember(url) { mutableStateOf(false) }
+        if (showsInitial(hasUrl = url != null, imageLoaded = imageLoaded)) {
+            Text(
+                text = channelInitial(channelName),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = StreamBoxColors.Teal,
+            )
+        }
         if (url != null) {
             AsyncImage(
                 model = url,
                 contentDescription = channelName,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Text(
-                text = channelName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "·",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = StreamBoxColors.Teal,
+                onSuccess = { imageLoaded = true },
+                onError = { imageLoaded = false },
             )
         }
     }
 }
+
+internal fun channelInitial(channelName: String): String =
+    channelName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "·"
+
+internal fun usableLogoUrl(logoUrl: String?): String? =
+    logoUrl?.trim()?.takeIf {
+        it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+    }
+
+internal fun showsInitial(hasUrl: Boolean, imageLoaded: Boolean): Boolean = !hasUrl || !imageLoaded

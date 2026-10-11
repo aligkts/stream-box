@@ -39,6 +39,24 @@ sealed interface PlayerStatus {
     data object SleepEnded : PlayerStatus
 }
 
+/** Which parts of the player chrome are on screen. */
+data class PlayerChrome(
+    val topBar: Boolean,
+    val transport: Boolean,
+)
+
+/**
+ * The top bar (back button) must stay reachable when playback fails; otherwise there is
+ * no way out of the player on iOS. Transport controls are meaningless in the error state.
+ */
+fun playerChrome(controlsVisible: Boolean, playback: PlaybackState): PlayerChrome {
+    val failed = playback is PlaybackState.Error
+    return PlayerChrome(
+        topBar = controlsVisible || failed,
+        transport = controlsVisible && !failed,
+    )
+}
+
 data class PlayerUiState(
     val channel: Channel? = null,
     val controlsVisible: Boolean = true,

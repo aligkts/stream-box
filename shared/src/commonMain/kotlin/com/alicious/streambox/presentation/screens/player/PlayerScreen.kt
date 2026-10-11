@@ -160,7 +160,9 @@ fun PlayerScreen(
             )
         }
 
-        if (ui.controlsVisible && playback !is PlaybackState.Error) {
+        val chrome = playerChrome(ui.controlsVisible, playback)
+
+        if (chrome.topBar) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -223,7 +225,9 @@ fun PlayerScreen(
                     }
                 }
             }
+        }
 
+        if (chrome.transport) {
             Row(
                 modifier = Modifier.align(Alignment.Center),
                 verticalAlignment = Alignment.CenterVertically,

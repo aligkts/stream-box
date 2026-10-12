@@ -10,7 +10,7 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
     /// so the presentation of every item is chosen from this.
     private let videoSupported: Bool
     private let catalog = CarPlayBridge.shared.catalog
-    private let logos = CarPlayLogoLoader()
+    private let logos = LogoLoader(targetSize: CPListItem.maximumImageSize)
 
     private let channelsTemplate = CPListTemplate(title: carString("tab.channels"), sections: [])
     private let favoritesTemplate = CPListTemplate(title: carString("tab.favorites"), sections: [])
@@ -181,7 +181,7 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
         let shown = Array(channels.prefix(limit))
         let queue = shown.map(\.id)
         let items = shown.map { channel -> CPListItem in
-            let item = CPListItem(text: channel.name, detailText: nil, image: CarPlayLogoLoader.placeholder)
+            let item = CPListItem(text: channel.name, detailText: nil, image: LogoLoader.placeholder)
             item.playbackConfiguration = CPPlaybackConfiguration(
                 preferredPresentation: videoSupported ? .video : .audio,
                 playbackAction: .play,

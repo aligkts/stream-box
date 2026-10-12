@@ -19,9 +19,10 @@
 		C0A1002127A0000000CA0001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0A1002027A0000000CA0001 /* InfoPlist.strings */; };
 		C0A1003127A0000000CA0001 /* CarPlayBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1003027A0000000CA0001 /* CarPlayBrowser.swift */; };
 		C0A1003127A0000000CA0002 /* CarPlayNowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1003027A0000000CA0002 /* CarPlayNowPlaying.swift */; };
-		C0A1003127A0000000CA0003 /* CarPlayLogoLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1003027A0000000CA0003 /* CarPlayLogoLoader.swift */; };
+		C0A1003127A0000000CA0003 /* LogoLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1003027A0000000CA0003 /* LogoLoader.swift */; };
 		C0A1003127A0000000CA0004 /* CarPlayStrings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1003027A0000000CA0004 /* CarPlayStrings.swift */; };
 		C0A1004127A0000000CA0001 /* CarPlay.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0A1004027A0000000CA0001 /* CarPlay.strings */; };
+		C0A1005127A0000000CA0001 /* NowPlayingCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1005027A0000000CA0001 /* NowPlayingCenter.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -43,10 +44,11 @@
 		C0A1002227A0000000CA0002 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		C0A1003027A0000000CA0001 /* CarPlayBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlayBrowser.swift; sourceTree = "<group>"; };
 		C0A1003027A0000000CA0002 /* CarPlayNowPlaying.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlayNowPlaying.swift; sourceTree = "<group>"; };
-		C0A1003027A0000000CA0003 /* CarPlayLogoLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlayLogoLoader.swift; sourceTree = "<group>"; };
+		C0A1003027A0000000CA0003 /* LogoLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogoLoader.swift; sourceTree = "<group>"; };
 		C0A1003027A0000000CA0004 /* CarPlayStrings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlayStrings.swift; sourceTree = "<group>"; };
 		C0A1004227A0000000CA0001 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/CarPlay.strings; sourceTree = "<group>"; };
 		C0A1004227A0000000CA0002 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/CarPlay.strings; sourceTree = "<group>"; };
+		C0A1005027A0000000CA0001 /* NowPlayingCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingCenter.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -107,6 +109,8 @@
 				F1A2B3C42AD83DDC00CB74D6 /* GoogleService-Info.plist */,
 				7555FF8C242A565B00829871 /* Info.plist */,
 				2152FB032600AC8F00CF470E /* iOSApp.swift */,
+				C0A1003027A0000000CA0003 /* LogoLoader.swift */,
+				C0A1005027A0000000CA0001 /* NowPlayingCenter.swift */,
 				058557D7273AAEEB004C7B11 /* Preview Content */,
 			);
 			path = iosApp;
@@ -118,7 +122,6 @@
 				C0A1000027A0000000CA0001 /* CarPlaySceneDelegate.swift */,
 				C0A1003027A0000000CA0001 /* CarPlayBrowser.swift */,
 				C0A1003027A0000000CA0002 /* CarPlayNowPlaying.swift */,
-				C0A1003027A0000000CA0003 /* CarPlayLogoLoader.swift */,
 				C0A1003027A0000000CA0004 /* CarPlayStrings.swift */,
 			);
 			path = CarPlay;
@@ -244,10 +247,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */,
+				C0A1005127A0000000CA0001 /* NowPlayingCenter.swift in Sources */,
 				C0A1000127A0000000CA0001 /* CarPlaySceneDelegate.swift in Sources */,
 				C0A1003127A0000000CA0001 /* CarPlayBrowser.swift in Sources */,
 				C0A1003127A0000000CA0002 /* CarPlayNowPlaying.swift in Sources */,
-				C0A1003127A0000000CA0003 /* CarPlayLogoLoader.swift in Sources */,
+				C0A1003127A0000000CA0003 /* LogoLoader.swift in Sources */,
 				C0A1003127A0000000CA0004 /* CarPlayStrings.swift in Sources */,
 				C0A1001127A0000000CA0001 /* DlnaHttpListener.swift in Sources */,
 				C0A1001127A0000000CA0002 /* SsdpSocket.swift in Sources */,

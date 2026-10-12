@@ -147,7 +147,9 @@ disables PiP; playback itself is the same shared session the car is showing.
    group), channels, favorites, and recents as callbacks, since Swift does not collect Flows.
 3. `iosApp/iosApp/CarPlay` builds the templates and calls `PlaybackSession`:
    `CarPlaySceneDelegate` (lifecycle), `CarPlayBrowser` (tabs: Channels, Favorites, Recent, Cast),
-   `CarPlayNowPlaying` (Now Playing info, remote commands, error alert), `CarPlayLogoLoader`.
+   `CarPlayNowPlaying` (playback error alert).
+   Now Playing metadata and the system playback buttons are app-wide, in `iosApp/iosApp/NowPlayingCenter.swift`,
+   so they also work on the lock screen and in cars where the StreamBox interface is not shown.
 4. `CarPlayback` (iosMain) flattens the session into a `CarNowPlaying` snapshot for Swift.
 
 Things learned on the simulator that the code depends on:

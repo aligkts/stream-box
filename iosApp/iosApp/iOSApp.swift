@@ -12,6 +12,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         configurePlaybackAudioSession()
+        // Dependencies must exist before anything can play, whichever scene launched the app.
+        CarPlayBridge.shared.ensureStarted()
+        NowPlayingCenter.shared.start()
         #if DEBUG
         // Lets the Settings debug row run the cast receiver on the phone, without a car.
         DlnaReceiver.shared.addObserver { status in

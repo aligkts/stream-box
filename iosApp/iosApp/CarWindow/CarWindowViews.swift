@@ -1,0 +1,313 @@
+import AVFoundation
+import Shared
+import SwiftUI
+
+private enum CarStyle {
+    static let background = Color(red: 0.05, green: 0.05, blue: 0.06)
+    static let surface = Color(red: 0.12, green: 0.13, blue: 0.15)
+    static let teal = Color(red: 0, green: 0.8, blue: 0.75)
+}
+
+struct CarRootView: View {
+    @ObservedObject var model: CarWindowModel
+    @ObservedObject var gate: CarGate
+
+    var body: some View {
+        ZStack {
+            CarStyle.background.ignoresSafeArea()
+            if model.playerVisible {
+                CarPlayerView(model: model, gate: gate)
+            } else {
+                VStack(spacing: 6) {
+                    CarTabBar(selection: $model.tab)
+                    switch model.tab {
+                    case .channels: CarChannelsView(model: model)
+                    case .favorites: CarGrid(channels: model.favorites, empty: "Channels you favorite appear here") {
+                        model.play($0, in: model.favorites, source: "favorites")
+                    }
+                    case .recent: CarGrid(channels: model.recents, empty: "Channels you watch appear here") {
+                        model.play($0, in: model.recents, source: "recent")
+                    }
+                    case .cast: CarCastView(status: model.castStatus)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.top, 4)
+            }
+        }
+        .foregroundColor(.white)
+    }
+}
+
+private struct CarTabBar: View {
+    @Binding var selection: CarWindowModel.Tab
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(CarWindowModel.Tab.allCases, id: \.self) { tab in
+                Button { selection = tab } label: {
+                    Text(tab.rawValue)
+                        .font(.system(size: 15, weight: .semibold))
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity)
+                        .background(selection == tab ? CarStyle.teal : CarStyle.surface)
+                        .foregroundColor(selection == tab ? .black : .white)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+private struct CarChannelsView: View {
+    @ObservedObject var model: CarWindowModel
+
+    var body: some View {
+        VStack(spacing: 6) {
+            if model.playlists.count > 1 {
+                CarChips(titles: model.playlists.map(\.name),
+                         selected: model.playlists.firstIndex { $0.id == model.selectedPlaylistId } ?? 0) {
+                    model.selectedPlaylistId = model.playlists[$0].id
+                }
+            }
+            if model.categories.count > 1 {
+                CarChips(titles: model.categories.map { "\($0.name) \($0.channelCount)" },
+                         selected: model.selectedCategoryIndex) { model.selectedCategoryIndex = $0 }
+            }
+            CarGrid(channels: model.channels,
+                    empty: model.playlists.isEmpty ? "Add a playlist on your iPhone" : "No channels") {
+                model.play($0, in: model.channels, source: "channels")
+            }
+        }
+    }
+}
+
+private struct CarChips: View {
+    let titles: [String]
+    let selected: Int
+    let onSelect: (Int) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                    Button { onSelect(index) } label: {
+                        Text(title)
+                            .font(.system(size: 13, weight: .medium))
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(index == selected ? CarStyle.teal.opacity(0.85) : CarStyle.surface)
+                            .foregroundColor(index == selected ? .black : .white)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+private struct CarGrid: View {
+    let channels: [Channel]
+    let empty: String
+    let onTap: (Channel) -> Void
+
+    private let columns = [GridItem(.adaptive(minimum: 104), spacing: 8)]
+
+    var body: some View {
+        if channels.isEmpty {
+            Spacer()
+            Text(empty).font(.system(size: 15)).foregroundColor(.gray)
+            Spacer()
+        } else {
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 8) {
+                    ForEach(channels, id: \.id) { channel in
+                        Button { onTap(channel) } label: { CarTile(channel: channel) }
+                            .buttonStyle(.plain)
+                    }
+                }
+                .padding(.bottom, 8)
+            }
+        }
+    }
+}
+
+private struct CarTile: View {
+    let channel: Channel
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10).fill(CarStyle.surface)
+                CarLogo(url: channel.logoUrl, name: channel.name)
+                    .padding(8)
+            }
+            .frame(height: 58)
+            Text(channel.name)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+        }
+    }
+}
+
+private struct CarLogo: View {
+    let url: String?
+    let name: String
+
+    var body: some View {
+        let initial = Text(String(name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
+            .font(.system(size: 22, weight: .bold))
+            .foregroundColor(CarStyle.teal)
+        if let url, let parsed = URL(string: url), url.lowercased().hasPrefix("http") {
+            AsyncImage(url: parsed) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFit()
+                } else {
+                    initial
+                }
+            }
+        } else {
+            initial
+        }
+    }
+}
+
+private struct CarCastView: View {
+    let status: String
+
+    var body: some View {
+        let (title, detail): (String, String) = {
+            switch status {
+            case "waiting", "stopped": return ("Ready to receive", "Choose StreamBox (Car) in another app")
+            case let s where s.hasPrefix("receiving"): return ("Receiving", s.hasPrefix("receiving:") ? String(s.dropFirst("receiving:".count)) : "")
+            case "quotaExceeded": return ("Free casts used", "Upgrade to Pro on your iPhone")
+            case "failed: no local network": return ("Cast is unavailable", "Connect to Wi-Fi or a hotspot")
+            default: return ("Cast is unavailable", "Allow Local Network access for StreamBox in Settings")
+            }
+        }()
+        VStack(spacing: 8) {
+            Spacer()
+            Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 34)).foregroundColor(CarStyle.teal)
+            Text(title).font(.system(size: 20, weight: .semibold))
+            Text(detail).font(.system(size: 14)).foregroundColor(.gray)
+            Spacer()
+        }
+    }
+}
+
+// MARK: Player
+
+struct CarPlayerView: View {
+    @ObservedObject var model: CarWindowModel
+    @ObservedObject var gate: CarGate
+    @State private var controlsVisible = true
+    @State private var hideTask: DispatchWorkItem?
+
+    private var snapshot: CarNowPlaying? { model.nowPlaying }
+    private var session: PlaybackSession { CarPlayBridge.shared.session }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if gate.videoAllowed, let player = CarPlayBridge.shared.currentAVPlayer() {
+                CarVideoLayer(player: player).ignoresSafeArea()
+            } else {
+                // Safety: no picture unless the car is known to be parked.
+                VStack(spacing: 8) {
+                    Text(snapshot?.title ?? "").font(.system(size: 20, weight: .semibold))
+                    Text("Video is available when parked").font(.system(size: 14)).foregroundColor(.gray)
+                }
+            }
+            if snapshot?.state == "buffering" {
+                ProgressView().progressViewStyle(.circular).tint(.white)
+            }
+            if snapshot?.state == "error" {
+                VStack(spacing: 10) {
+                    Text("Can't play this channel").font(.system(size: 18, weight: .semibold))
+                    Button("Retry") { session.retry() }
+                        .padding(.horizontal, 16).padding(.vertical, 6)
+                        .background(CarStyle.teal).foregroundColor(.black).clipShape(Capsule())
+                }
+            }
+            if controlsVisible || !gate.videoAllowed || snapshot?.state != "playing" {
+                controls
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { showControls() }
+        .onAppear { showControls() }
+    }
+
+    private var controls: some View {
+        VStack {
+            HStack {
+                Button { model.playerVisible = false } label: {
+                    Image(systemName: "chevron.left").font(.system(size: 20, weight: .semibold)).padding(10)
+                }
+                Text(snapshot?.title ?? "").font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                Spacer()
+            }
+            .background(LinearGradient(colors: [.black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
+            Spacer()
+            HStack(spacing: 36) {
+                controlButton("backward.end.fill", enabled: snapshot?.hasPrevious == true) { session.previous() }
+                controlButton(snapshot?.state == "playing" ? "pause.fill" : "play.fill", enabled: true, size: 30) {
+                    session.togglePlayPause()
+                }
+                controlButton("forward.end.fill", enabled: snapshot?.hasNext == true) { session.next() }
+            }
+            .padding(.bottom, 12)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func controlButton(_ symbol: String, enabled: Bool, size: CGFloat = 22, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            showControls()
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+                .frame(width: 56, height: 56)
+                .background(Color.black.opacity(0.5))
+                .clipShape(Circle())
+                .opacity(enabled ? 1 : 0.35)
+        }
+        .disabled(!enabled)
+    }
+
+    private func showControls() {
+        controlsVisible = true
+        hideTask?.cancel()
+        let task = DispatchWorkItem { controlsVisible = false }
+        hideTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: task)
+    }
+}
+
+private struct CarVideoLayer: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = .resizeAspect
+        return view
+    }
+
+    func updateUIView(_ view: PlayerView, context: Context) {
+        if view.playerLayer.player !== player { view.playerLayer.player = player }
+    }
+
+    static func dismantleUIView(_ view: PlayerView, coordinator: ()) {
+        view.playerLayer.player = nil
+    }
+
+    final class PlayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+}

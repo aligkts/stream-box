@@ -23,6 +23,8 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>StreamBox uses your speed only to tell whether the car is moving, so video on the car screen plays only while parked. Nothing is stored or sent anywhere.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>StreamBox uses the local network so other apps can send video to it while the Cast screen is open.</string>
 	<key>LSRequiresIPhoneOS</key>
@@ -35,6 +37,17 @@
 		<true/>
 		<key>UISceneConfigurations</key>
 		<dict>
+			<key>UIWindowSceneSessionRoleCarPlay</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>CarWindow</string>
+					<key>UISceneClassName</key>
+					<string>UIWindowScene</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).CarWindowSceneDelegate</string>
+				</dict>
+			</array>
 			<key>CPTemplateApplicationSceneSessionRoleApplication</key>
 			<array>
 				<dict>

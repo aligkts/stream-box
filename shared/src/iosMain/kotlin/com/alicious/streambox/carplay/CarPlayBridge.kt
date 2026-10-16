@@ -5,12 +5,14 @@ import com.alicious.streambox.analytics.AnalyticsEvents
 import com.alicious.streambox.data.local.DatabaseDriverFactory
 import com.alicious.streambox.di.initKoin
 import com.alicious.streambox.player.PlaybackSession
+import com.alicious.streambox.player.IosStreamPlayer
 import com.alicious.streambox.player.PlaybackSurface
 import com.alicious.streambox.player.StreamPlayerFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.mp.KoinPlatform
+import platform.AVFoundation.AVPlayer
 
 /**
  * Entry point for the Swift side. The app can be launched straight onto the car display
@@ -78,6 +80,9 @@ object CarPlayBridge {
             mapOf(AnalyticsEvents.PARAM_VIDEO_SUPPORTED to videoSupported.toString()),
         )
     }
+
+    /** The AVPlayer behind the shared session, for drawing video in the car window. */
+    fun currentAVPlayer(): AVPlayer? = (session.player as? IosStreamPlayer)?.avPlayer
 
     fun carDisconnected() {
         session.carConnected = false

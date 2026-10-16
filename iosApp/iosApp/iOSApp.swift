@@ -48,6 +48,10 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        if connectingSceneSession.role == CarWindowSceneDelegate.role {
+            configuration.delegateClass = CarWindowSceneDelegate.self
+            return configuration
+        }
         if #available(iOS 26.4, *), connectingSceneSession.role == .carTemplateApplication {
             configuration.sceneClass = CPTemplateApplicationScene.self
             configuration.delegateClass = CarPlaySceneDelegate.self

@@ -24,6 +24,10 @@
 		C0A1004127A0000000CA0001 /* CarPlay.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0A1004027A0000000CA0001 /* CarPlay.strings */; };
 		C0A1005127A0000000CA0001 /* NowPlayingCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1005027A0000000CA0001 /* NowPlayingCenter.swift */; };
 		C0A1006127A0000000CA0001 /* LocalInterfaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1006027A0000000CA0001 /* LocalInterfaces.swift */; };
+		C0A1007127A0000000CA0001 /* CarGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0001 /* CarGate.swift */; };
+		C0A1007127A0000000CA0002 /* CarWindowModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0002 /* CarWindowModel.swift */; };
+		C0A1007127A0000000CA0003 /* CarWindowViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0003 /* CarWindowViews.swift */; };
+		C0A1007127A0000000CA0004 /* CarWindowSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -51,6 +55,10 @@
 		C0A1004227A0000000CA0002 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/CarPlay.strings; sourceTree = "<group>"; };
 		C0A1005027A0000000CA0001 /* NowPlayingCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingCenter.swift; sourceTree = "<group>"; };
 		C0A1006027A0000000CA0001 /* LocalInterfaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalInterfaces.swift; sourceTree = "<group>"; };
+		C0A1007027A0000000CA0001 /* CarGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarGate.swift; sourceTree = "<group>"; };
+		C0A1007027A0000000CA0002 /* CarWindowModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowModel.swift; sourceTree = "<group>"; };
+		C0A1007027A0000000CA0003 /* CarWindowViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowViews.swift; sourceTree = "<group>"; };
+		C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowSceneDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -103,6 +111,7 @@
 				058557BA273AAA24004C7B11 /* Assets.xcassets */,
 				C0A1000227A0000000CA0001 /* CarPlay */,
 				C0A1001227A0000000CA0001 /* Dlna */,
+				C0A1007227A0000000CA0001 /* CarWindow */,
 				C0A1002027A0000000CA0001 /* InfoPlist.strings */,
 				C0A1004027A0000000CA0001 /* CarPlay.strings */,
 				7555FF82242A565900829871 /* ContentView.swift */,
@@ -138,6 +147,17 @@
 				C0A1006027A0000000CA0001 /* LocalInterfaces.swift */,
 			);
 			path = Dlna;
+			sourceTree = "<group>";
+		};
+		C0A1007227A0000000CA0001 /* CarWindow */ = {
+			isa = PBXGroup;
+			children = (
+				C0A1007027A0000000CA0001 /* CarGate.swift */,
+				C0A1007027A0000000CA0002 /* CarWindowModel.swift */,
+				C0A1007027A0000000CA0003 /* CarWindowViews.swift */,
+				C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */,
+			);
+			path = CarWindow;
 			sourceTree = "<group>";
 		};
 		AB1DB47929225F7C00F7AF9C /* Configuration */ = {
@@ -252,6 +272,10 @@
 				2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */,
 				C0A1005127A0000000CA0001 /* NowPlayingCenter.swift in Sources */,
 				C0A1000127A0000000CA0001 /* CarPlaySceneDelegate.swift in Sources */,
+				C0A1007127A0000000CA0001 /* CarGate.swift in Sources */,
+				C0A1007127A0000000CA0002 /* CarWindowModel.swift in Sources */,
+				C0A1007127A0000000CA0003 /* CarWindowViews.swift in Sources */,
+				C0A1007127A0000000CA0004 /* CarWindowSceneDelegate.swift in Sources */,
 				C0A1003127A0000000CA0001 /* CarPlayBrowser.swift in Sources */,
 				C0A1003127A0000000CA0002 /* CarPlayNowPlaying.swift in Sources */,
 				C0A1003127A0000000CA0003 /* LogoLoader.swift in Sources */,

@@ -133,6 +133,22 @@ player is created on first use and re-created after `stop()`. Play analytics are
 a `surface` parameter (`phone` | `car`). A channel is recorded in `recent_channel` when it reaches
 `Playing`.
 
+### Car window (2026-10-16)
+
+With both CarPlay entitlements (audio + video), iOS connects a plain `UIWindowScene` to the car
+display under the role `UIWindowSceneSessionRoleCarPlay`. That role is not in the public SDK and
+Apple has said combining the two entitlements is not supported; the product owner accepted that
+risk. StreamBox draws its own SwiftUI interface there (`iosApp/iosApp/CarWindow`): tabs, a logo
+grid, and a full-screen player bound to the shared session's AVPlayer.
+
+Video in the car window is gated by `ParkGate` (iosMain, unit-tested), fed by `CarGate`: location
+speed (When In Use permission) plus the car's interface limits. One reading above 3 m/s hides video
+at once; three consecutive slow readings within 15 s are needed to show it; no permission or stale
+data means no video. Audio and controls keep working.
+
+If iOS stops offering the window role, the template scene (`CarPlaySceneDelegate`) is still declared
+and takes over.
+
 ### Phone as remote (Phase 8b)
 
 `PlaybackSession.carConnectedState` drives `PlayerUiState.mode` (`playerMode(carConnected, watchOnPhone)`).

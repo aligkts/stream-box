@@ -1,0 +1,34 @@
+import Shared
+import SwiftUI
+import UIKit
+
+/// The car display as a plain window scene (role "UIWindowSceneSessionRoleCarPlay", not in the
+/// public SDK). StreamBox draws its own interface here, and video only while the car is parked.
+/// If iOS stops offering this role, the CarPlay template scene in Info.plist takes over.
+final class CarWindowSceneDelegate: UIResponder, UIWindowSceneDelegate {
+    static let role = UISceneSession.Role(rawValue: "UIWindowSceneSessionRoleCarPlay")
+
+    var window: UIWindow?
+    private let model = CarWindowModel()
+    private let gate = CarGate()
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let windowScene = scene as? UIWindowScene else { return }
+        CarPlayBridge.shared.ensureStarted()
+        CarPlayBridge.shared.carConnected(videoSupported: false)
+        model.start()
+        gate.start()
+
+        let window = UIWindow(windowScene: windowScene)
+        window.rootViewController = UIHostingController(rootView: CarRootView(model: model, gate: gate))
+        window.makeKeyAndVisible()
+        self.window = window
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        model.stop()
+        gate.stop()
+        window = nil
+        CarPlayBridge.shared.carDisconnected()
+    }
+}

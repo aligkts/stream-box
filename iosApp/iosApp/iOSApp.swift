@@ -28,7 +28,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             object: nil,
             queue: .main
         ) { _ in
-            guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+            guard let scene = UIApplication.shared.connectedScenes.first(where: {
+                $0.session.role == .windowApplication && $0.activationState == .foregroundActive
+            }) as? UIWindowScene else { return }
             if #available(iOS 16.0, *) {
                 scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
                 let mask: UIInterfaceOrientationMask = IosOrientationLock.shared.landscapeLocked ? .landscape : .allButUpsideDown

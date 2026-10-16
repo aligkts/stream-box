@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.PictureInPictureAlt
@@ -96,6 +97,13 @@ fun PlayerScreen(
     val playback by viewModel.playbackState.collectAsStateWithLifecycle()
 
     val remote = ui.mode == PlayerMode.Remote
+
+    if (ui.carMode) {
+        PhoneCarMode(ui, playback, viewModel, onBack)
+        return
+    }
+
+    if (ui.backupEditorChannelId != null) BackupStreamDialog(ui, viewModel)
 
     DisposableEffect(remote) {
         // No picture on the phone while it is a remote, so there is nothing to put in PiP.
@@ -230,6 +238,12 @@ fun PlayerScreen(
                             style = MaterialTheme.typography.labelMedium,
                         )
                     }
+                }
+                IconButton(onClick = viewModel::openBackups, enabled = ui.channel != null) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Backup stream URLs", tint = Color.White)
+                }
+                TextButton(onClick = { viewModel.setCarMode(true) }) {
+                    Text("Car mode", color = StreamBoxColors.Teal)
                 }
                 if (!remote) IconButton(onClick = viewModel::toggleLandscapeLock) {
                     Icon(
@@ -411,4 +425,5 @@ private fun statusLabel(status: PlayerStatus): String = when (status) {
     PlayerStatus.SleepOff -> stringResource(Res.string.player_sleep_off)
     is PlayerStatus.SleepStarted -> stringResource(Res.string.player_sleep_started, status.minutes)
     PlayerStatus.SleepEnded -> stringResource(Res.string.player_sleep_ended)
+    PlayerStatus.BackupsSaved -> "Backup URLs saved. Used on the next play or Retry."
 }

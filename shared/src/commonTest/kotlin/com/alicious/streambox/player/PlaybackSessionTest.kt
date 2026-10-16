@@ -4,6 +4,8 @@ import com.alicious.streambox.analytics.AnalyticsEvents
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.Playlist
 import com.alicious.streambox.domain.model.SourceType
+import com.alicious.streambox.domain.repository.PlaylistRepository
+import kotlinx.coroutines.delay
 import com.alicious.streambox.fakes.FakePlaylistRepository
 import com.alicious.streambox.fakes.FakeSettingsRepository
 import com.alicious.streambox.fakes.FakeStreamPlayer
@@ -13,6 +15,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,9 +48,9 @@ class PlaybackSessionTest {
         id = id, playlistId = playlistId, name = id, streamUrl = "https://example.test/$id.m3u8",
     )
 
-    private fun TestScope.session() = PlaybackSession(
+    private fun TestScope.session(source: PlaylistRepository = repository) = PlaybackSession(
         createPlayer = { FakeStreamPlayer().also { players += it } },
-        repository = repository,
+        repository = source,
         settingsRepository = settings,
         analytics = analytics,
         scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
@@ -297,4 +301,110 @@ class PlaybackSessionTest {
         session.pause()
         assertEquals(PlaybackState.Paused, session.state.value)
     }
+    @Test
+    fun failedChannel_triesSavedBackupWithoutChangingChannel() = runTest {
+        settings.setValue("channel_backup_urls:a", "https://backup.test/one.m3u8\nhttps://backup.test/two.m3u8")
+        val session = session()
+        session.play("a", queue, PlaybackSurface.PHONE)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals("https://backup.test/one.m3u8", player.mediaCalls.last().first)
+        assertEquals("a", session.current.value?.id)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals("https://backup.test/two.m3u8", player.mediaCalls.last().first)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals(3, player.mediaCalls.size)
+        assertTrue(session.state.value is PlaybackState.Error)
+        session.retry()
+        assertEquals("https://example.test/a.m3u8", player.mediaCalls.last().first)
+    }
+
+    @Test
+    fun changingChannelOrCasting_doesNotUsePreviousBackups() = runTest {
+        settings.setValue("channel_backup_urls:a", "https://backup.test/one.m3u8")
+        val session = session()
+        session.play("a", queue, PlaybackSurface.PHONE)
+        session.next()
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals("https://example.test/b.m3u8", player.mediaCalls.last().first)
+        session.playExternal("Cast", "https://cast.test/live")
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals("https://cast.test/live", player.mediaCalls.last().first)
+    }
+
+    @Test
+    fun sleepTimer_survivesClosingScreenAndPausesWithoutReleasing() = runTest {
+        val session = session()
+        session.play("a", queue, PlaybackSurface.PHONE)
+        player.play()
+        session.setSleepTimer(1)
+        session.onPhonePlayerClosed()
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(PlaybackState.Paused, session.state.value)
+        assertFalse(player.released)
+        assertNull(session.sleepTimer.value.minutes)
+    }
+
+    @Test
+    fun stop_cancelsSleepTimerBeforeAnotherChannelStarts() = runTest {
+        val session = session()
+        session.play("a", queue, PlaybackSurface.PHONE)
+        session.setSleepTimer(1)
+        session.stop()
+        session.play("b", queue, PlaybackSurface.PHONE)
+        player.play()
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(PlaybackState.Playing, session.state.value)
+    }
+
+    @Test
+    fun errorAfterSleepTimerExpires_doesNotStartBackup() = runTest {
+        settings.setValue("channel_backup_urls:a", "https://backup.test/one.m3u8")
+        val session = session()
+        session.play("a", queue, PlaybackSurface.PHONE)
+        session.setSleepTimer(1)
+        advanceTimeBy(60_000)
+        runCurrent()
+        player.mutableState.value = PlaybackState.Error("late failure")
+        assertEquals(1, player.mediaCalls.size)
+        session.resume()
+        assertEquals(2, player.mediaCalls.size)
+    }
+
+    @Test
+    fun errorWhileNextChannelLookupIsPending_doesNotStartOldBackup() = runTest {
+        settings.setValue("channel_backup_urls:a", "https://backup.test/one.m3u8")
+        val slowRepository = object : PlaylistRepository by repository {
+            override suspend fun getChannel(id: String): Channel? {
+                if (id == "b") delay(1_000)
+                return repository.getChannel(id)
+            }
+        }
+        val session = session(slowRepository)
+        session.play("a", queue, PlaybackSurface.PHONE)
+        session.next()
+        player.mutableState.value = PlaybackState.Error("old failure")
+        assertEquals(1, player.mediaCalls.size)
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals("b", session.current.value?.id)
+        assertEquals("https://example.test/b.m3u8", player.mediaCalls.last().first)
+    }
+
+    @Test
+    fun pausedStream_doesNotAutoStartBackupAndMuteSurvivesFailover() = runTest {
+        settings.setValue("channel_backup_urls:a", "https://backup.test/one.m3u8")
+        val session = session()
+        session.play("a", queue, PlaybackSurface.PHONE)
+        session.pause()
+        player.mutableState.value = PlaybackState.Error("late failure")
+        assertEquals(1, player.mediaCalls.size)
+        session.retry()
+        player.setMuted(true)
+        player.mutableState.value = PlaybackState.Error("failure")
+        assertEquals("https://backup.test/one.m3u8", player.mediaCalls.last().first)
+        assertTrue(player.isMuted())
+    }
+
 }

@@ -24,6 +24,8 @@ data class ExternalMedia(val title: String?, val localVideoId: String? = null)
 internal fun resumeFrom(positionMillis: Long, durationMillis: Long): Long =
     if (positionMillis < 5_000 || (durationMillis > 0 && positionMillis > durationMillis - 15_000)) 0 else positionMillis
 
+data class SleepTimerState(val minutes: Int? = null, val remainingSeconds: Int = 0)
+
 enum class PlaybackSurface(val analyticsValue: String) {
     PHONE("phone"),
     CAR("car"),
@@ -79,6 +81,33 @@ class PlaybackSession internal constructor(
             _carConnected.value = value
         }
 
+    private val _sleepTimer = MutableStateFlow(SleepTimerState())
+    val sleepTimer: StateFlow<SleepTimerState> = _sleepTimer.asStateFlow()
+    private var sleepJob: Job? = null
+    private val backupStreams = BackupStreams(settingsRepository)
+    private var streamCandidates = emptyList<String>()
+    private var candidateIndex = 0
+    private var streamUserAgent: String? = null
+    private var playbackRequested = true
+
+    /** Session-owned so leaving the phone player does not cancel the timer. */
+    fun setSleepTimer(minutes: Int?) {
+        sleepJob?.cancel()
+        _sleepTimer.value = SleepTimerState()
+        if (minutes == null || minutes <= 0) return
+        _sleepTimer.value = SleepTimerState(minutes, minutes * 60)
+        sleepJob = scope.launch {
+            var seconds = minutes * 60
+            while (seconds > 0) {
+                delay(1_000)
+                seconds--
+                _sleepTimer.value = SleepTimerState(minutes, seconds)
+            }
+            pause()
+            _sleepTimer.value = SleepTimerState()
+        }
+    }
+
     private var activePlayer: StreamPlayer? = null
     private var stateJob: Job? = null
     private var playJob: Job? = null
@@ -101,6 +130,8 @@ class PlaybackSession internal constructor(
         }
 
     fun play(channelId: String, queue: List<String>, surface: PlaybackSurface) {
+        streamCandidates = emptyList()
+        playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
             val channel = repository.getChannel(channelId) ?: return@launch
@@ -117,9 +148,12 @@ class PlaybackSession internal constructor(
      * not added to recently watched. [onFirstPlaying] fires once, when it actually starts.
      */
     fun playExternal(title: String?, url: String, onFirstPlaying: () -> Unit = {}) {
+        streamCandidates = emptyList()
+        playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
             leaveLocalVideo()
+            streamCandidates = emptyList()
             queue = emptyList()
             index = -1
             resetTracking()
@@ -133,16 +167,20 @@ class PlaybackSession internal constructor(
             val keepMuted = active.isMuted()
             active.setMedia(url = url, userAgent = settingsUa)
             if (keepMuted) active.setMuted(true)
+            if (!playbackRequested) active.pause()
         }
     }
 
     /** Plays one of the user's own videos, resuming where it was left. */
     fun playLocalVideo(id: String, surface: PlaybackSurface) {
+        streamCandidates = emptyList()
+        playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
             val video = localVideos?.get(id) ?: return@launch
             val url = localVideoUrl(video.fileName) ?: return@launch
             leaveLocalVideo()
+            streamCandidates = emptyList()
             queue = emptyList()
             index = -1
             this@PlaybackSession.surface = surface
@@ -157,6 +195,7 @@ class PlaybackSession internal constructor(
             val keepMuted = active.isMuted()
             active.setMedia(url = url, userAgent = null)
             if (keepMuted) active.setMuted(true)
+            if (!playbackRequested) active.pause()
             positionJob = scope.launch {
                 while (true) {
                     delay(positionSaveIntervalMillis)
@@ -171,25 +210,35 @@ class PlaybackSession internal constructor(
     fun previous() = step(-1)
 
     fun togglePlayPause() {
-        activePlayer?.togglePlayPause()
+        if (_state.value == PlaybackState.Playing) pause() else resume()
     }
 
     fun pause() {
+        playbackRequested = false
         activePlayer?.pause()
     }
 
     fun resume() {
-        activePlayer?.play()
+        playbackRequested = true
+        if (_state.value is PlaybackState.Error) retry() else activePlayer?.play()
     }
 
     fun retry() {
+        playbackRequested = true
         val active = activePlayer ?: return
-        resetTracking()
-        analytics.track(AnalyticsEvents.CHANNEL_PLAY_STARTED, surfaceParams())
-        active.retry()
+        val channel = _current.value
+        if (channel != null) {
+            play(channel.id, queue, surface)
+        } else {
+            resetTracking()
+            active.retry()
+        }
     }
 
     fun stop() {
+        playbackRequested = false
+        setSleepTimer(null)
+        streamCandidates = emptyList()
         val leaving = localVideoProgress()
         positionJob?.cancel()
         positionJob = null
@@ -217,6 +266,8 @@ class PlaybackSession internal constructor(
     private fun step(delta: Int) {
         val target = queue.getOrNull(index + delta) ?: return
         val targetIndex = index + delta
+        streamCandidates = emptyList()
+        playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
             val channel = repository.getChannel(target) ?: return@launch
@@ -226,6 +277,7 @@ class PlaybackSession internal constructor(
     }
 
     private suspend fun start(channel: Channel) {
+        streamCandidates = emptyList()
         leaveLocalVideo()
         resetTracking()
         _external.value = null
@@ -239,11 +291,27 @@ class PlaybackSession internal constructor(
         val settingsUa = settingsRepository.getDefaultUserAgent().trim().takeIf { it.isNotEmpty() }
         val active = player
         val keepMuted = active.isMuted()
-        active.setMedia(url = channel.streamUrl, userAgent = playlistUa ?: settingsUa)
+        streamCandidates = (listOf(channel.streamUrl) + backupStreams.get(channel.id)).distinct()
+        candidateIndex = 0
+        streamUserAgent = playlistUa ?: settingsUa
+        active.setMedia(url = streamCandidates.first(), userAgent = streamUserAgent)
         if (keepMuted) active.setMuted(true)
+        if (!playbackRequested) active.pause()
     }
 
     private fun onPlayerState(state: PlaybackState) {
+        // Try each candidate once per explicit play/retry. Keep the channel, queue and metadata.
+        if (state is PlaybackState.Error && playbackRequested && _current.value != null &&
+            candidateIndex + 1 < streamCandidates.size
+        ) {
+            candidateIndex++
+            _state.value = PlaybackState.Buffering
+            val active = activePlayer ?: return
+            val muted = active.isMuted()
+            active.setMedia(streamCandidates[candidateIndex], streamUserAgent)
+            if (muted) active.setMuted(true)
+            return
+        }
         _state.value = state
         if (_external.value != null) {
             onExternalState(state)

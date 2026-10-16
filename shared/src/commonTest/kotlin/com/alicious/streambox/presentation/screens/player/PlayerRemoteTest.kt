@@ -124,4 +124,17 @@ class PlayerRemoteTest {
         viewModel.toggleControls()
         assertTrue(viewModel.ui.value.controlsVisible)
     }
+    @Test
+    fun carMode_keepsControlsVisibleAndCanBeExited() = runTest {
+        val session = session()
+        val viewModel = PlayerViewModel("a", repository, settings, session)
+        viewModel.setCarMode(true)
+        viewModel.hideControls()
+        viewModel.toggleControls()
+        assertTrue(viewModel.ui.value.carMode)
+        assertTrue(viewModel.ui.value.controlsVisible)
+        viewModel.setCarMode(false)
+        assertFalse(viewModel.ui.value.carMode)
+    }
+
 }

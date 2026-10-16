@@ -6,6 +6,7 @@ import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.platform.setLandscapeLocked
+import com.alicious.streambox.player.BackupStreams
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.PlaybackSurface
@@ -37,6 +38,7 @@ sealed interface PlayerStatus {
     data object SleepOff : PlayerStatus
     data class SleepStarted(val minutes: Int) : PlayerStatus
     data object SleepEnded : PlayerStatus
+    data object BackupsSaved : PlayerStatus
 }
 
 /** Which parts of the player chrome are on screen. */
@@ -90,6 +92,11 @@ data class PlayerUiState(
     val status: PlayerStatus? = null,
     val carConnected: Boolean = false,
     val watchOnPhone: Boolean = false,
+    val carMode: Boolean = false,
+    val backupEditorChannelId: String? = null,
+    val backupText: String = "",
+    val backupError: String? = null,
+    val backupSaving: Boolean = false,
 ) {
     val mode: PlayerMode get() = playerMode(carConnected, watchOnPhone)
 }
@@ -113,10 +120,18 @@ class PlayerViewModel(
     )
     val ui: StateFlow<PlayerUiState> = _ui.asStateFlow()
 
-    private var sleepJob: Job? = null
     private var statusJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            session.sleepTimer.collect { timer ->
+                _ui.update { it.copy(
+                    sleepTimer = SleepTimerOption.entries.firstOrNull { option -> option.minutes == timer.minutes } ?: SleepTimerOption.Off,
+                    sleepRemainingLabel = if (timer.minutes == null) null else
+                        "${timer.remainingSeconds / 60}:${(timer.remainingSeconds % 60).toString().padStart(2, '0')}",
+                ) }
+            }
+        }
         PipSession.active = true
         viewModelScope.launch {
             PipSession.autoEnabled = settingsRepository.getAutoPip()
@@ -137,6 +152,8 @@ class PlayerViewModel(
                 _ui.update {
                     it.copy(
                         channel = channel ?: it.channel,
+                        backupEditorChannelId = null,
+                        backupError = null,
                         friendlyError = null,
                         pipSupported = isPictureInPictureSupported(),
                         controlsVisible = true,
@@ -154,7 +171,7 @@ class PlayerViewModel(
                         controlsVisible = true,
                     )
                 }
-                PipSession.active = _ui.value.mode == PlayerMode.Local
+                PipSession.active = !_ui.value.carMode && _ui.value.mode == PlayerMode.Local
             }
         }
         viewModelScope.launch {
@@ -200,8 +217,53 @@ class PlayerViewModel(
     /** With a car connected, switches between the remote and watching on the phone. */
     fun setWatchOnPhone(value: Boolean) {
         _ui.update { it.copy(watchOnPhone = value && it.carConnected, controlsVisible = true) }
-        PipSession.active = _ui.value.mode == PlayerMode.Local
+        PipSession.active = !_ui.value.carMode && _ui.value.mode == PlayerMode.Local
     }
+
+    fun setCarMode(enabled: Boolean) {
+        _ui.update { it.copy(carMode = enabled, controlsVisible = true) }
+        PipSession.active = !enabled && _ui.value.mode == PlayerMode.Local
+    }
+
+    fun openBackups() {
+        val channelId = session.current.value?.id ?: return
+        viewModelScope.launch {
+            val text = BackupStreams(settingsRepository).get(channelId).joinToString("\n")
+            if (session.current.value?.id == channelId) {
+                _ui.update { it.copy(backupEditorChannelId = channelId, backupText = text, backupError = null, controlsVisible = true) }
+            }
+        }
+    }
+
+    fun editBackups(text: String) { _ui.update { it.copy(backupText = text, backupError = null) } }
+    fun dismissBackups() { if (!_ui.value.backupSaving) _ui.update { it.copy(backupEditorChannelId = null) } }
+
+    fun saveBackups() {
+        val editing = _ui.value
+        val channelId = editing.backupEditorChannelId ?: return
+        if (editing.backupSaving) return
+        _ui.update { it.copy(backupSaving = true) }
+        viewModelScope.launch {
+            try {
+                val saved = BackupStreams(settingsRepository).save(channelId, editing.backupText)
+                if (_ui.value.backupEditorChannelId == channelId) {
+                    _ui.update { it.copy(
+                        backupEditorChannelId = if (saved) null else channelId,
+                        backupError = if (saved) null else "Enter up to 5 valid HTTP or HTTPS URLs, one per line.",
+                    ) }
+                    if (saved) flashStatus(PlayerStatus.BackupsSaved)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _ui.update { it.copy(backupError = "Could not save backup URLs. Please try again.") }
+            } finally {
+                _ui.update { it.copy(backupSaving = false) }
+            }
+        }
+    }
+
+    fun stop() = session.stop()
 
     fun enterPip() {
         enterPictureInPicture()
@@ -216,47 +278,15 @@ class PlayerViewModel(
     }
 
     fun setSleepTimer(option: SleepTimerOption) {
-        sleepJob?.cancel()
-        _ui.update {
-            it.copy(
-                sleepTimer = option,
-                sleepMenuVisible = false,
-                sleepRemainingLabel = option.minutes?.let { m -> "${m}:00" },
-            )
-        }
-        val minutes = option.minutes
-        if (minutes == null) {
-            flashStatus(PlayerStatus.SleepOff)
-            return
-        }
-        flashStatus(PlayerStatus.SleepStarted(minutes))
-        sleepJob = viewModelScope.launch {
-            var remaining = minutes * 60
-            while (remaining > 0) {
-                val mins = remaining / 60
-                val secs = remaining % 60
-                _ui.update {
-                    it.copy(sleepRemainingLabel = "$mins:${secs.toString().padStart(2, '0')}")
-                }
-                delay(1_000)
-                remaining--
-            }
-            player.pause()
-            _ui.update {
-                it.copy(
-                    sleepTimer = SleepTimerOption.Off,
-                    sleepRemainingLabel = null,
-                    controlsVisible = true,
-                )
-            }
-            flashStatus(PlayerStatus.SleepEnded)
-        }
+        session.setSleepTimer(option.minutes)
+        _ui.update { it.copy(sleepMenuVisible = false) }
+        flashStatus(option.minutes?.let { PlayerStatus.SleepStarted(it) } ?: PlayerStatus.SleepOff)
     }
 
     fun retry() = session.retry()
 
     fun toggleControls() {
-        if (_ui.value.mode == PlayerMode.Remote) return
+        if (_ui.value.mode == PlayerMode.Remote || _ui.value.carMode) return
         _ui.update { it.copy(controlsVisible = !it.controlsVisible) }
     }
 
@@ -265,7 +295,7 @@ class PlayerViewModel(
     }
 
     fun hideControls() {
-        if (_ui.value.sleepMenuVisible || _ui.value.mode == PlayerMode.Remote) return
+        if (_ui.value.sleepMenuVisible || _ui.value.backupEditorChannelId != null || _ui.value.carMode || _ui.value.mode == PlayerMode.Remote) return
         _ui.update { it.copy(controlsVisible = false) }
     }
 
@@ -279,7 +309,6 @@ class PlayerViewModel(
     }
 
     override fun onCleared() {
-        sleepJob?.cancel()
         statusJob?.cancel()
         PipSession.active = false
         if (_ui.value.landscapeLocked) {

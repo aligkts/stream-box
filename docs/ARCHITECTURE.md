@@ -128,10 +128,28 @@ data class Channel(
 
 `PlaybackSession` (commonMain, Koin singleton) owns the only `StreamPlayer` in the process, plus the
 current channel and the next/previous queue. The phone `PlayerViewModel` and the CarPlay scene both
-drive it, so the car can keep playing after the phone player screen closes (`carConnected`). The
-player is created on first use and re-created after `stop()`. Play analytics are emitted here with
+drive it. Playback continues after the phone player screen closes, with or without a car; the mini
+player exposes Stop. The session owns the sleep timer too, so navigating away does not cancel it.
+This preserves an in-process session, not a guarantee that Android keeps the process alive in the
+background (no foreground playback service is added here). The player is created on first use and re-created after `stop()`. Play analytics are emitted here with
 a `surface` parameter (`phone` | `car`). A channel is recorded in `recent_channel` when it reaches
 `Playing`.
+
+### Backup streams and phone Car mode (Phase 8d)
+
+`BackupStreams` stores up to five user-supplied HTTP(S) URLs per channel in existing `app_setting`
+values (`channel_backup_urls:<channelId>`). The phone player’s overflow button opens the editor.
+Empty text clears the list; invalid input leaves stored values intact. Nothing is logged. The main
+playlist URL remains unchanged; saving applies on the next Play or Retry. On a native player Error,
+`PlaybackSession` tries each distinct backup once, keeping channel ID, metadata, queue, user agent
+and mute. When exhausted it exposes the error. Retry starts again with the primary. This reacts to
+reported errors, not to an arbitrary buffering timeout. A switch request invalidates old candidates
+before repository suspension; pause and the sleep timer suppress automatic fallback.
+
+The phone player’s Car mode is a Compose audio control screen with large buttons and a landscape
+request. It attaches no video surface, disables phone PiP, and restores the prior orientation lock
+when leaving. It shares the same session; the car display retains its existing parked-video gate.
+Orientation requests target the active phone scene, not the CarPlay scene.
 
 ### Car window (2026-10-16)
 

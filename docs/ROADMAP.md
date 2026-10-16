@@ -126,9 +126,9 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [x] QR code for the M3U URL (iOS camera; Android hides the button) — button verified on simulator, scanning needs a real camera
 - [x] My videos in the template car UI (section above Recently watched on the Recent tab; no room for a fifth tab)
 - [x] Live Activity while something plays on the car (Lock Screen card verified on simulator)
-- [x] Phone playback continues after leaving the player (mini player stops it) — unit-tested; device check pending
-- [ ] Backup stream URL per channel
-- [ ] Phone Car mode (landscape, large controls)
+- [x] Phone playback continues after leaving the player (mini player stops it); sleep timer belongs to the shared session and survives navigation — unit-tested; physical-device background lifecycle check pending
+- [x] Backup stream URLs per channel: phone player ⋮ editor, up to 5 HTTP(S) URLs, local persistence, ordered fallback on player errors, explicit Retry starts with primary; bounded attempts and pause/switch races regression-tested
+- [x] Phone Car mode: landscape request, large audio-only controls, previous / pause / next / mute / Stop; entry, pause and exit verified on iOS 26.5 simulator; Android compiled (device UX pending)
 
 ## Deferred (do not start unless opened)
 

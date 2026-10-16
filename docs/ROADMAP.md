@@ -88,8 +88,8 @@ Spec: `docs/superpowers/specs/2026-10-11-carplay-video-design.md` · Plan: `docs
 - [x] Now Playing, audio fallback, error alert — verified on simulator
 - [x] AirPlay button on phone player
 - [ ] Docs + full regression — docs done; regression pass run on iOS sim + Android emulator, PiP not exercised
-- [ ] Real-vehicle test (after Apple approves `com.apple.developer.carplay-video` and `carplay-audio`)
-- [ ] Verify video + audio entitlements together on iOS 27 (on the iOS 26.5 simulator the pair is hosted as a plain window scene and the templates never load)
+- [x] Entitlements granted 2026-10-16; StreamBox uses CarPlay Audio only (Apple does not support combining Audio and Video)
+- [ ] Real-vehicle test of the car interface with the Audio entitlement (Kia Picanto: no video; Peugeot 408: video)
 
 ### 8b — iPhone as remote for the car session
 

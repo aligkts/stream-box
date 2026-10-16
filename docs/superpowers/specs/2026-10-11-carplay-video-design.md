@@ -216,6 +216,14 @@ entitlement profile.
   - The audio entitlement is requested in addition to video so the app appears in every CarPlay car.
   - A fourth tab, Cast, hosts the DLNA receiver (Phase 8c).
 
+## 9b. Entitlement decision (2026-10-16)
+
+Apple granted both CarPlay entitlements and stated that combining them in one app is not supported;
+the Audio entitlement covers apps that mix audio and video. StreamBox therefore ships with
+`com.apple.developer.carplay-audio` only. This supersedes §1 and §3 where they name
+`com.apple.developer.carplay-video`. Item presentation is unchanged: video where the session supports
+it, audio otherwise.
+
 ## 10. Testing
 
 - **Unit (commonTest):** recents write / cap at 50 / prune / delete-with-playlist; `PlaybackSession`

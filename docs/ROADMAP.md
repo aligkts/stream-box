@@ -119,7 +119,7 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 
 - [x] Mini player: phone list screens (while the car keeps playing) and the car window, tap to return to the player
 - [x] Hide channels that don't respond: background check of M3U channels (not Xtream: connection limits), every 6 h, offline-safe; Settings switch; "Show" on the channels screen; car lists follow the setting — verified on simulator with a real list (23 of 172 hidden)
-- [ ] Car mini bar seen on the simulator / real car
+- [x] Car mini bar seen on the simulator (real car pending)
 - [ ] Phone Cast screen with status and per-app guides
 - [ ] Play videos from Files / Photos on the car (resume where left off)
 

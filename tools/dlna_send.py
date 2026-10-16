@@ -140,6 +140,11 @@ def main():
             print(f"{friendly}\t{location}")
         return
 
+    if len(devices) > 1:
+        # Simulators on this Mac also advertise "StreamBox (Car)"; never guess which one is meant.
+        for location, friendly, _ in devices:
+            print(f"{friendly}\t{location}")
+        raise SystemExit("Several receivers found. Pick one and pass it with --location.")
     location, friendly, xml = devices[0]
     url = control_url(location, xml)
 

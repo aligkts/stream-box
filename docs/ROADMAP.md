@@ -111,7 +111,8 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [x] SSDP discovery verified with `tools/dlna_send.py discover` (simulator, 2026-10-11)
 - [x] Car Cast tab — receiver starts on the tab and stops when leaving it; cast received and played on simulator
 - [x] Receiver on a real iPhone (2026-10-16): discovered on home Wi-Fi among other DLNA devices, cast from `tools/dlna_send.py` played and stopped
-- [ ] Real sender app (another app's DLNA cast button) and the car Cast tab on a real car
+- [x] Car Cast tab on a real car (2026-10-16, Kia Picanto, wireless CarPlay + Personal Hotspot): discovered at the hotspot address, cast played through the car speakers, tab showed Receiving + title
+- [ ] A real sender app's DLNA cast button (so far only `tools/dlna_send.py`)
 - [ ] RevenueCat activation: Pro product + keys, `PAYWALL_ENABLED = true`, and a phone entry point to the paywall (nothing navigates to it now that favorites are free)
 
 ## Deferred (do not start unless opened)

@@ -53,7 +53,7 @@ final class CarWindowModel: ObservableObject {
         channelSubscription = nil
         if let castObserver { DlnaReceiver.shared.removeObserver(castObserver) }
         castObserver = nil
-        DlnaReceiver.shared.stop()
+        DlnaReceiver.shared.stop(for: .carTab)
     }
 
     func play(_ channel: Channel, in list: [Channel], source: String) {
@@ -68,7 +68,7 @@ final class CarWindowModel: ObservableObject {
 
     private func tabChanged(from old: Tab) {
         guard old != tab else { return }
-        if tab == .cast { DlnaReceiver.shared.start() } else if old == .cast { DlnaReceiver.shared.stop() }
+        if tab == .cast { DlnaReceiver.shared.start(for: .carTab) } else if old == .cast { DlnaReceiver.shared.stop(for: .carTab) }
     }
 
     private func bindCategories() {

@@ -15,14 +15,12 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // Dependencies must exist before anything can play, whichever scene launched the app.
         CarPlayBridge.shared.ensureStarted()
         NowPlayingCenter.shared.start()
-        #if DEBUG
-        // Lets the Settings debug row run the cast receiver on the phone, without a car.
+        // The phone Cast screen asks for the receiver through this hook; Android leaves it unset.
         DlnaReceiver.shared.addObserver { status in
-            CastReceiverControl.shared.reportStatus(text: status.hasPrefix("receiving") ? "receiving" : status)
+            CastReceiverControl.shared.reportStatus(text: status)
         }
-        CastReceiverControl.shared.start = { DlnaReceiver.shared.start() }
-        CastReceiverControl.shared.stop = { DlnaReceiver.shared.stop() }
-        #endif
+        CastReceiverControl.shared.start = { DlnaReceiver.shared.start(for: .phoneScreen) }
+        CastReceiverControl.shared.stop = { DlnaReceiver.shared.stop(for: .phoneScreen) }
         orientationObserver = NotificationCenter.default.addObserver(
             forName: NSNotification.Name("StreamBoxOrientationLockChanged"),
             object: nil,

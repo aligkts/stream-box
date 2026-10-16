@@ -33,6 +33,7 @@ import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.StreamPlayerFactory
 import com.alicious.streambox.presentation.components.NowPlayingBarViewModel
 import com.alicious.streambox.presentation.screens.addsource.AddSourceTab
+import com.alicious.streambox.presentation.screens.cast.CastViewModel
 import com.alicious.streambox.presentation.screens.addsource.AddSourceViewModel
 import com.alicious.streambox.presentation.screens.channels.ChannelsViewModel
 import com.alicious.streambox.presentation.screens.favorites.FavoritesViewModel
@@ -113,6 +114,7 @@ fun appModule(
     viewModelOf(::PaywallViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::NowPlayingBarViewModel)
+    viewModelOf(::CastViewModel)
     viewModel { parameters ->
         val initialTab = runCatching { parameters.get<AddSourceTab>() }
             .getOrDefault(AddSourceTab.M3U)

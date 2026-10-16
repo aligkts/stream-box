@@ -19,12 +19,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.alicious.streambox.platform.CastReceiverControl
 import com.alicious.streambox.presentation.components.BottomNavBar
 import com.alicious.streambox.presentation.components.MainTab
 import com.alicious.streambox.presentation.components.NowPlayingBar
 import com.alicious.streambox.presentation.screens.about.AboutScreen
 import com.alicious.streambox.presentation.screens.addsource.AddSourceScreen
 import com.alicious.streambox.presentation.screens.addsource.AddSourceTab
+import com.alicious.streambox.presentation.screens.cast.CastScreen
 import com.alicious.streambox.presentation.screens.channels.ChannelsScreen
 import com.alicious.streambox.presentation.screens.favorites.FavoritesScreen
 import com.alicious.streambox.presentation.screens.home.HomeScreen
@@ -40,6 +42,7 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import com.alicious.streambox.resources.Res
+import com.alicious.streambox.resources.nav_cast
 import com.alicious.streambox.resources.nav_favorites
 import com.alicious.streambox.resources.nav_home
 import com.alicious.streambox.resources.nav_settings
@@ -141,6 +144,7 @@ fun App() {
                                     navController.navigate(PlayerDestination(id))
                                 },
                             )
+                            MainTab.Cast -> CastScreen()
                             MainTab.Settings -> SettingsScreen(
                                 onOpenPrivacy = {
                                     navController.navigate(PrivacyDestination)
@@ -162,6 +166,12 @@ fun App() {
                         homeLabel = stringResource(Res.string.nav_home),
                         favoritesLabel = stringResource(Res.string.nav_favorites),
                         settingsLabel = stringResource(Res.string.nav_settings),
+                        onCast = if (CastReceiverControl.isSupported) {
+                            { mainViewModel.selectTab(MainTab.Cast) }
+                        } else {
+                            null
+                        },
+                        castLabel = stringResource(Res.string.nav_cast),
                     )
                 }
             }

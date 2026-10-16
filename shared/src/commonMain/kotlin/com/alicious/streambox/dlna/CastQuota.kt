@@ -15,6 +15,10 @@ class CastQuota(
 
     suspend fun canStartCast(): Boolean = isPremium() || successCount() < FREE_CASTS
 
+    /** Free casts still available, or null when Premium makes them unlimited. */
+    suspend fun remainingFreeCasts(): Int? =
+        if (isPremium()) null else (FREE_CASTS - successCount()).coerceAtLeast(0)
+
     suspend fun recordSuccess() {
         settings.setValue(KEY, (successCount() + 1).toString())
     }

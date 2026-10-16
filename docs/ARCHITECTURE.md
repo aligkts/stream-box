@@ -149,6 +149,13 @@ data means no video. Audio and controls keep working.
 If iOS stops offering the window role, the template scene (`CarPlaySceneDelegate`) is still declared
 and takes over.
 
+### Phone Cast screen (Phase 8d)
+
+`DlnaReceiver` runs while at least one owner asks for it: the car's Cast tab (`.carTab`) or the
+phone Cast tab (`.phoneScreen`, through `CastReceiverControl`). The phone tab only asks while a car is
+connected, because casts play on the car screen and iOS suspends the app's sockets in the background
+without CarPlay. Android has no receiver and hides the tab.
+
 ### Channel health (Phase 8d)
 
 `ChannelHealthChecker` (commonMain) probes M3U channels in the background through `StreamProbe`

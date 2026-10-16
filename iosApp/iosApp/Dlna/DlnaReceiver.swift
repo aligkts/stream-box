@@ -1,10 +1,13 @@
 import Foundation
 import Shared
 
-/// Lifecycle of the DLNA receiver. Runs only while something explicitly starts it
-/// (the car Cast tab, or the debug row in Settings); never in the background.
+/// Lifecycle of the DLNA receiver. Runs only while some screen asks for it (the car Cast tab or
+/// the phone Cast screen) and stops when none does; never on its own in the background.
 final class DlnaReceiver {
+    enum Owner: Hashable { case carTab, phoneScreen }
+
     static let shared = DlnaReceiver()
+    private var owners = Set<Owner>()
 
     private let http = DlnaHttpListener()
     private let ssdp = SsdpSocket()
@@ -38,7 +41,17 @@ final class DlnaReceiver {
 
     private init() {}
 
-    func start() {
+    func start(for owner: Owner) {
+        owners.insert(owner)
+        start()
+    }
+
+    func stop(for owner: Owner) {
+        owners.remove(owner)
+        if owners.isEmpty { stop() }
+    }
+
+    private func start() {
         guard !isRunning else { return }
         let interfaces = LocalInterfaces.ipv4()
         guard let primary = interfaces.first else {
@@ -65,7 +78,7 @@ final class DlnaReceiver {
         }
     }
 
-    func stop() {
+    private func stop() {
         guard isRunning else { return }
         teardown()
         publish("stopped")

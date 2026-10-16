@@ -59,7 +59,7 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
         // TEMPORARY for in-car cast testing: open on the Cast tab. Revert this block when testing ends.
         if rootTemplates.contains(where: { $0 === castTemplate }) {
             tabBar.select(castTemplate)
-            DlnaReceiver.shared.start()
+            DlnaReceiver.shared.start(for: .carTab)
         }
         #endif
     }
@@ -71,7 +71,7 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
         pushedSubscriptions = []
         if let castObserver { DlnaReceiver.shared.removeObserver(castObserver) }
         castObserver = nil
-        DlnaReceiver.shared.stop()
+        DlnaReceiver.shared.stop(for: .carTab)
     }
 
     // MARK: Tabs
@@ -85,9 +85,9 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
     func tabBarTemplate(_ tabBarTemplate: CPTabBarTemplate, didSelect selectedTemplate: CPTemplate) {
         // The receiver is only on the network while the Cast tab is the one on screen.
         if selectedTemplate === castTemplate {
-            DlnaReceiver.shared.start()
+            DlnaReceiver.shared.start(for: .carTab)
         } else {
-            DlnaReceiver.shared.stop()
+            DlnaReceiver.shared.stop(for: .carTab)
         }
     }
 

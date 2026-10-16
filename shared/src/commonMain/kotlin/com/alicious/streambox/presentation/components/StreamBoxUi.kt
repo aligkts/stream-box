@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -240,7 +241,7 @@ fun EmptyStateBlock(
     }
 }
 
-enum class MainTab { Home, Favorites, Settings }
+enum class MainTab { Home, Favorites, Cast, Settings }
 
 @Composable
 fun BottomNavBar(
@@ -251,6 +252,9 @@ fun BottomNavBar(
     homeLabel: String,
     favoritesLabel: String,
     settingsLabel: String,
+    /** Null hides the Cast tab (platforms without a cast receiver). */
+    onCast: (() -> Unit)? = null,
+    castLabel: String = "",
 ) {
     Row(
         modifier = Modifier
@@ -261,6 +265,7 @@ fun BottomNavBar(
     ) {
         NavItem(Icons.Filled.Home, homeLabel, active == MainTab.Home, onHome)
         NavItem(Icons.Filled.Favorite, favoritesLabel, active == MainTab.Favorites, onFavorites)
+        onCast?.let { NavItem(Icons.Filled.Cast, castLabel, active == MainTab.Cast, it) }
         NavItem(Icons.Filled.Settings, settingsLabel, active == MainTab.Settings, onSettings)
     }
 }

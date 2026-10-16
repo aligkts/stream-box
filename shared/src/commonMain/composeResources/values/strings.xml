@@ -130,4 +130,23 @@
     <string name="now_playing_pause">Pause</string>
     <string name="now_playing_next">Next channel</string>
     <string name="now_playing_stop">Stop</string>
+    <string name="nav_cast">Cast</string>
+    <string name="cast_no_car_title">Connect to CarPlay</string>
+    <string name="cast_no_car_body">Casts play on the car screen. Connect your iPhone to CarPlay to start receiving.</string>
+    <string name="cast_starting">Starting…</string>
+    <string name="cast_ready_title">Ready to receive</string>
+    <string name="cast_ready_body">Look for “StreamBox (Car)” in the other app.</string>
+    <string name="cast_receiving_title">Playing on car</string>
+    <string name="cast_quota_title">Free casts used up</string>
+    <string name="cast_quota_body">You have used your %1$d free casts.</string>
+    <string name="cast_failed_title">Couldn't start receiving</string>
+    <string name="cast_failed_body">Check that StreamBox may use the local network: iPhone Settings › StreamBox › Local Network.</string>
+    <string name="cast_free_left">%1$d of %2$d free casts left</string>
+    <string name="cast_steps_title">How to cast</string>
+    <string name="cast_step_1">Keep your iPhone connected to CarPlay with this screen or the car's Cast tab open.</string>
+    <string name="cast_step_2">In an app with a Cast or DLNA button, start a video and tap Cast.</string>
+    <string name="cast_step_3">Choose “StreamBox (Car)”. The video plays on the car screen.</string>
+    <string name="cast_apps_title">Which apps work</string>
+    <string name="cast_apps_body">Apps that cast over DLNA / UPnP, such as Web Video Caster. YouTube, Netflix and most subscription apps don't use DLNA, so StreamBox won't appear in them.</string>
+    <string name="cast_network_note">A passenger's phone can cast too when it is on the same Wi-Fi or on your Personal Hotspot.</string>
 </resources>

@@ -51,4 +51,13 @@ class CastQuotaTest {
         settings.setValue(CastQuota.KEY, "-4")
         assertEquals(0, quota.successCount())
     }
+
+    @Test
+    fun remainingFreeCasts_countsDownAndIsUnlimitedWithPremium() = runTest {
+        assertEquals(10, quota.remainingFreeCasts())
+        repeat(12) { quota.recordSuccess() }
+        assertEquals(0, quota.remainingFreeCasts())
+        premium = true
+        assertEquals(null, quota.remainingFreeCasts())
+    }
 }

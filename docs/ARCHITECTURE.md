@@ -168,6 +168,13 @@ none and hides the entry. `PlaybackSession.playLocalVideo` plays them as externa
 something else is loaded or playback stops. The phone lists them under Home › My videos (playing needs
 a connected car); the car window has a Videos tab. The template car UI does not list them.
 
+### Live Activity (Phase 8d)
+
+While a car is connected, `CarLiveActivity` (iOS 16.2+) mirrors `CarPlayback` into a Live Activity
+(`CarPlaybackAttributes`: title, kind channel/cast/video, playing) shown on the Lock Screen and in the
+Dynamic Island by the `StreamBoxLiveActivity` widget extension. It ends when playback goes idle or the
+car disconnects. Display only; no buttons.
+
 ### Channel health (Phase 8d)
 
 `ChannelHealthChecker` (commonMain) probes M3U channels in the background through `StreamProbe`

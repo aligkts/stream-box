@@ -30,6 +30,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         let nowPlaying = CarPlayNowPlaying(interfaceController: interfaceController)
         nowPlaying.start()
         self.nowPlaying = nowPlaying
+        if #available(iOS 16.2, *) { CarLiveActivity.shared.start() }
     }
 
     func templateApplicationScene(
@@ -40,6 +41,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         browser = nil
         nowPlaying?.stop()
         nowPlaying = nil
+        if #available(iOS 16.2, *) { CarLiveActivity.shared.stop() }
         sessionConfiguration = nil
         self.interfaceController = nil
         CarPlayBridge.shared.carDisconnected()

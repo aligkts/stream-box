@@ -33,6 +33,8 @@
 	<string>StreamBox uses the local network so other apps can send video to it while the Cast screen is open.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>StreamBox uses your speed only to tell whether the car is moving, so video on the car screen plays only while parked. Nothing is stored or sent anywhere.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

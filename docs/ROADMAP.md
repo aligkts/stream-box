@@ -125,7 +125,7 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [x] My videos played on the car display and resumed from the saved spot (simulator; real car pending)
 - [x] QR code for the M3U URL (iOS camera; Android hides the button) — button verified on simulator, scanning needs a real camera
 - [x] My videos in the template car UI (section above Recently watched on the Recent tab; no room for a fifth tab)
-- [ ] Live Activity while something plays on the car
+- [x] Live Activity while something plays on the car (extension builds and signs for device; on-screen check pending)
 
 ## Deferred (do not start unless opened)
 

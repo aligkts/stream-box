@@ -21,6 +21,8 @@ data class CarNowPlaying(
     val hasPrevious: Boolean,
     val hasNext: Boolean,
     val isExternal: Boolean,
+    /** One of the user's own videos (a kind of external media, but not a cast). */
+    val isLocalVideo: Boolean = false,
 )
 
 class CarPlayback(
@@ -52,6 +54,7 @@ class CarPlayback(
                     hasPrevious = hasPrevious,
                     hasNext = hasNext,
                     isExternal = external != null,
+                    isLocalVideo = external?.localVideoId != null,
                 )
             }.distinctUntilChanged().collect { onChange(it) }
         }

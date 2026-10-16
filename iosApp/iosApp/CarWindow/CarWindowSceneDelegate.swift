@@ -18,6 +18,7 @@ final class CarWindowSceneDelegate: UIResponder, UIWindowSceneDelegate {
         CarPlayBridge.shared.carConnected(videoSupported: false)
         model.start()
         gate.start()
+        if #available(iOS 16.2, *) { CarLiveActivity.shared.start() }
 
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = UIHostingController(rootView: CarRootView(model: model, gate: gate))
@@ -28,6 +29,7 @@ final class CarWindowSceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidDisconnect(_ scene: UIScene) {
         model.stop()
         gate.stop()
+        if #available(iOS 16.2, *) { CarLiveActivity.shared.stop() }
         window = nil
         CarPlayBridge.shared.carDisconnected()
     }

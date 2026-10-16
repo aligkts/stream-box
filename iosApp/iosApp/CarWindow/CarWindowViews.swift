@@ -28,6 +28,7 @@ struct CarRootView: View {
                     case .recent: CarGrid(channels: model.recents, empty: "Channels you watch appear here") {
                         model.play($0, in: model.recents, source: "recent")
                     }
+                    case .videos: CarVideoGrid(videos: model.videos) { model.play($0) }
                     case .cast: CarCastView(status: model.castStatus)
                     }
                     if let playing = model.nowPlaying, playing.state != "idle" {
@@ -39,6 +40,51 @@ struct CarRootView: View {
             }
         }
         .foregroundColor(.white)
+    }
+}
+
+/// The user's own videos, with how far each was watched.
+private struct CarVideoGrid: View {
+    let videos: [LocalVideo]
+    let onSelect: (LocalVideo) -> Void
+
+    var body: some View {
+        if videos.isEmpty {
+            Spacer()
+            Text("Add videos in StreamBox on your iPhone: Home › My videos")
+                .foregroundColor(.gray)
+                .multilineTextAlignment(.center)
+            Spacer()
+        } else {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 10)], spacing: 10) {
+                    ForEach(videos, id: \.id) { video in
+                        Button { onSelect(video) } label: { tile(video) }.buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private func tile(_ video: LocalVideo) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10).fill(CarStyle.surface)
+                Image(systemName: "film").font(.system(size: 24)).foregroundColor(CarStyle.teal)
+            }
+            .frame(height: 58)
+            .overlay(alignment: .bottom) {
+                if video.durationMillis > 0 && video.positionMillis > 0 {
+                    GeometryReader { proxy in
+                        Rectangle().fill(CarStyle.teal)
+                            .frame(width: proxy.size.width * min(1, CGFloat(video.positionMillis) / CGFloat(video.durationMillis)), height: 3)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            Text(video.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+        }
     }
 }
 

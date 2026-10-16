@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -47,6 +48,8 @@ import com.alicious.streambox.resources.delete
 import com.alicious.streambox.resources.delete_playlist_body
 import com.alicious.streambox.resources.delete_playlist_title
 import com.alicious.streambox.resources.my_playlists
+import com.alicious.streambox.resources.videos_entry_body
+import com.alicious.streambox.resources.videos_title
 import com.alicious.streambox.resources.no_playlists_body
 import com.alicious.streambox.resources.no_playlists_title
 import org.jetbrains.compose.resources.stringResource
@@ -56,6 +59,8 @@ import org.koin.compose.viewmodel.koinViewModel
 fun HomeScreen(
     onAddPlaylist: () -> Unit,
     onOpenPlaylist: (playlistId: String) -> Unit,
+    /** Null hides the My videos entry (platforms without local videos). */
+    onOpenVideos: (() -> Unit)? = null,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -105,6 +110,8 @@ fun HomeScreen(
                 )
             }
 
+            onOpenVideos?.let { open -> VideosEntryRow(onClick = open) }
+
             if (playlists.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -151,6 +158,34 @@ fun HomeScreen(
             contentColor = StreamBoxColors.Bg,
         ) {
             Text("+", style = MaterialTheme.typography.headlineMedium, color = StreamBoxColors.Bg)
+        }
+    }
+}
+
+@Composable
+private fun VideosEntryRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .background(StreamBoxColors.Surface, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Filled.Movie, contentDescription = null, tint = StreamBoxColors.Teal)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(Res.string.videos_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = StreamBoxColors.Text,
+            )
+            Text(
+                text = stringResource(Res.string.videos_entry_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = StreamBoxColors.Sub,
+            )
         }
     }
 }

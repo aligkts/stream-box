@@ -1,5 +1,6 @@
 package com.alicious.streambox.player
 
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,6 +19,11 @@ import platform.AVFoundation.AVPlayerItemStatusUnknown
 import platform.AVFoundation.AVPlayerTimeControlStatusPlaying
 import platform.AVFoundation.AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
 import platform.AVFoundation.allowsExternalPlayback
+import platform.AVFoundation.currentTime
+import platform.AVFoundation.duration
+import platform.AVFoundation.seekToTime
+import platform.CoreMedia.CMTimeGetSeconds
+import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.muted
 import platform.AVFoundation.pause
@@ -30,6 +36,7 @@ actual class StreamPlayerFactory {
     actual fun create(): StreamPlayer = IosStreamPlayer()
 }
 
+@OptIn(ExperimentalForeignApi::class)
 internal class IosStreamPlayer : StreamPlayer {
 
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
@@ -86,6 +93,22 @@ internal class IosStreamPlayer : StreamPlayer {
     }
 
     override fun isMuted(): Boolean = avPlayer.muted
+
+    override fun positionMillis(): Long {
+        val seconds = CMTimeGetSeconds(avPlayer.currentTime())
+        return if (seconds.isFinite() && seconds > 0) (seconds * 1000).toLong() else 0
+    }
+
+    override fun durationMillis(): Long? {
+        val item = avPlayer.currentItem ?: return null
+        val seconds = CMTimeGetSeconds(item.duration)
+        // Live streams report an indefinite (NaN) duration.
+        return if (seconds.isFinite() && seconds > 0) (seconds * 1000).toLong() else null
+    }
+
+    override fun seekTo(millis: Long) {
+        avPlayer.seekToTime(CMTimeMakeWithSeconds(millis / 1000.0, preferredTimescale = 600))
+    }
 
     override fun retry() {
         val url = lastUrl ?: return

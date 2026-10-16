@@ -3,7 +3,7 @@ import Shared
 
 /// State for the car window, fed by the shared catalog, playback session, and cast receiver.
 final class CarWindowModel: ObservableObject {
-    enum Tab: String, CaseIterable { case channels = "Channels", favorites = "Favorites", recent = "Recent", cast = "Cast" }
+    enum Tab: String, CaseIterable { case channels = "Channels", favorites = "Favorites", recent = "Recent", videos = "Videos", cast = "Cast" }
 
     @Published var tab: Tab = .channels { didSet { tabChanged(from: oldValue) } }
     @Published private(set) var playlists: [Playlist] = []
@@ -13,6 +13,7 @@ final class CarWindowModel: ObservableObject {
     @Published private(set) var channels: [Channel] = []
     @Published private(set) var favorites: [Channel] = []
     @Published private(set) var recents: [Channel] = []
+    @Published private(set) var videos: [LocalVideo] = []
     @Published private(set) var nowPlaying: CarNowPlaying?
     @Published private(set) var castStatus = "stopped"
     @Published var playerVisible = false
@@ -34,6 +35,7 @@ final class CarWindowModel: ObservableObject {
             },
             catalog.observeFavorites { [weak self] in self?.favorites = $0 },
             catalog.observeRecents { [weak self] in self?.recents = $0 },
+            catalog.observeLocalVideos { [weak self] in self?.videos = $0 },
             CarPlayBridge.shared.playback.observe { [weak self] snapshot in
                 guard let self else { return }
                 let castStarted = snapshot.isExternal && self.nowPlaying?.isExternal != true
@@ -63,6 +65,11 @@ final class CarWindowModel: ObservableObject {
             source: source,
             videoSupported: false
         )
+        playerVisible = true
+    }
+
+    func play(_ video: LocalVideo) {
+        CarPlayBridge.shared.playLocalVideoFromCar(videoId: video.id)
         playerVisible = true
     }
 

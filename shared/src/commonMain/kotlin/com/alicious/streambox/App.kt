@@ -20,6 +20,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.alicious.streambox.platform.CastReceiverControl
+import com.alicious.streambox.platform.LocalVideoFiles
+import com.alicious.streambox.presentation.screens.videos.VideosScreen
 import com.alicious.streambox.presentation.components.BottomNavBar
 import com.alicious.streambox.presentation.components.MainTab
 import com.alicious.streambox.presentation.components.NowPlayingBar
@@ -64,6 +66,9 @@ data object PaywallDestination
 
 @Serializable
 data class AddSourceDestination(val tab: String = "m3u")
+
+@Serializable
+data object VideosDestination
 
 @Serializable
 data class ChannelsDestination(val playlistId: String)
@@ -137,6 +142,11 @@ fun App() {
                                 },
                                 onOpenPlaylist = { id ->
                                     navController.navigate(ChannelsDestination(id))
+                                },
+                                onOpenVideos = if (LocalVideoFiles.isSupported) {
+                                    { navController.navigate(VideosDestination) }
+                                } else {
+                                    null
                                 },
                             )
                             MainTab.Favorites -> FavoritesScreen(
@@ -216,6 +226,9 @@ fun App() {
                     channelId = route.channelId,
                     onBack = { navController.popBackStack() },
                 )
+            }
+            composable<VideosDestination> {
+                VideosScreen(onBack = { navController.popBackStack() })
             }
             composable<PrivacyDestination> {
                 PrivacyScreen(

@@ -2,7 +2,9 @@ package com.alicious.streambox.carplay
 
 import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.model.LocalVideo
 import com.alicious.streambox.domain.model.Playlist
+import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +32,7 @@ class CarCatalog(
     private val scope: CoroutineScope,
     /** Channels to leave out of playlist browsing (they failed the background check). */
     private val hiddenIds: Flow<Set<String>> = flowOf(emptySet()),
+    private val localVideos: LocalVideoRepository? = null,
 ) {
     fun observePlaylists(onChange: (List<Playlist>) -> Unit): Cancellable =
         repository.observePlaylists().subscribe(onChange)
@@ -78,6 +81,10 @@ class CarCatalog(
 
     fun observeRecents(onChange: (List<Channel>) -> Unit): Cancellable =
         repository.observeRecents().subscribe(onChange)
+
+    /** The user's own videos, newest first. */
+    fun observeLocalVideos(onChange: (List<LocalVideo>) -> Unit): Cancellable =
+        (localVideos?.observeAll() ?: flowOf(emptyList())).subscribe(onChange)
 
     private fun <T> Flow<T>.subscribe(onChange: (T) -> Unit): Cancellable {
         val job = scope.launch { collect { onChange(it) } }

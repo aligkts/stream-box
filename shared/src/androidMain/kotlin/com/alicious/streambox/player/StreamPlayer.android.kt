@@ -96,6 +96,15 @@ internal class AndroidStreamPlayer(
 
     override fun isMuted(): Boolean = exoPlayer.volume <= 0.001f
 
+    override fun positionMillis(): Long = exoPlayer.currentPosition.coerceAtLeast(0)
+
+    override fun durationMillis(): Long? =
+        exoPlayer.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0 && !exoPlayer.isCurrentMediaItemLive }
+
+    override fun seekTo(millis: Long) {
+        exoPlayer.seekTo(millis)
+    }
+
     override fun retry() {
         val url = lastUrl ?: return
         setMedia(url, lastUserAgent)

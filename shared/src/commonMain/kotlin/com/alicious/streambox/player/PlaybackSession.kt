@@ -3,17 +3,26 @@ package com.alicious.streambox.player
 import com.alicious.streambox.analytics.Analytics
 import com.alicious.streambox.analytics.AnalyticsEvents
 import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Media sent by another app rather than picked from a playlist. The URL is never exposed. */
-data class ExternalMedia(val title: String?)
+/**
+ * Media that is not a channel: a cast from another app, or one of the user's own videos
+ * ([localVideoId] set). The URL is never exposed.
+ */
+data class ExternalMedia(val title: String?, val localVideoId: String? = null)
+
+/** Where to start one of the user's videos: the saved spot, unless it was barely started or nearly done. */
+internal fun resumeFrom(positionMillis: Long, durationMillis: Long): Long =
+    if (positionMillis < 5_000 || (durationMillis > 0 && positionMillis > durationMillis - 15_000)) 0 else positionMillis
 
 enum class PlaybackSurface(val analyticsValue: String) {
     PHONE("phone"),
@@ -30,6 +39,10 @@ class PlaybackSession internal constructor(
     private val settingsRepository: SettingsRepository,
     private val analytics: Analytics,
     private val scope: CoroutineScope,
+    private val localVideos: LocalVideoRepository? = null,
+    /** Resolves a stored video file name to a playable URL; null when the file is gone. */
+    private val localVideoUrl: (String) -> String? = { null },
+    private val positionSaveIntervalMillis: Long = 5_000,
 ) {
     constructor(
         playerFactory: StreamPlayerFactory,
@@ -37,7 +50,9 @@ class PlaybackSession internal constructor(
         settingsRepository: SettingsRepository,
         analytics: Analytics,
         scope: CoroutineScope,
-    ) : this({ playerFactory.create() }, repository, settingsRepository, analytics, scope)
+        localVideos: LocalVideoRepository,
+        localVideoUrl: (String) -> String?,
+    ) : this({ playerFactory.create() }, repository, settingsRepository, analytics, scope, localVideos, localVideoUrl)
 
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -75,6 +90,8 @@ class PlaybackSession internal constructor(
     private var failureTracked = false
     private var watchedMarked = false
     private var onExternalPlaying: (() -> Unit)? = null
+    private var pendingSeekMillis = 0L
+    private var positionJob: Job? = null
 
     /** Created on first use and re-created after [stop], because releasing a player is final. */
     val player: StreamPlayer
@@ -102,6 +119,7 @@ class PlaybackSession internal constructor(
     fun playExternal(title: String?, url: String, onFirstPlaying: () -> Unit = {}) {
         playJob?.cancel()
         playJob = scope.launch {
+            leaveLocalVideo()
             queue = emptyList()
             index = -1
             resetTracking()
@@ -115,6 +133,36 @@ class PlaybackSession internal constructor(
             val keepMuted = active.isMuted()
             active.setMedia(url = url, userAgent = settingsUa)
             if (keepMuted) active.setMuted(true)
+        }
+    }
+
+    /** Plays one of the user's own videos, resuming where it was left. */
+    fun playLocalVideo(id: String, surface: PlaybackSurface) {
+        playJob?.cancel()
+        playJob = scope.launch {
+            val video = localVideos?.get(id) ?: return@launch
+            val url = localVideoUrl(video.fileName) ?: return@launch
+            leaveLocalVideo()
+            queue = emptyList()
+            index = -1
+            this@PlaybackSession.surface = surface
+            resetTracking()
+            onExternalPlaying = null
+            _current.value = null
+            _external.value = ExternalMedia(video.title, localVideoId = video.id)
+            _hasPrevious.value = false
+            _hasNext.value = false
+            pendingSeekMillis = resumeFrom(video.positionMillis, video.durationMillis)
+            val active = player
+            val keepMuted = active.isMuted()
+            active.setMedia(url = url, userAgent = null)
+            if (keepMuted) active.setMuted(true)
+            positionJob = scope.launch {
+                while (true) {
+                    delay(positionSaveIntervalMillis)
+                    saveLocalPosition()
+                }
+            }
         }
     }
 
@@ -142,6 +190,10 @@ class PlaybackSession internal constructor(
     }
 
     fun stop() {
+        val leaving = localVideoProgress()
+        positionJob?.cancel()
+        positionJob = null
+        if (leaving != null) scope.launch { localVideos?.savePosition(leaving.first, leaving.second) }
         playJob?.cancel()
         stateJob?.cancel()
         activePlayer?.release()
@@ -173,6 +225,7 @@ class PlaybackSession internal constructor(
     }
 
     private suspend fun start(channel: Channel) {
+        leaveLocalVideo()
         resetTracking()
         _external.value = null
         onExternalPlaying = null
@@ -221,6 +274,13 @@ class PlaybackSession internal constructor(
     }
 
     private fun onExternalState(state: PlaybackState) {
+        if (_external.value?.localVideoId != null) {
+            if ((state is PlaybackState.Playing || state == PlaybackState.Ready) && pendingSeekMillis > 0) {
+                activePlayer?.seekTo(pendingSeekMillis)
+                pendingSeekMillis = 0
+            }
+            return // own videos are not casts: no quota, no cast analytics
+        }
         when (state) {
             is PlaybackState.Playing, PlaybackState.Ready -> {
                 if (!successTracked) {
@@ -240,6 +300,27 @@ class PlaybackSession internal constructor(
             }
             else -> Unit
         }
+    }
+
+    /** (video id, position) while one of the user's videos is loaded. */
+    private fun localVideoProgress(): Pair<String, Long>? {
+        val id = _external.value?.localVideoId ?: return null
+        // Before the resume seek has happened the player still reports 0.
+        if (pendingSeekMillis > 0) return null
+        return id to (activePlayer?.positionMillis() ?: return null)
+    }
+
+    private suspend fun saveLocalPosition() {
+        val (id, position) = localVideoProgress() ?: return
+        localVideos?.savePosition(id, position)
+    }
+
+    /** Saves where the current video stopped before something else is loaded. */
+    private suspend fun leaveLocalVideo() {
+        positionJob?.cancel()
+        positionJob = null
+        saveLocalPosition()
+        pendingSeekMillis = 0
     }
 
     private fun resetTracking() {

@@ -3,8 +3,10 @@ package com.alicious.streambox.fakes
 import com.alicious.streambox.analytics.Analytics
 import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.model.LocalVideo
 import com.alicious.streambox.domain.model.Playlist
 import com.alicious.streambox.domain.repository.ChannelHealthRepository
+import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.player.PlaybackState
@@ -37,6 +39,11 @@ class FakeStreamPlayer : StreamPlayer {
     override fun setMuted(muted: Boolean) { this.muted = muted }
     override fun isMuted(): Boolean = muted
     override fun retry() { retryCount++ }
+
+    var position = 0L
+    val seeks = mutableListOf<Long>()
+    override fun positionMillis(): Long = position
+    override fun seekTo(millis: Long) { seeks += millis; position = millis }
     override fun release() {
         released = true
         mutableState.value = PlaybackState.Idle
@@ -123,5 +130,20 @@ class FakeChannelHealthRepository : ChannelHealthRepository {
         rows.value.filter { (id, row) -> id in channelsOfPlaylist(playlistId) && row.second >= sinceMillis }.keys
     override suspend fun record(results: Map<String, Boolean>, atMillis: Long) {
         rows.value = rows.value + results.mapValues { it.value to atMillis }
+    }
+}
+
+class FakeLocalVideoRepository(videos: List<LocalVideo> = emptyList()) : LocalVideoRepository {
+    val videos = MutableStateFlow(videos)
+
+    override fun observeAll(): Flow<List<LocalVideo>> = videos
+    override suspend fun get(id: String): LocalVideo? = videos.value.firstOrNull { it.id == id }
+    override suspend fun add(title: String, fileName: String, durationMillis: Long, sizeBytes: Long): LocalVideo =
+        LocalVideo("v${videos.value.size}", title, fileName, durationMillis, 0, sizeBytes, 0).also { videos.value += it }
+    override suspend fun savePosition(id: String, positionMillis: Long) {
+        videos.value = videos.value.map { if (it.id == id) it.copy(positionMillis = positionMillis) else it }
+    }
+    override suspend fun delete(id: String) {
+        videos.value = videos.value.filterNot { it.id == id }
     }
 }

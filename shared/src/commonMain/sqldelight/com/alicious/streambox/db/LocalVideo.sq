@@ -1,0 +1,19 @@
+selectAll:
+SELECT * FROM local_video
+ORDER BY added_at DESC;
+
+selectById:
+SELECT * FROM local_video
+WHERE id = ?;
+
+insert:
+INSERT INTO local_video(id, title, file_name, duration_ms, position_ms, size_bytes, added_at)
+VALUES (?, ?, ?, ?, 0, ?, ?);
+
+updatePosition:
+UPDATE local_video SET position_ms = ?
+WHERE id = ?;
+
+deleteById:
+DELETE FROM local_video
+WHERE id = ?;

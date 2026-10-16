@@ -47,6 +47,7 @@ object CarPlayBridge {
                 koin.get<ChannelHealthRepository>().observeUnavailableIds(),
                 koin.get<SettingsRepository>().observeHideUnavailable(),
             ) { unavailable, hide -> if (hide) unavailable else emptySet() },
+            localVideos = koin.get(),
         )
     }
 
@@ -81,6 +82,14 @@ object CarPlayBridge {
             ),
         )
         session.play(channelId, queue, PlaybackSurface.CAR)
+    }
+
+    fun playLocalVideoFromCar(videoId: String) {
+        analytics.track(
+            AnalyticsEvents.CARPLAY_PLAY_STARTED,
+            mapOf(AnalyticsEvents.PARAM_SOURCE to "videos"),
+        )
+        session.playLocalVideo(videoId, PlaybackSurface.CAR)
     }
 
     fun carConnected(videoSupported: Boolean) {

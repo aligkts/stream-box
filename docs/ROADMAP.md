@@ -121,7 +121,8 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [x] Hide channels that don't respond: background check of M3U channels (not Xtream: connection limits), every 6 h, offline-safe; Settings switch; "Show" on the channels screen; car lists follow the setting — verified on simulator with a real list (23 of 172 hidden)
 - [x] Car mini bar seen on the simulator (real car pending)
 - [x] Phone Cast screen (iOS tab): status, free casts left, how-to and which apps work; runs the receiver while a car is connected and the screen is open — verified on simulator with a test cast
-- [ ] Play videos from Files / Photos on the car (resume where left off)
+- [x] My videos (iOS): import from Files / Photos into app storage (excluded from backup), phone list with progress and delete, car window Videos tab, resume where left off — import verified on simulator
+- [ ] My videos played on the car display (simulator / real car)
 
 ## Deferred (do not start unless opened)
 

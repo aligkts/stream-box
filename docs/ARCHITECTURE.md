@@ -156,6 +156,18 @@ phone Cast tab (`.phoneScreen`, through `CastReceiverControl`). The phone tab on
 connected, because casts play on the car screen and iOS suspends the app's sockets in the background
 without CarPlay. Android has no receiver and hides the tab.
 
+### My videos (Phase 8d)
+
+`LocalVideoImporter` (Swift) opens Files (`UIDocumentPicker`, as copy) or Photos (`PHPicker`, no
+library permission) and copies each video into Application Support/Videos, excluded from backup;
+`LocalVideoBridge` registers it in `local_video` (schema v4) by file name, because the container path
+changes between installs. `LocalVideoFiles` (expect/actual) resolves names to file URLs; Android has
+none and hides the entry. `PlaybackSession.playLocalVideo` plays them as external media with a
+`localVideoId`: no cast quota or cast analytics, resume from the saved spot once the item is ready
+(`resumeFrom` restarts nearly finished videos), and the position is saved every 5 s and whenever
+something else is loaded or playback stops. The phone lists them under Home › My videos (playing needs
+a connected car); the car window has a Videos tab. The template car UI does not list them.
+
 ### Channel health (Phase 8d)
 
 `ChannelHealthChecker` (commonMain) probes M3U channels in the background through `StreamProbe`

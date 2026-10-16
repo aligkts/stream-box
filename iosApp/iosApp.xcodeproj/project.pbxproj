@@ -27,6 +27,7 @@
 		C0A1007127A0000000CA0001 /* CarGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0001 /* CarGate.swift */; };
 		C0A1007127A0000000CA0002 /* CarWindowModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0002 /* CarWindowModel.swift */; };
 		C0A1007127A0000000CA0003 /* CarWindowViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0003 /* CarWindowViews.swift */; };
+		C0A1008127A0000000CA0001 /* LocalVideoImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1008027A0000000CA0001 /* LocalVideoImporter.swift */; };
 		C0A1007127A0000000CA0004 /* CarWindowSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */; };
 /* End PBXBuildFile section */
 
@@ -58,6 +59,7 @@
 		C0A1007027A0000000CA0001 /* CarGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarGate.swift; sourceTree = "<group>"; };
 		C0A1007027A0000000CA0002 /* CarWindowModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowModel.swift; sourceTree = "<group>"; };
 		C0A1007027A0000000CA0003 /* CarWindowViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowViews.swift; sourceTree = "<group>"; };
+		C0A1008027A0000000CA0001 /* LocalVideoImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalVideoImporter.swift; sourceTree = "<group>"; };
 		C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowSceneDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -112,6 +114,7 @@
 				C0A1000227A0000000CA0001 /* CarPlay */,
 				C0A1001227A0000000CA0001 /* Dlna */,
 				C0A1007227A0000000CA0001 /* CarWindow */,
+				C0A1008227A0000000CA0001 /* Videos */,
 				C0A1002027A0000000CA0001 /* InfoPlist.strings */,
 				C0A1004027A0000000CA0001 /* CarPlay.strings */,
 				7555FF82242A565900829871 /* ContentView.swift */,
@@ -158,6 +161,14 @@
 				C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */,
 			);
 			path = CarWindow;
+			sourceTree = "<group>";
+		};
+		C0A1008227A0000000CA0001 /* Videos */ = {
+			isa = PBXGroup;
+			children = (
+				C0A1008027A0000000CA0001 /* LocalVideoImporter.swift */,
+			);
+			path = Videos;
 			sourceTree = "<group>";
 		};
 		AB1DB47929225F7C00F7AF9C /* Configuration */ = {
@@ -276,6 +287,7 @@
 				C0A1007127A0000000CA0002 /* CarWindowModel.swift in Sources */,
 				C0A1007127A0000000CA0003 /* CarWindowViews.swift in Sources */,
 				C0A1007127A0000000CA0004 /* CarWindowSceneDelegate.swift in Sources */,
+				C0A1008127A0000000CA0001 /* LocalVideoImporter.swift in Sources */,
 				C0A1003127A0000000CA0001 /* CarPlayBrowser.swift in Sources */,
 				C0A1003127A0000000CA0002 /* CarPlayNowPlaying.swift in Sources */,
 				C0A1003127A0000000CA0003 /* LogoLoader.swift in Sources */,

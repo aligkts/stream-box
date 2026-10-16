@@ -21,6 +21,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         }
         CastReceiverControl.shared.start = { DlnaReceiver.shared.start(for: .phoneScreen) }
         CastReceiverControl.shared.stop = { DlnaReceiver.shared.stop(for: .phoneScreen) }
+        LocalVideoImporter.shared.install()
         orientationObserver = NotificationCenter.default.addObserver(
             forName: NSNotification.Name("StreamBoxOrientationLockChanged"),
             object: nil,

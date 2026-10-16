@@ -15,6 +15,7 @@ import com.alicious.streambox.data.network.HttpStreamProbe
 import com.alicious.streambox.data.network.StreamProbe
 import com.alicious.streambox.data.network.createHttpClient
 import com.alicious.streambox.data.repository.SqlDelightChannelHealthRepository
+import com.alicious.streambox.data.repository.SqlDelightLocalVideoRepository
 import com.alicious.streambox.data.repository.SqlDelightPlaylistRepository
 import com.alicious.streambox.data.repository.SqlDelightSettingsRepository
 import com.alicious.streambox.data.xtream.XtreamApi
@@ -26,6 +27,8 @@ import com.alicious.streambox.domain.playlist.ChannelHealthChecker
 import com.alicious.streambox.domain.playlist.ChannelHealthMonitor
 import com.alicious.streambox.domain.playlist.RefreshAllPlaylistsUseCase
 import com.alicious.streambox.domain.repository.ChannelHealthRepository
+import com.alicious.streambox.domain.repository.LocalVideoRepository
+import com.alicious.streambox.platform.LocalVideoFiles
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
@@ -34,6 +37,7 @@ import com.alicious.streambox.player.StreamPlayerFactory
 import com.alicious.streambox.presentation.components.NowPlayingBarViewModel
 import com.alicious.streambox.presentation.screens.addsource.AddSourceTab
 import com.alicious.streambox.presentation.screens.cast.CastViewModel
+import com.alicious.streambox.presentation.screens.videos.VideosViewModel
 import com.alicious.streambox.presentation.screens.addsource.AddSourceViewModel
 import com.alicious.streambox.presentation.screens.channels.ChannelsViewModel
 import com.alicious.streambox.presentation.screens.favorites.FavoritesViewModel
@@ -74,6 +78,7 @@ fun appModule(
     single<PlaylistRepository> { SqlDelightPlaylistRepository(get()) }
     single<SettingsRepository> { SqlDelightSettingsRepository(get()) }
     single<ChannelHealthRepository> { SqlDelightChannelHealthRepository(get()) }
+    single<LocalVideoRepository> { SqlDelightLocalVideoRepository(get()) }
     single<StreamProbe> { HttpStreamProbe(get()) }
     single { ChannelHealthChecker(playlists = get(), health = get(), settings = get(), probe = get()) }
     single {
@@ -91,6 +96,8 @@ fun appModule(
             settingsRepository = get(),
             analytics = get(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            localVideos = get(),
+            localVideoUrl = LocalVideoFiles::url,
         )
     }
     single { CastQuota(get()) { get<BillingRepository>().canUsePremium() } }
@@ -115,6 +122,7 @@ fun appModule(
     viewModelOf(::SettingsViewModel)
     viewModelOf(::NowPlayingBarViewModel)
     viewModelOf(::CastViewModel)
+    viewModelOf(::VideosViewModel)
     viewModel { parameters ->
         val initialTab = runCatching { parameters.get<AddSourceTab>() }
             .getOrDefault(AddSourceTab.M3U)

@@ -22,6 +22,14 @@ interface StreamPlayer {
     fun isMuted(): Boolean
     fun retry()
     fun release()
+
+    /** Playback position of on-demand media; 0 for live streams or when unknown. */
+    fun positionMillis(): Long = 0
+
+    /** Length of on-demand media, or null for live streams or while unknown. */
+    fun durationMillis(): Long? = null
+
+    fun seekTo(millis: Long) = Unit
 }
 
 expect class StreamPlayerFactory {

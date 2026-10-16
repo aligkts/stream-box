@@ -250,6 +250,8 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
             detailText: detail,
             image: UIImage(systemName: "dot.radiowaves.left.and.right")
         )
+        // Status only. A list item that never completes its handler shows a spinner forever.
+        item.handler = { _, completion in completion() }
         castTemplate.updateSections([CPListSection(items: [item])])
     }
 }

@@ -39,13 +39,20 @@ object DlnaBridge {
         }
     }
 
-    fun handleSearch(datagram: String): List<String> {
+    /**
+     * [baseUrl] is this phone's address on the network the search arrived from. A phone can be on
+     * several local networks at once (car link, hotspot, home Wi-Fi), and each sender must be told
+     * the address it can reach.
+     */
+    fun handleSearch(datagram: String, baseUrl: String): List<String> {
         val current = device ?: return emptyList()
         val search = SsdpMessages.parseSearch(datagram) ?: return emptyList()
-        return SsdpMessages.searchResponses(search, current)
+        return SsdpMessages.searchResponses(search, current.copy(baseUrl = baseUrl))
     }
 
-    fun aliveMessages(): List<String> = device?.let(SsdpMessages::notifyAlive).orEmpty()
+    /** Announcements for one network, carrying this phone's address on it. */
+    fun aliveMessages(baseUrl: String): List<String> =
+        device?.let { SsdpMessages.notifyAlive(it.copy(baseUrl = baseUrl)) }.orEmpty()
 
     fun byeByeMessages(): List<String> = device?.let(SsdpMessages::notifyByeBye).orEmpty()
 

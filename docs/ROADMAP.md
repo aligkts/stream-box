@@ -122,7 +122,7 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [x] Car mini bar seen on the simulator (real car pending)
 - [x] Phone Cast screen (iOS tab): status, free casts left, how-to and which apps work; runs the receiver while a car is connected and the screen is open — verified on simulator with a test cast
 - [x] My videos (iOS): import from Files / Photos into app storage (excluded from backup), phone list with progress and delete, car window Videos tab, resume where left off — import verified on simulator
-- [ ] My videos played on the car display (simulator / real car)
+- [x] My videos played on the car display and resumed from the saved spot (simulator; real car pending)
 
 ## Deferred (do not start unless opened)
 

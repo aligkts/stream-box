@@ -224,6 +224,15 @@ the Audio entitlement covers apps that mix audio and video. StreamBox therefore 
 `com.apple.developer.carplay-video`. Item presentation is unchanged: video where the session supports
 it, audio otherwise.
 
+## 9c. Car window decision (2026-10-16)
+
+Supersedes §9b. The product owner chose to ship both entitlements, accepting that Apple called the
+combination unsupported. With both, iOS connects a `UIWindowScene` (role
+`UIWindowSceneSessionRoleCarPlay`) to the car display, and StreamBox draws its own interface there,
+including video on cars that report no video support. Video is shown only while `ParkGate` reports
+the car parked (see ARCHITECTURE.md, "Car window"); otherwise audio only. The template scene stays
+declared as a fallback. The App Review note describes this plainly and does not claim Apple approval.
+
 ## 10. Testing
 
 - **Unit (commonTest):** recents write / cap at 50 / prune / delete-with-playlist; `PlaybackSession`

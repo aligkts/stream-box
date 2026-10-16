@@ -110,7 +110,7 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [x] Favorites are free (paywall gate removed)
 - [x] SSDP discovery verified with `tools/dlna_send.py discover` (simulator, 2026-10-11)
 - [x] Car Cast tab — receiver starts on the tab and stops when leaving it; cast received and played on simulator
-- [ ] Real sender apps on a device (after Apple approves `com.apple.developer.networking.multicast`)
+- [ ] Real sender apps on a device — multicast entitlement is in device builds since 2026-10-16; on-device test pending
 - [ ] RevenueCat activation: Pro product + keys, `PAYWALL_ENABLED = true`, and a phone entry point to the paywall (nothing navigates to it now that favorites are free)
 
 ## Deferred (do not start unless opened)

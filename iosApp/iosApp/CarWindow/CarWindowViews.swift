@@ -213,7 +213,8 @@ struct CarPlayerView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if gate.videoAllowed, let player = CarPlayBridge.shared.currentAVPlayer() {
-                CarVideoLayer(player: player).ignoresSafeArea()
+                // Stay inside the safe area so the car's own side bar never covers the picture.
+                CarVideoLayer(player: player)
             } else {
                 // Safety: no picture unless the car is known to be parked.
                 VStack(spacing: 8) {

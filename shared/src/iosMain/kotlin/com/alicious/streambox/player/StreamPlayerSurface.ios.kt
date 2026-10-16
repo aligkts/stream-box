@@ -3,6 +3,8 @@ package com.alicious.streambox.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
@@ -42,6 +44,25 @@ actual fun StreamPlayerSurface(
     player: StreamPlayer,
     modifier: Modifier,
 ) {
+    val wrapper = player as? SwitchingStreamPlayer
+    val revision = wrapper?.renderRevision?.collectAsState()?.value ?: 0
+    val backend = wrapper?.renderPlayer ?: player
+    key(player, revision) {
+        if (backend is IosCompatibilityPlayer) {
+            UIKitView(
+                factory = { backend.videoView },
+                modifier = modifier,
+                properties = UIKitInteropProperties(interactionMode = null, isNativeAccessibilityEnabled = false),
+            )
+        } else {
+            NativeStreamPlayerSurface(backend, modifier)
+        }
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+private fun NativeStreamPlayerSurface(player: StreamPlayer, modifier: Modifier) {
     val iosPlayer = player as? IosStreamPlayer ?: return
     val avPlayer = iosPlayer.avPlayer
 
@@ -53,7 +74,7 @@ actual fun StreamPlayerSurface(
 
     DisposableEffect(playerLayer) {
         bindIosPip(iosPlayer, playerLayer)
-        onDispose { }
+        onDispose { unbindIosPip(playerLayer) }
     }
 
     UIKitView(

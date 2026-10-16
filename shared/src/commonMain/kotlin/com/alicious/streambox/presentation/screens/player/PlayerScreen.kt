@@ -105,9 +105,9 @@ fun PlayerScreen(
 
     if (ui.backupEditorChannelId != null) BackupStreamDialog(ui, viewModel)
 
-    DisposableEffect(remote) {
+    DisposableEffect(remote, ui.usingCompatibility) {
         // No picture on the phone while it is a remote, so there is nothing to put in PiP.
-        PipSession.active = !remote
+        PipSession.active = !remote && !ui.usingCompatibility
         onDispose { PipSession.active = false }
     }
 
@@ -186,6 +186,9 @@ fun PlayerScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     TextButton(onClick = viewModel::retry) {
                         Text(stringResource(Res.string.player_retry), color = StreamBoxColors.Teal)
+                    }
+                    if (ui.compatibilityAvailable && !ui.carConnected) {
+                        CompatibilityButton(ui.usingCompatibility, viewModel::toggleCompatibilityEngine)
                     }
                 }
             }
@@ -276,7 +279,7 @@ fun PlayerScreen(
                         )
                     }
                 }
-                if (!remote) AirPlayButton()
+                if (!remote && !ui.usingCompatibility) AirPlayButton()
                 if (!remote && ui.pipSupported) {
                     IconButton(onClick = viewModel::enterPip) {
                         Icon(
@@ -362,6 +365,9 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (ui.compatibilityAvailable && !ui.carConnected) {
+                    CompatibilityButton(ui.usingCompatibility, viewModel::toggleCompatibilityEngine)
+                }
                 IconButton(onClick = viewModel::toggleMute) {
                     Icon(
                         imageVector = if (ui.muted) {
@@ -426,4 +432,14 @@ private fun statusLabel(status: PlayerStatus): String = when (status) {
     is PlayerStatus.SleepStarted -> stringResource(Res.string.player_sleep_started, status.minutes)
     PlayerStatus.SleepEnded -> stringResource(Res.string.player_sleep_ended)
     PlayerStatus.BackupsSaved -> "Backup URLs saved. Used on the next play or Retry."
+}
+
+@Composable
+private fun CompatibilityButton(usingCompatibility: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Column {
+            Text(if (usingCompatibility) "Use default player" else "Try with VLC", color = StreamBoxColors.Teal)
+            if (usingCompatibility) Text("Experimental · VideoLAN / LGPL 2.1+", style = MaterialTheme.typography.labelSmall, color = Color.White)
+        }
+    }
 }

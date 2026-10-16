@@ -61,3 +61,6 @@ shared/build/bin/
 .cursor/*
 !.cursor/rules/
 !.cursor/rules/**
+
+# Local Debug-only VLC prototype binary (recreated by tools/setup_vlc_probe.sh)
+iosApp/Vendor/

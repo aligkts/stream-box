@@ -6,6 +6,7 @@ import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -78,6 +79,7 @@ class PlaybackSession internal constructor(
     var carConnected: Boolean
         get() = _carConnected.value
         set(value) {
+            if (value) activePlayer?.useNativeEngine()
             _carConnected.value = value
         }
 
@@ -109,6 +111,7 @@ class PlaybackSession internal constructor(
     }
 
     private var activePlayer: StreamPlayer? = null
+    private var stopBarrier: CompletableDeferred<Unit>? = null
     private var stateJob: Job? = null
     private var playJob: Job? = null
 
@@ -134,6 +137,7 @@ class PlaybackSession internal constructor(
         playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
+            stopBarrier?.await()
             val channel = repository.getChannel(channelId) ?: return@launch
             val position = queue.indexOf(channelId)
             this@PlaybackSession.queue = if (position >= 0) queue else listOf(channelId)
@@ -152,6 +156,7 @@ class PlaybackSession internal constructor(
         playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
+            stopBarrier?.await()
             leaveLocalVideo()
             streamCandidates = emptyList()
             queue = emptyList()
@@ -177,6 +182,7 @@ class PlaybackSession internal constructor(
         playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
+            stopBarrier?.await()
             val video = localVideos?.get(id) ?: return@launch
             val url = localVideoUrl(video.fileName) ?: return@launch
             leaveLocalVideo()
@@ -204,6 +210,14 @@ class PlaybackSession internal constructor(
             }
         }
     }
+
+    /** First compatibility experiment is phone-only, manual and limited to channels. */
+    fun tryCompatibilityPlayback(): Boolean {
+        if (carConnected || _current.value == null || playJob?.isActive == true) return false
+        return activePlayer?.useCompatibilityEngine() == true
+    }
+
+    fun useNativePlayback() { activePlayer?.useNativeEngine() }
 
     fun next() = step(+1)
 
@@ -245,7 +259,11 @@ class PlaybackSession internal constructor(
         if (leaving != null) scope.launch { localVideos?.savePosition(leaving.first, leaving.second) }
         playJob?.cancel()
         stateJob?.cancel()
-        activePlayer?.release()
+        activePlayer?.let { leavingPlayer ->
+            val barrier = CompletableDeferred<Unit>()
+            stopBarrier = barrier
+            leavingPlayer.releaseWhenStopped { barrier.complete(Unit) }
+        }
         activePlayer = null
         queue = emptyList()
         index = -1
@@ -270,6 +288,7 @@ class PlaybackSession internal constructor(
         playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
+            stopBarrier?.await()
             val channel = repository.getChannel(target) ?: return@launch
             index = targetIndex
             start(channel)

@@ -30,7 +30,7 @@ StreamBox plays media playlists you provide. Add an M3U URL or XTREAM Codes cred
 
 ## CarPlay (Phase 8)
 
-- **Entitlements granted 2026-10-16:** CarPlay Audio App and CarPlay Video App (Case-ID 22795088). Apple: the two may not be combined in one app; the Audio entitlement now covers apps that mix audio and video, while Video-only apps are hidden in cars without video support. **StreamBox uses `com.apple.developer.carplay-audio` only** (device file `iosApp/iosApp/iosApp.entitlements`, applied to all device builds). Enable "CarPlay Audio App" on the `com.alicious.streambox` App ID in Certificates, Identifiers & Profiles before building for a device.
+- **Entitlements granted 2026-10-16:** CarPlay Audio App and CarPlay Video App (Case-ID 22795088). Apple: the two may not be combined in one app; the Audio entitlement now covers apps that mix audio and video, while Video-only apps are hidden in cars without video support. **The current experimental car-window configuration contains both entitlements** (device file `iosApp/iosApp/iosApp.entitlements`). This combination is unsupported according to Apple; the supported Audio-only template configuration is a separate distribution option. The VLC phone experiment does not change this existing car configuration. Enable "CarPlay Audio App" on the `com.alicious.streambox` App ID in Certificates, Identifiers & Profiles before building for a device.
 - Listing wording: "watch on the car display in supported vehicles when parked". Never mention watching while driving.
 - **2026-10-16 decision (product owner, risk accepted):** device builds carry both `carplay-audio` and `carplay-video` to get the car window described in ARCHITECTURE.md, although Apple's grant email says the combination is not supported. Enable "CarPlay Video App" on the App ID as well. App Review note must describe this plainly: own UI in a CarPlay window scene, video only while parked (location speed + car interface limits), audio otherwise. Do not claim Apple approved it.
 - **Build with Xcode 26.5 (iOS 26 SDK), not Xcode 27, for now.** UIKit treats the CarPlay window scene's focus lookup as unsupported when the app links the iOS 27 SDK and throws `NSInternalInconsistencyException` ("Accessing the focus system through UIScreen is no longer supported") the moment the car sends a focus event (seen on the simulator 2026-10-16). With the iOS 26 SDK it only logs a warning. Archive with `DEVELOPER_DIR="/Applications/Xcode 26.5.app/Contents/Developer"`. Revisit before Apple requires the iOS 27 SDK.
@@ -148,3 +148,14 @@ Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`
 - Application ID / Bundle ID: `com.alicious.streambox`
 - Contact / seller: Ali / Alicious (confirm exact developer account names at publish time)
 - Support: alicious.apps@gmail.com
+
+## Local VLC phone prototype (2026-10-17)
+
+- Recreate the pinned local dependency with `bash tools/setup_vlc_probe.sh` before a Debug iOS build.
+- MobileVLCKit 3.7.3 is Debug-only. Release has no VLC import, link or embedded framework. Do not
+  change this into a production dependency without reviewing the exact binary, license/source and
+  relinking requirements, app-size impact and the actual format/device matrix.
+- “Try with VLC” is a manual phone experiment for channels. Car connection and new media return to
+  native playback. It does not establish VLC car video, PiP, AirPlay or universal codec support.
+- User-Agent overrides use the public AVURLAsset option on iOS 16+; iOS 15 retains the system default.
+- Screen capture is not included. Experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`.

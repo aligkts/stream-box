@@ -18,6 +18,15 @@ internal fun bindIosPip(player: IosStreamPlayer, layer: AVPlayerLayer) {
     }
 }
 
+@OptIn(ExperimentalForeignApi::class)
+internal fun unbindIosPip(layer: AVPlayerLayer) {
+    if (playerLayer === layer) {
+        pipController?.stopPictureInPicture()
+        pipController = null
+        playerLayer = null
+    }
+}
+
 actual fun isPictureInPictureSupported(): Boolean =
     AVPictureInPictureController.isPictureInPictureSupported()
 

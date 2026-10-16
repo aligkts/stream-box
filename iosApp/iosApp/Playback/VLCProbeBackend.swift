@@ -1,0 +1,106 @@
+#if DEBUG
+import UIKit
+import Shared
+import MobileVLCKit
+
+/// Local Debug experiment, never linked or installed in Release builds.
+final class VLCProbeBackend: NSObject, VLCMediaPlayerDelegate {
+    private let player = VLCMediaPlayer(options: ["--quiet", "--no-stats"])
+    let relay: IosCompatibilityPlayer
+    private var released = false
+    private var stopping = false
+    private var teardownRetention: VLCProbeBackend?
+    private var ticker: Timer?
+
+    static func install() {
+        IosCompatibilityPlayback.shared.createPlayer = {
+            VLCProbeBackend().relay
+        }
+    }
+
+    override init() {
+        let view = UIView()
+        view.backgroundColor = .black
+        view.isUserInteractionEnabled = false
+        relay = IosCompatibilityPlayer(videoView: view)
+        super.init()
+        player.drawable = view
+        player.delegate = self
+        // The relay owns this backend through the command closure, until release breaks the cycle.
+        relay.command = { [self] action, url, userAgent, value in
+            switch action {
+            case "load":
+                guard let url, let mediaURL = URL(string: url) else { relay.reportState(value: "error"); return }
+                let media = VLCMedia(url: mediaURL)
+                if let userAgent, !userAgent.isEmpty, !userAgent.contains("\r"), !userAgent.contains("\n") {
+                    media.addOption(":http-user-agent=\(userAgent)")
+                }
+                player.media = media
+                player.play()
+                ticker?.invalidate()
+                let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.poll() }
+                RunLoop.main.add(timer, forMode: .common)
+                ticker = timer
+            case "play": player.play()
+            case "pause": player.pause()
+            case "mute": player.audio?.isMuted = value.int64Value != 0
+            case "seek": player.time = VLCTime(int: Int32(clamping: value.int64Value))
+            case "release":
+                if player.media == nil { finishStop(); return }
+                stopping = true
+                teardownRetention = self
+                player.audio?.isMuted = true
+                player.stop() // asynchronous in 3.7.3; finish only when the stopped event arrives
+            default: break
+            }
+        }
+    }
+
+    func mediaPlayerStateChanged(_ aNotification: Notification) {
+        DispatchQueue.main.async { [weak self] in self?.poll() }
+    }
+
+    func mediaPlayerTimeChanged(_ aNotification: Notification) {
+        DispatchQueue.main.async { [weak self] in self?.updatePosition() }
+    }
+
+    private func poll() {
+        guard !released else { return }
+        if stopping {
+            if player.state == .stopped { finishStop() }
+            return
+        }
+        let state: String
+        if player.isPlaying { state = "playing" }
+        else {
+            switch player.state {
+            case .playing: state = "playing"
+            case .paused: state = "paused"
+            case .opening, .buffering: state = "buffering"
+            case .ended: state = "ended"
+            case .error: state = "error"
+            default: return
+            }
+        }
+        relay.reportState(value: state)
+        updatePosition()
+    }
+
+    private func finishStop() {
+        guard !released else { return }
+        released = true
+        ticker?.invalidate(); ticker = nil
+        player.delegate = nil
+        player.drawable = nil
+        player.media = nil
+        relay.reportStopped()
+        teardownRetention = nil
+    }
+
+    private func updatePosition() {
+        guard !released else { return }
+        relay.position = Int64(player.time.intValue)
+        relay.duration = Int64(player.media?.length.intValue ?? -1)
+    }
+}
+#endif

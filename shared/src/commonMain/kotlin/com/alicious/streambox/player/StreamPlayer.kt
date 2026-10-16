@@ -30,6 +30,14 @@ interface StreamPlayer {
     fun durationMillis(): Long? = null
 
     fun seekTo(millis: Long) = Unit
+
+    val compatibilityEngineAvailable: Boolean get() = false
+    val usingCompatibilityEngine: Boolean get() = false
+    fun useCompatibilityEngine(): Boolean = false
+    fun useNativeEngine() = Unit
+
+    /** Asynchronous backends acknowledge that audio has stopped before a replacement starts. */
+    fun releaseWhenStopped(onStopped: () -> Unit) { release(); onStopped() }
 }
 
 expect class StreamPlayerFactory {

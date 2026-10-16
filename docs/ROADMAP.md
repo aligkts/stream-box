@@ -136,7 +136,9 @@ Research: `docs/superpowers/specs/2026-10-16-mirroring-decoder-feasibility.md`
 
 - [x] Evaluate screen mirroring: ReplayKit on 26.x, ScreenCaptureKit on 27+, content limits and current SDK 27 car-scene blocker documented; no capture prototype yet
 - [x] Evaluate alternative decoder/player: VLCKit candidate, AVPlayer renderer coupling, dependency and integration requirements documented; no engine installed
-- Prototype implementation and release scope remain undecided; this opens research only.
+- [x] iOS public User-Agent request fix: guarded iOS 16+ AVURLAsset option, blank/CR/LF rejection, iOS 15 default; platform tests pass (network child-request verification pending)
+- [x] Manual VLC phone prototype: pinned MobileVLCKit 3.7.3 in Debug only, same session, native default/reset on car connection; HLS picture and default-player return seen on simulator; no VLC car/PiP/AirPlay claim or physical playback verification
+- [x] Screen mirroring experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`; capture implementation remains a separate follow-up
 
 ## Deferred (do not start unless opened)
 

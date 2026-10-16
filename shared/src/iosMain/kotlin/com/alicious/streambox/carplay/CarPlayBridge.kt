@@ -9,6 +9,7 @@ import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.IosStreamPlayer
+import com.alicious.streambox.player.SwitchingStreamPlayer
 import com.alicious.streambox.player.PlaybackSurface
 import com.alicious.streambox.player.StreamPlayerFactory
 import kotlinx.coroutines.CoroutineScope
@@ -101,7 +102,11 @@ object CarPlayBridge {
     }
 
     /** The AVPlayer behind the shared session, for drawing video in the car window. */
-    fun currentAVPlayer(): AVPlayer? = (session.player as? IosStreamPlayer)?.avPlayer
+    fun currentAVPlayer(): AVPlayer? {
+        val player = session.player
+        val backend = (player as? SwitchingStreamPlayer)?.renderPlayer ?: player
+        return (backend as? IosStreamPlayer)?.avPlayer
+    }
 
     fun carDisconnected() {
         session.carConnected = false

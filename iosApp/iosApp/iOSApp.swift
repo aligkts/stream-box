@@ -12,6 +12,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         configurePlaybackAudioSession()
+        #if DEBUG
+        VLCProbeBackend.install()
+        #endif
         // Dependencies must exist before anything can play, whichever scene launched the app.
         CarPlayBridge.shared.ensureStarted()
         NowPlayingCenter.shared.start()

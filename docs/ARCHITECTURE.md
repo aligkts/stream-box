@@ -151,6 +151,32 @@ request. It attaches no video surface, disables phone PiP, and restores the prio
 when leaving. It shares the same session; the car display retains its existing parked-video gate.
 Orientation requests target the active phone scene, not the CarPlay scene.
 
+### iOS manual VLC phone experiment (2026-10-17)
+
+AVPlayer requests now use `AVURLAssetHTTPUserAgentKey` through `createStreamAsset` on iOS 16+.
+Blank values and CR/LF injection are omitted; iOS 15 keeps the system default because the public
+option is unavailable. The platform tests verify option selection, availability guarding and local/
+remote asset construction; actual HLS child-request headers have not been captured in a network test.
+
+`SwitchingStreamPlayer` wraps the native backend and an optional compatibility factory. Swift installs
+`VLCProbeBackend` only under DEBUG; the Kotlin `IosCompatibilityPlayer` relays commands, status and a
+native UIView. The phone surface follows renderer revisions and detaches stale native PiP controllers.
+The manual “Try with VLC” action is limited to channels with no car connected. Next/new media and
+Retry restore native playback. A car connection also requests native playback, so the current
+AVPlayer car renderer remains in use. Compatibility PiP and AirPlay controls are hidden.
+
+Player stop is acknowledged asynchronously (`releaseWhenStopped`); a replacement waits for it and
+only the newest pending media request starts. PlaybackSession also holds a stop barrier across Stop
+and a later Play, preventing a replacement session from racing VLC teardown. The relay reapplies
+mute when playback becomes ready and preserves pause intent against late native state notifications.
+
+The official MobileVLCKit 3.7.3 archive is pinned by SHA-256 in `tools/setup_vlc_probe.sh`, extracted
+into ignored `iosApp/Vendor`, and linked/embedded only in Debug via `tools/embed_vlc_probe.sh`.
+A license/source notice accompanies the Debug component. Release removes any stale prototype files
+from a reused bundle and has no VLC linker flag; `tools/test_vlc_packaging.py` verifies cleanup in a
+disposable bundle. A production alternative-player release needs separate packaging/licensing,
+format, performance and vehicle-rendering validation. No automatic engine fallback has been added.
+
 ### Car window (2026-10-16)
 
 With both CarPlay entitlements (audio + video), iOS connects a plain `UIWindowScene` to the car

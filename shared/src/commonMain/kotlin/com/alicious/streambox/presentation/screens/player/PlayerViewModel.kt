@@ -93,6 +93,8 @@ data class PlayerUiState(
     val carConnected: Boolean = false,
     val watchOnPhone: Boolean = false,
     val carMode: Boolean = false,
+    val compatibilityAvailable: Boolean = false,
+    val usingCompatibility: Boolean = false,
     val backupEditorChannelId: String? = null,
     val backupText: String = "",
     val backupError: String? = null,
@@ -116,6 +118,8 @@ class PlayerViewModel(
         PlayerUiState(
             pipSupported = isPictureInPictureSupported(),
             muted = session.player.isMuted(),
+            compatibilityAvailable = session.player.compatibilityEngineAvailable,
+            usingCompatibility = session.player.usingCompatibilityEngine,
         ),
     )
     val ui: StateFlow<PlayerUiState> = _ui.asStateFlow()
@@ -171,7 +175,7 @@ class PlayerViewModel(
                         controlsVisible = true,
                     )
                 }
-                PipSession.active = !_ui.value.carMode && _ui.value.mode == PlayerMode.Local
+                PipSession.active = !_ui.value.usingCompatibility && !_ui.value.carMode && _ui.value.mode == PlayerMode.Local
             }
         }
         viewModelScope.launch {
@@ -182,6 +186,7 @@ class PlayerViewModel(
         }
         viewModelScope.launch {
             session.state.collect { state ->
+                syncEngineUi()
                 when (state) {
                     is PlaybackState.Playing, PlaybackState.Ready ->
                         _ui.update { it.copy(friendlyError = null) }
@@ -191,6 +196,22 @@ class PlayerViewModel(
                 }
             }
         }
+    }
+
+    private fun syncEngineUi() {
+        val compatible = session.player.usingCompatibilityEngine
+        _ui.update { it.copy(
+            compatibilityAvailable = session.player.compatibilityEngineAvailable,
+            usingCompatibility = compatible,
+            pipSupported = !compatible && isPictureInPictureSupported(),
+        ) }
+        PipSession.active = !compatible && !_ui.value.carMode && _ui.value.mode == PlayerMode.Local
+    }
+
+    fun toggleCompatibilityEngine() {
+        if (_ui.value.usingCompatibility) session.useNativePlayback() else session.tryCompatibilityPlayback()
+        syncEngineUi()
+        showControls()
     }
 
     fun playPrevious() = session.previous()
@@ -217,12 +238,12 @@ class PlayerViewModel(
     /** With a car connected, switches between the remote and watching on the phone. */
     fun setWatchOnPhone(value: Boolean) {
         _ui.update { it.copy(watchOnPhone = value && it.carConnected, controlsVisible = true) }
-        PipSession.active = !_ui.value.carMode && _ui.value.mode == PlayerMode.Local
+        PipSession.active = !_ui.value.usingCompatibility && !_ui.value.carMode && _ui.value.mode == PlayerMode.Local
     }
 
     fun setCarMode(enabled: Boolean) {
         _ui.update { it.copy(carMode = enabled, controlsVisible = true) }
-        PipSession.active = !enabled && _ui.value.mode == PlayerMode.Local
+        PipSession.active = !_ui.value.usingCompatibility && !enabled && _ui.value.mode == PlayerMode.Local
     }
 
     fun openBackups() {

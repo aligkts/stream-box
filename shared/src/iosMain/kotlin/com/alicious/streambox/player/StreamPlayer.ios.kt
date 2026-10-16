@@ -33,7 +33,11 @@ import platform.AVFoundation.timeControlStatus
 import platform.Foundation.NSURL
 
 actual class StreamPlayerFactory {
-    actual fun create(): StreamPlayer = IosStreamPlayer()
+    actual fun create(): StreamPlayer = SwitchingStreamPlayer(
+        nativeFactory = { IosStreamPlayer() },
+        compatibilityFactory = IosCompatibilityPlayback.createPlayer?.let { provider -> { provider() } },
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+    )
 }
 
 @OptIn(ExperimentalForeignApi::class)
@@ -63,7 +67,7 @@ internal class IosStreamPlayer : StreamPlayer {
             return
         }
 
-        val item = AVPlayerItem(uRL = nsUrl)
+        val item = AVPlayerItem(asset = createStreamAsset(nsUrl, userAgent))
         avPlayer.replaceCurrentItemWithPlayerItem(item)
         avPlayer.muted = false
         avPlayer.play()

@@ -180,13 +180,12 @@ class PlaybackSessionTest {
     }
 
     @Test
-    fun onPhonePlayerClosed_withoutCar_stops() = runTest {
+    fun onPhonePlayerClosed_withoutCar_keepsPlayingForTheMiniPlayer() = runTest {
         val session = session()
         session.play("a", queue, PlaybackSurface.PHONE)
         session.onPhonePlayerClosed()
-        assertTrue(player.released)
-        assertNull(session.current.value)
-        assertEquals(PlaybackState.Idle, session.state.value)
+        assertFalse(player.released)
+        assertEquals("a", session.current.value?.id)
     }
 
     @Test

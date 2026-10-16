@@ -208,10 +208,11 @@ class PlaybackSession internal constructor(
         _state.value = PlaybackState.Idle
     }
 
-    /** The phone player screen went away; playback only survives if a car is showing it. */
-    fun onPhonePlayerClosed() {
-        if (!carConnected) stop()
-    }
+    /**
+     * The phone player screen went away. Playback keeps going (the mini player on the list screens
+     * shows it and can stop it), whether or not a car is connected.
+     */
+    fun onPhonePlayerClosed() = Unit
 
     private fun step(delta: Int) {
         val target = queue.getOrNull(index + delta) ?: return

@@ -14,6 +14,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import com.alicious.streambox.platform.QrCodeScanner
+import com.alicious.streambox.resources.scan_qr
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -131,6 +137,17 @@ fun AddSourceScreen(
                     onValueChange = viewModel::onM3uUrlChange,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(Res.string.m3u_url)) },
+                    trailingIcon = QrCodeScanner.scan?.let { scan ->
+                        {
+                            IconButton(onClick = { scan(viewModel::onM3uUrlChange) }) {
+                                Icon(
+                                    imageVector = Icons.Filled.QrCodeScanner,
+                                    contentDescription = stringResource(Res.string.scan_qr),
+                                    tint = StreamBoxColors.Teal,
+                                )
+                            }
+                        }
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = fieldColors,

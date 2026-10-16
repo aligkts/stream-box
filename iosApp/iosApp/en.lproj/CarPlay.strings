@@ -25,3 +25,5 @@
 "cast.failed.network" = "Connect to Wi-Fi or a hotspot";
 "cast.failed.generic" = "Allow Local Network access for StreamBox in Settings";
 "cast.starting.title" = "Starting…";
+"section.videos" = "My videos";
+"section.recent" = "Recently watched";

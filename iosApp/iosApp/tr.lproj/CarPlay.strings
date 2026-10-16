@@ -25,3 +25,5 @@
 "cast.failed.network" = "Wi-Fi'ye veya bir erişim noktasına bağlanın";
 "cast.failed.generic" = "Ayarlar'dan StreamBox için Yerel Ağ erişimine izin verin";
 "cast.starting.title" = "Başlatılıyor…";
+"section.videos" = "Videolarım";
+"section.recent" = "Son izlenenler";

@@ -23,6 +23,9 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
     private var pushedSubscriptions: [Cancellable] = []
     private var pushedPlaylistId: String?
     private var castObserver: UUID?
+    /// The Recent tab shows the user's own videos above recently watched channels.
+    private var recentChannels: [Channel] = []
+    private var localVideos: [LocalVideo] = []
 
     init(interfaceController: CPInterfaceController, videoSupported: Bool) {
         self.interfaceController = interfaceController
@@ -49,7 +52,12 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
                 self?.show(channels, in: self?.favoritesTemplate, source: "favorites")
             },
             catalog.observeRecents { [weak self] channels in
-                self?.show(channels, in: self?.recentTemplate, source: "recent")
+                self?.recentChannels = channels
+                self?.renderRecent()
+            },
+            catalog.observeLocalVideos { [weak self] videos in
+                self?.localVideos = videos
+                self?.renderRecent()
             },
         ]
         renderCast(status: "stopped")
@@ -213,6 +221,39 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
             ? carString("list.truncated", shown.count, channels.count)
             : nil
         template.updateSections([CPListSection(items: items, header: header, sectionIndexTitle: nil)])
+    }
+
+    /// Recent tab: "My videos" (if any) above the recently watched channels. The tab bar has no room
+    /// for a fifth tab on most cars, so own videos live here in the template UI.
+    private func renderRecent() {
+        show(recentChannels, in: recentTemplate, source: "recent")
+        guard !localVideos.isEmpty else { return }
+        let videoItems = localVideos.prefix(CPListTemplate.maximumItemCount).map { video -> CPListItem in
+            let item = CPListItem(text: video.title, detailText: nil, image: UIImage(systemName: "film"))
+            item.playbackConfiguration = CPPlaybackConfiguration(
+                preferredPresentation: videoSupported ? .video : .audio,
+                playbackAction: .play,
+                elapsedTime: .zero,
+                duration: .zero
+            )
+            item.handler = { [weak self] _, completion in
+                self?.play(video)
+                completion()
+            }
+            return item
+        }
+        let videos = CPListSection(items: Array(videoItems), header: carString("section.videos"), sectionIndexTitle: nil)
+        let channels = recentTemplate.sections.map {
+            CPListSection(items: $0.items, header: carString("section.recent"), sectionIndexTitle: nil)
+        }
+        recentTemplate.updateSections([videos] + channels)
+    }
+
+    private func play(_ video: LocalVideo) {
+        CarPlayBridge.shared.playLocalVideoFromCar(videoId: video.id)
+        if !videoSupported, interfaceController.topTemplate !== CPNowPlayingTemplate.shared {
+            interfaceController.pushTemplate(CPNowPlayingTemplate.shared, animated: true, completion: nil)
+        }
     }
 
     private func play(_ channel: Channel, queue: [String], source: String) {

@@ -123,6 +123,9 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [x] Phone Cast screen (iOS tab): status, free casts left, how-to and which apps work; runs the receiver while a car is connected and the screen is open — verified on simulator with a test cast
 - [x] My videos (iOS): import from Files / Photos into app storage (excluded from backup), phone list with progress and delete, car window Videos tab, resume where left off — import verified on simulator
 - [x] My videos played on the car display and resumed from the saved spot (simulator; real car pending)
+- [x] QR code for the M3U URL (iOS camera; Android hides the button) — button verified on simulator, scanning needs a real camera
+- [x] My videos in the template car UI (section above Recently watched on the Recent tab; no room for a fifth tab)
+- [ ] Live Activity while something plays on the car
 
 ## Deferred (do not start unless opened)
 

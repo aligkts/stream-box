@@ -27,6 +27,7 @@
 		C0A1007127A0000000CA0001 /* CarGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0001 /* CarGate.swift */; };
 		C0A1007127A0000000CA0002 /* CarWindowModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0002 /* CarWindowModel.swift */; };
 		C0A1007127A0000000CA0003 /* CarWindowViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0003 /* CarWindowViews.swift */; };
+		C0A1008127A0000000CA0002 /* QrScannerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1008027A0000000CA0002 /* QrScannerController.swift */; };
 		C0A1008127A0000000CA0001 /* LocalVideoImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1008027A0000000CA0001 /* LocalVideoImporter.swift */; };
 		C0A1007127A0000000CA0004 /* CarWindowSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */; };
 /* End PBXBuildFile section */
@@ -59,6 +60,7 @@
 		C0A1007027A0000000CA0001 /* CarGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarGate.swift; sourceTree = "<group>"; };
 		C0A1007027A0000000CA0002 /* CarWindowModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowModel.swift; sourceTree = "<group>"; };
 		C0A1007027A0000000CA0003 /* CarWindowViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowViews.swift; sourceTree = "<group>"; };
+		C0A1008027A0000000CA0002 /* QrScannerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrScannerController.swift; sourceTree = "<group>"; };
 		C0A1008027A0000000CA0001 /* LocalVideoImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalVideoImporter.swift; sourceTree = "<group>"; };
 		C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowSceneDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -167,6 +169,7 @@
 			isa = PBXGroup;
 			children = (
 				C0A1008027A0000000CA0001 /* LocalVideoImporter.swift */,
+				C0A1008027A0000000CA0002 /* QrScannerController.swift */,
 			);
 			path = Videos;
 			sourceTree = "<group>";
@@ -288,6 +291,7 @@
 				C0A1007127A0000000CA0003 /* CarWindowViews.swift in Sources */,
 				C0A1007127A0000000CA0004 /* CarWindowSceneDelegate.swift in Sources */,
 				C0A1008127A0000000CA0001 /* LocalVideoImporter.swift in Sources */,
+				C0A1008127A0000000CA0002 /* QrScannerController.swift in Sources */,
 				C0A1003127A0000000CA0001 /* CarPlayBrowser.swift in Sources */,
 				C0A1003127A0000000CA0002 /* CarPlayNowPlaying.swift in Sources */,
 				C0A1003127A0000000CA0003 /* LogoLoader.swift in Sources */,

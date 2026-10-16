@@ -159,4 +159,5 @@
     <string name="videos_empty">Add videos from Files or Photos. They are copied into StreamBox so they play without internet, and resume where you left off.</string>
     <string name="videos_playing">Playing on car</string>
     <string name="videos_delete_body">Delete “%1$s” from StreamBox? The original in Files or Photos is not touched.</string>
+    <string name="scan_qr">Scan QR code</string>
 </resources>

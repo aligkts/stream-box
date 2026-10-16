@@ -1,6 +1,8 @@
 package com.alicious.streambox.carplay
 
 import kotlin.test.Test
+import kotlin.test.assertNull
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -112,5 +114,20 @@ class ParkGateTest {
         g.onAuthorization(granted = false)
         g.onAuthorization(granted = true)
         assertFalse(g.videoAllowed(t))
+    }
+
+    @Test
+    fun blockReasonTellsWhatIsMissing() {
+        val g = gate()
+        assertEquals(VideoBlock.NO_PERMISSION, g.videoBlock(0))
+        g.onAuthorization(granted = true)
+        assertEquals(VideoBlock.NO_LOCATION, g.videoBlock(0))
+        g.onSpeed(metersPerSecond = 20.0, atMillis = 0)
+        assertEquals(VideoBlock.MOVING, g.videoBlock(0))
+        assertEquals(VideoBlock.NO_LOCATION, g.videoBlock(60_000))
+        val t = g.parkedAt(1_000)
+        assertNull(g.videoBlock(t))
+        g.onLimitedUserInterface(limited = true)
+        assertEquals(VideoBlock.CAR_LIMITED, g.videoBlock(t))
     }
 }

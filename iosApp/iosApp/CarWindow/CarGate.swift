@@ -6,6 +6,8 @@ import Shared
 /// publishes whether video may be shown on the car display.
 final class CarGate: NSObject, ObservableObject, CLLocationManagerDelegate, CPSessionConfigurationDelegate {
     @Published private(set) var videoAllowed = false
+    /// Why video is off; nil while it is allowed.
+    @Published private(set) var block: VideoBlock? = .noLocation
 
     private let gate = ParkGate(movingSpeed: 3.0, parkedSamplesRequired: 3, staleAfterMillis: 15_000)
     private let manager = CLLocationManager()
@@ -38,6 +40,7 @@ final class CarGate: NSObject, ObservableObject, CLLocationManagerDelegate, CPSe
         manager.stopUpdatingLocation()
         sessionConfiguration = nil
         videoAllowed = false
+        block = .noLocation
     }
 
     private func updateAuthorization() {
@@ -46,7 +49,9 @@ final class CarGate: NSObject, ObservableObject, CLLocationManagerDelegate, CPSe
     }
 
     private func evaluate() {
-        let allowed = gate.videoAllowed(nowMillis: Self.nowMillis())
+        let reason = gate.videoBlock(nowMillis: Self.nowMillis())
+        if reason != block { block = reason }
+        let allowed = reason == nil
         if allowed != videoAllowed { videoAllowed = allowed }
     }
 

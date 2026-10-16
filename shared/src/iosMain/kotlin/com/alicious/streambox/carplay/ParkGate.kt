@@ -9,6 +9,16 @@ package com.alicious.streambox.carplay
  * [parkedSamplesRequired] consecutive slow readings. Readings older than [staleAfterMillis] are
  * not trusted.
  */
+enum class VideoBlock {
+    /** Location permission is missing; the user has to grant it on the phone. */
+    NO_PERMISSION,
+    /** No recent speed reading yet. */
+    NO_LOCATION,
+    MOVING,
+    /** The car itself restricts its interface (typically while driving). */
+    CAR_LIMITED,
+}
+
 class ParkGate(
     private val movingSpeed: Double = 3.0,
     private val parkedSamplesRequired: Int = 3,
@@ -38,12 +48,18 @@ class ParkGate(
         limitedUserInterface = limited
     }
 
-    fun videoAllowed(nowMillis: Long): Boolean {
-        val last = lastSampleAt ?: return false
-        return authorized &&
-            !limitedUserInterface &&
-            slowSamples >= parkedSamplesRequired &&
-            nowMillis - last <= staleAfterMillis
+    fun videoAllowed(nowMillis: Long): Boolean = videoBlock(nowMillis) == null
+
+    /** Why video is off right now, or null when it may be shown. */
+    fun videoBlock(nowMillis: Long): VideoBlock? {
+        val last = lastSampleAt
+        return when {
+            !authorized -> VideoBlock.NO_PERMISSION
+            limitedUserInterface -> VideoBlock.CAR_LIMITED
+            last == null || nowMillis - last > staleAfterMillis -> VideoBlock.NO_LOCATION
+            slowSamples < parkedSamplesRequired -> VideoBlock.MOVING
+            else -> null
+        }
     }
 
     private fun reset() {

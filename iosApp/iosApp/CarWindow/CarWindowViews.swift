@@ -264,7 +264,8 @@ struct CarPlayerView: View {
                 // Safety: no picture unless the car is known to be parked.
                 VStack(spacing: 8) {
                     Text(snapshot?.title ?? "").font(.system(size: 20, weight: .semibold))
-                    Text("Video is available when parked").font(.system(size: 14)).foregroundColor(.gray)
+                    Text(Self.message(for: gate.block)).font(.system(size: 14)).foregroundColor(.gray)
+                        .multilineTextAlignment(.center)
                 }
             }
             if snapshot?.state == "buffering" {
@@ -285,6 +286,14 @@ struct CarPlayerView: View {
         .contentShape(Rectangle())
         .onTapGesture { showControls() }
         .onAppear { showControls() }
+    }
+
+    private static func message(for block: VideoBlock?) -> String {
+        switch block {
+        case .noPermission: return "Allow Location for StreamBox in iPhone Settings to show video"
+        case .noLocation: return "Checking that the car is parked…"
+        default: return "Video is available when parked"
+        }
     }
 
     private var controls: some View {

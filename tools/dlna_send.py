@@ -30,7 +30,7 @@ RENDERER = "urn:schemas-upnp-org:device:MediaRenderer:1"
 AV_TRANSPORT = "urn:schemas-upnp-org:service:AVTransport:1"
 
 
-def discover(timeout=3.0, name_filter="StreamBox"):
+def discover(timeout=5.0, name_filter="StreamBox"):
     """Returns [(location, friendly_name)] for renderers whose name contains name_filter."""
     request = (
         "M-SEARCH * HTTP/1.1\r\n"
@@ -44,6 +44,9 @@ def discover(timeout=3.0, name_filter="StreamBox"):
     sock.settimeout(0.5)
     locations = []
     deadline = time.time() + timeout
+    # UDP can drop a search; send it twice, as control points usually do.
+    sock.sendto(request, (GROUP, PORT))
+    time.sleep(0.3)
     sock.sendto(request, (GROUP, PORT))
     while time.time() < deadline:
         try:

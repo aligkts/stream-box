@@ -54,6 +54,14 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
         ]
         renderCast(status: "stopped")
         castObserver = DlnaReceiver.shared.addObserver { [weak self] status in self?.renderCast(status: status) }
+
+        #if DEBUG
+        // TEMPORARY for in-car cast testing: open on the Cast tab. Revert this block when testing ends.
+        if rootTemplates.contains(where: { $0 === castTemplate }) {
+            tabBar.select(castTemplate)
+            DlnaReceiver.shared.start()
+        }
+        #endif
     }
 
     func stop() {

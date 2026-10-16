@@ -130,6 +130,14 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [x] Backup stream URLs per channel: phone player ⋮ editor, up to 5 HTTP(S) URLs, local persistence, ordered fallback on player errors, explicit Retry starts with primary; bounded attempts and pause/switch races regression-tested
 - [x] Phone Car mode: landscape request, large audio-only controls, previous / pause / next / mute / Stop; entry, pause and exit verified on iOS 26.5 simulator; Android compiled (device UX pending)
 
+### 8d — Mirroring and alternative engine evaluation (2026-10-16)
+
+Research: `docs/superpowers/specs/2026-10-16-mirroring-decoder-feasibility.md`
+
+- [x] Evaluate screen mirroring: ReplayKit on 26.x, ScreenCaptureKit on 27+, content limits and current SDK 27 car-scene blocker documented; no capture prototype yet
+- [x] Evaluate alternative decoder/player: VLCKit candidate, AVPlayer renderer coupling, dependency and integration requirements documented; no engine installed
+- Prototype implementation and release scope remain undecided; this opens research only.
+
 ## Deferred (do not start unless opened)
 
 - Localization pass (decided 2026-10-11): new work is written in English only; Turkish and any other languages are added in one pass at the end. Existing TR strings stay as they are until then.

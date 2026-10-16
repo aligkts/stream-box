@@ -47,6 +47,8 @@ import com.alicious.streambox.resources.content_disclaimer
 import com.alicious.streambox.resources.save
 import com.alicious.streambox.resources.settings_about
 import com.alicious.streambox.resources.settings_auto_pip
+import com.alicious.streambox.resources.settings_hide_unavailable
+import com.alicious.streambox.resources.settings_hide_unavailable_body
 import com.alicious.streambox.resources.settings_cache_cleared
 import com.alicious.streambox.resources.settings_clear_cache
 import com.alicious.streambox.resources.settings_clear_cache_confirm_body
@@ -142,6 +144,13 @@ fun SettingsScreen(
                         null
                     },
                     onClick = if (ui.isRefreshing) null else viewModel::refreshPlaylists,
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_hide_unavailable),
+                    body = stringResource(Res.string.settings_hide_unavailable_body),
+                    checked = ui.hideUnavailable,
+                    onCheckedChange = viewModel::setHideUnavailable,
                 )
                 SettingsDivider()
                 SettingsNavRow(
@@ -415,6 +424,7 @@ private fun SettingsSwitchRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    body: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -422,12 +432,20 @@ private fun SettingsSwitchRow(
             .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = StreamBoxColors.Text,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = StreamBoxColors.Text,
+            )
+            body?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = StreamBoxColors.Muted,
+                )
+            }
+        }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,

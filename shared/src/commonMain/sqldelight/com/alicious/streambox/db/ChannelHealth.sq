@@ -1,0 +1,21 @@
+upsert:
+INSERT OR REPLACE INTO channel_health(channel_id, available, checked_at)
+VALUES (?, ?, ?);
+
+selectUnavailableIds:
+SELECT channel_id FROM channel_health
+WHERE available = 0;
+
+selectCheckedSince:
+SELECT channel_health.channel_id
+FROM channel_health
+JOIN channel ON channel.id = channel_health.channel_id
+WHERE channel.playlist_id = ? AND channel_health.checked_at >= ?;
+
+deleteOrphans:
+DELETE FROM channel_health
+WHERE channel_id NOT IN (SELECT id FROM channel);
+
+deleteByPlaylist:
+DELETE FROM channel_health
+WHERE channel_id IN (SELECT id FROM channel WHERE playlist_id = ?);

@@ -150,6 +150,7 @@ class SqlDelightPlaylistRepository(
         withContext(io) {
             database.transaction {
                 queries.recentChannelQueries.deleteByPlaylist(id)
+                queries.channelHealthQueries.deleteByPlaylist(id)
                 queries.channelQueries.deleteByPlaylist(id)
                 queries.categoryQueries.deleteByPlaylist(id)
                 queries.playlistQueries.deleteById(id)

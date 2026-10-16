@@ -2,6 +2,7 @@ package com.alicious.streambox.presentation.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.alicious.streambox.domain.playlist.ChannelHealthMonitor
 import com.alicious.streambox.domain.playlist.RefreshAllPlaylistsUseCase
 import com.alicious.streambox.domain.playlist.RefreshAllResult
 import com.alicious.streambox.domain.repository.SettingsRepository
@@ -30,6 +31,7 @@ sealed interface SettingsStatus {
 data class SettingsUiState(
     val defaultUserAgent: String = "",
     val autoPip: Boolean = true,
+    val hideUnavailable: Boolean = true,
     val version: String = platformAppVersion(),
     val isRefreshing: Boolean = false,
     val isClearingCache: Boolean = false,
@@ -42,6 +44,7 @@ data class SettingsUiState(
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val refreshAllPlaylists: RefreshAllPlaylistsUseCase,
+    private val healthMonitor: ChannelHealthMonitor,
 ) : ViewModel() {
 
     private val busy = MutableStateFlow(BusyState())
@@ -51,13 +54,15 @@ class SettingsViewModel(
     val ui: StateFlow<SettingsUiState> = combine(
         settingsRepository.observeDefaultUserAgent(),
         settingsRepository.observeAutoPip(),
+        settingsRepository.observeHideUnavailable(),
         busy,
         dialog,
-    ) { ua, autoPip, busyState, dialogState ->
+    ) { ua, autoPip, hideUnavailable, busyState, dialogState ->
         PipSession.autoEnabled = autoPip
         SettingsUiState(
             defaultUserAgent = ua,
             autoPip = autoPip,
+            hideUnavailable = hideUnavailable,
             version = platformAppVersion(),
             isRefreshing = busyState.refreshing,
             isClearingCache = busyState.clearing,
@@ -118,6 +123,13 @@ class SettingsViewModel(
         }
     }
 
+    fun setHideUnavailable(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setHideUnavailable(enabled)
+            if (enabled) healthMonitor.requestCheck()
+        }
+    }
+
     fun refreshPlaylists() {
         if (busy.value.refreshing) return
         viewModelScope.launch {
@@ -129,6 +141,7 @@ class SettingsViewModel(
                     SettingsStatus.RefreshFailed(result.failedName)
             }
             busy.update { it.copy(refreshing = false) }
+            healthMonitor.requestCheck()
             flashStatus(status)
         }
     }

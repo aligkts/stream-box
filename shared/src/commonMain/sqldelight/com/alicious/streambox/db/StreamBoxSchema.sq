@@ -43,3 +43,9 @@ CREATE INDEX category_playlist_idx ON category(playlist_id);
 CREATE INDEX channel_playlist_idx ON channel(playlist_id);
 CREATE INDEX channel_favorite_idx ON channel(is_favorite);
 CREATE INDEX channel_category_idx ON channel(category_id);
+
+CREATE TABLE channel_health (
+  channel_id TEXT NOT NULL PRIMARY KEY,
+  available INTEGER NOT NULL,
+  checked_at INTEGER NOT NULL
+);

@@ -119,4 +119,15 @@
     <string name="player_on_car">Playing on car</string>
     <string name="player_watch_on_phone">Watch on phone</string>
     <string name="player_back_to_car">Control car playback</string>
+    <string name="channels_hidden">%1$d channels didn't respond and are hidden</string>
+    <string name="channels_hidden_show">Show</string>
+    <string name="channels_hidden_showing">Showing channels that didn't respond</string>
+    <string name="channels_hidden_hide">Hide</string>
+    <string name="settings_hide_unavailable">Hide channels that don't respond</string>
+    <string name="settings_hide_unavailable_body">Checks M3U channels in the background every few hours. Xtream channels are not checked.</string>
+    <string name="now_playing_cast">Cast</string>
+    <string name="now_playing_play">Play</string>
+    <string name="now_playing_pause">Pause</string>
+    <string name="now_playing_next">Next channel</string>
+    <string name="now_playing_stop">Stop</string>
 </resources>

@@ -1,0 +1,37 @@
+package com.alicious.streambox.presentation.components
+
+import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.player.ExternalMedia
+import com.alicious.streambox.player.PlaybackState
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class NowPlayingBarTest {
+    private val channel = Channel(id = "c1", playlistId = "p", name = "TRT 1", streamUrl = "u", logoUrl = "l")
+
+    @Test
+    fun hiddenWhileIdle() {
+        assertFalse(nowPlayingBar(channel, null, PlaybackState.Idle, onCar = true, hasNext = true).visible)
+        assertFalse(nowPlayingBar(null, null, PlaybackState.Playing, onCar = true, hasNext = false).visible)
+    }
+
+    @Test
+    fun showsChannel() {
+        val bar = nowPlayingBar(channel, null, PlaybackState.Playing, onCar = true, hasNext = true)
+        assertTrue(bar.visible && bar.playing && bar.onCar && bar.hasNext)
+        assertEquals("c1", bar.channelId)
+        assertEquals("TRT 1", bar.title)
+    }
+
+    @Test
+    fun castHasNoChannelToOpen() {
+        val bar = nowPlayingBar(null, ExternalMedia("Clip"), PlaybackState.Paused, onCar = false, hasNext = false)
+        assertTrue(bar.visible)
+        assertNull(bar.channelId)
+        assertFalse(bar.playing)
+        assertEquals("Clip", bar.title)
+    }
+}

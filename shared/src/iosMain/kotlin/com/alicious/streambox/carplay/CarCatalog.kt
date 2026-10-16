@@ -7,6 +7,7 @@ import com.alicious.streambox.domain.repository.PlaylistRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 fun interface Cancellable {
@@ -27,6 +28,8 @@ data class CarCategory(
 class CarCatalog(
     private val repository: PlaylistRepository,
     private val scope: CoroutineScope,
+    /** Channels to leave out of playlist browsing (they failed the background check). */
+    private val hiddenIds: Flow<Set<String>> = flowOf(emptySet()),
 ) {
     fun observePlaylists(onChange: (List<Playlist>) -> Unit): Cancellable =
         repository.observePlaylists().subscribe(onChange)
@@ -39,12 +42,19 @@ class CarCatalog(
         combine(
             repository.observeCategories(playlistId),
             repository.observeChannels(playlistId),
-        ) { categories, channels ->
+            hiddenIds,
+        ) { categories, channels, hidden ->
             val known = categories.map { it.id }.toSet()
-            val counts = channels.groupingBy { it.categoryId.takeIf { id -> id in known } }.eachCount()
+            val group = { channel: Channel -> channel.categoryId.takeIf { id -> id in known } }
+            val all = channels.groupingBy(group).eachCount()
+            val visible = channels.filter { it.id !in hidden }.groupingBy(group).eachCount()
             buildList {
-                categories.forEach { add(CarCategory(it.id, it.name, counts[it.id] ?: 0)) }
-                counts[null]?.let { add(CarCategory(null, otherLabel, it)) }
+                categories.forEach { category ->
+                    val count = visible[category.id] ?: 0
+                    // A category whose every channel is hidden would only lead to an empty list.
+                    if (count > 0 || (all[category.id] ?: 0) == 0) add(CarCategory(category.id, category.name, count))
+                }
+                visible[null]?.let { add(CarCategory(null, otherLabel, it)) }
             }
         }.subscribe(onChange)
 
@@ -57,9 +67,10 @@ class CarCatalog(
         combine(
             repository.observeCategories(playlistId),
             repository.observeChannels(playlistId),
-        ) { categories: List<Category>, channels: List<Channel> ->
+            hiddenIds,
+        ) { categories: List<Category>, channels: List<Channel>, hidden: Set<String> ->
             val known = categories.map { it.id }.toSet()
-            channels.filter { it.categoryId.takeIf { id -> id in known } == categoryId }
+            channels.filter { it.id !in hidden && it.categoryId.takeIf { id -> id in known } == categoryId }
         }.subscribe(onChange)
 
     fun observeFavorites(onChange: (List<Channel>) -> Unit): Cancellable =

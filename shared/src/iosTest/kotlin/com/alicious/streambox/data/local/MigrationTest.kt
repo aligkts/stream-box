@@ -49,8 +49,8 @@ class MigrationTest {
     }
 
     @Test
-    fun schemaVersionIsTwo() {
-        assertEquals(2, StreamBoxDatabase.Schema.version)
+    fun schemaVersionIsThree() {
+        assertEquals(3, StreamBoxDatabase.Schema.version)
     }
 
     @Test
@@ -64,5 +64,18 @@ class MigrationTest {
         assertEquals(listOf("a"), database.channelQueries.selectFavorites().executeAsList().map { it.id })
         assertEquals(listOf("p1"), database.playlistQueries.selectAllWithChannelCount().executeAsList().map { it.id })
         assertTrue(database.recentChannelQueries.selectRecentChannels().executeAsList().isEmpty())
+    }
+
+    @Test
+    fun migrate1to3_addsChannelHealthTable() {
+        val driver = inMemoryDriver(EmptySchema)
+        schemaV1.forEach { driver.execute(null, it, 0) }
+
+        StreamBoxDatabase.Schema.migrate(driver, 1, 3)
+
+        val database = StreamBoxDatabase(driver)
+        assertEquals(listOf("a"), database.channelQueries.selectFavorites().executeAsList().map { it.id })
+        database.channelHealthQueries.upsert("a", 0, 5)
+        assertEquals(listOf("a"), database.channelHealthQueries.selectUnavailableIds().executeAsList())
     }
 }

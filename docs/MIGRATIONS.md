@@ -5,9 +5,10 @@
 - Database: `StreamBoxDatabase`
 - Package: `com.alicious.streambox.db`
 - File: `streambox.db`
-- Schema version: **2**
+- Schema version: **3**
   - v1: `playlist`, `category`, `channel`, `app_setting`
   - v2 (`migrations/1.sqm`): adds `recent_channel` (recently watched, capped at 50 rows)
+  - v3 (`migrations/2.sqm`): adds `channel_health` (last background check result per channel)
 
 ## Strategy
 

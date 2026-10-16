@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.alicious.streambox.presentation.components.BottomNavBar
 import com.alicious.streambox.presentation.components.MainTab
+import com.alicious.streambox.presentation.components.NowPlayingBar
 import com.alicious.streambox.presentation.screens.about.AboutScreen
 import com.alicious.streambox.presentation.screens.addsource.AddSourceScreen
 import com.alicious.streambox.presentation.screens.addsource.AddSourceTab
@@ -150,6 +151,9 @@ fun App() {
                             )
                         }
                     }
+                    NowPlayingBar(
+                        onOpenChannel = { id -> navController.navigate(PlayerDestination(id)) },
+                    )
                     BottomNavBar(
                         active = tab,
                         onHome = { mainViewModel.selectTab(MainTab.Home) },

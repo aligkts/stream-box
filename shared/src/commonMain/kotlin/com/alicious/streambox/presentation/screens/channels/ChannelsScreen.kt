@@ -37,12 +37,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.presentation.components.ChannelLogo
+import com.alicious.streambox.presentation.components.NowPlayingBar
 import com.alicious.streambox.presentation.components.StreamBoxBackButton
 import com.alicious.streambox.presentation.theme.StreamBoxColors
 import com.alicious.streambox.resources.Res
 import com.alicious.streambox.resources.category_all
 import com.alicious.streambox.resources.channels
 import com.alicious.streambox.resources.channels_count
+import com.alicious.streambox.resources.channels_hidden
+import com.alicious.streambox.resources.channels_hidden_hide
+import com.alicious.streambox.resources.channels_hidden_show
+import com.alicious.streambox.resources.channels_hidden_showing
 import com.alicious.streambox.resources.search
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -122,7 +127,16 @@ fun ChannelsScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        if (state.hiddenCount > 0 || state.showingHidden) {
+            HiddenChannelsNote(
+                hiddenCount = state.hiddenCount,
+                showing = state.showingHidden,
+                onToggle = viewModel::toggleShowHidden,
+            )
+        }
+
         LazyColumn(
+            modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -134,6 +148,43 @@ fun ChannelsScreen(
                 )
             }
         }
+
+        NowPlayingBar(onOpenChannel = onPlayChannel)
+    }
+}
+
+@Composable
+private fun HiddenChannelsNote(
+    hiddenCount: Int,
+    showing: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (showing) {
+                stringResource(Res.string.channels_hidden_showing)
+            } else {
+                stringResource(Res.string.channels_hidden, hiddenCount)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = StreamBoxColors.Muted,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stringResource(if (showing) Res.string.channels_hidden_hide else Res.string.channels_hidden_show),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = StreamBoxColors.Teal,
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }
 

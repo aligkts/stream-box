@@ -4,6 +4,9 @@ import com.alicious.streambox.analytics.Analytics
 import com.alicious.streambox.analytics.AnalyticsEvents
 import com.alicious.streambox.data.local.DatabaseDriverFactory
 import com.alicious.streambox.di.initKoin
+import com.alicious.streambox.domain.playlist.ChannelHealthMonitor
+import com.alicious.streambox.domain.repository.ChannelHealthRepository
+import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.IosStreamPlayer
 import com.alicious.streambox.player.PlaybackSurface
@@ -11,6 +14,7 @@ import com.alicious.streambox.player.StreamPlayerFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import org.koin.mp.KoinPlatform
 import platform.AVFoundation.AVPlayer
 
@@ -30,13 +34,19 @@ object CarPlayBridge {
             playerFactory = StreamPlayerFactory(),
         )
         started = true
+        KoinPlatform.getKoin().get<ChannelHealthMonitor>().requestCheck()
     }
 
     val catalog: CarCatalog by lazy {
         ensureStarted()
+        val koin = KoinPlatform.getKoin()
         CarCatalog(
-            repository = KoinPlatform.getKoin().get(),
+            repository = koin.get(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            hiddenIds = combine(
+                koin.get<ChannelHealthRepository>().observeUnavailableIds(),
+                koin.get<SettingsRepository>().observeHideUnavailable(),
+            ) { unavailable, hide -> if (hide) unavailable else emptySet() },
         )
     }
 

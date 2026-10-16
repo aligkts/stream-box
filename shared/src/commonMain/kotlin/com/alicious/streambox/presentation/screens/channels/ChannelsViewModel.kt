@@ -7,7 +7,9 @@ import com.alicious.streambox.analytics.AnalyticsEvents
 import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.Playlist
+import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
+import com.alicious.streambox.domain.repository.SettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +27,26 @@ data class ChannelsUiState(
     val query: String = "",
     val totalCount: Int = 0,
     val categoryCounts: Map<String, Int> = emptyMap(),
+    /** Channels in the current selection that failed the background check and are hidden. */
+    val hiddenCount: Int = 0,
+    val showingHidden: Boolean = false,
+)
+
+/** What the hide filter needs: channels that failed the check, and whether to hide them now. */
+internal data class HealthFilter(val unavailable: Set<String>, val hide: Boolean) {
+    fun visible(channels: List<Channel>): List<Channel> =
+        if (hide) channels.filter { it.id !in unavailable } else channels
+
+    fun hiddenIn(channels: List<Channel>): Int = channels.count { it.id in unavailable }
+}
+
+private data class ChannelsRaw(
+    val playlist: Playlist?,
+    val categories: List<Category>,
+    val all: List<Channel>,
+    val channels: List<Channel>,
+    val query: String,
+    val categoryId: String?,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -32,7 +54,12 @@ class ChannelsViewModel(
     private val playlistId: String,
     private val repository: PlaylistRepository,
     private val analytics: Analytics,
+    health: ChannelHealthRepository,
+    settings: SettingsRepository,
+    requestHealthCheck: () -> Unit,
 ) : ViewModel() {
+
+    private val showHidden = MutableStateFlow(false)
 
     private val query = MutableStateFlow("")
     private val selectedCategoryId = MutableStateFlow<String?>(null)
@@ -44,7 +71,7 @@ class ChannelsViewModel(
         query = null,
     )
 
-    val state: StateFlow<ChannelsUiState> = combine(
+    private val raw = combine(
         repository.observePlaylist(playlistId),
         repository.observeCategories(playlistId),
         allChannels,
@@ -58,26 +85,45 @@ class ChannelsViewModel(
             },
         combine(query, selectedCategoryId) { q, cat -> q to cat },
     ) { playlist, categories, all, channels, queryAndCat ->
-        val (q, cat) = queryAndCat
+        ChannelsRaw(playlist, categories, all, channels, queryAndCat.first, queryAndCat.second)
+    }
+
+    private val filter = combine(
+        health.observeUnavailableIds(),
+        settings.observeHideUnavailable(),
+    ) { unavailable, hide -> unavailable to hide }
+
+    val state: StateFlow<ChannelsUiState> = combine(raw, filter, showHidden) { raw, (unavailable, hide), showing ->
+        val filter = HealthFilter(unavailable, hide = hide && !showing)
         val counts = mutableMapOf<String, Int>()
-        for (channel in all) {
+        for (channel in filter.visible(raw.all)) {
             val id = channel.categoryId ?: continue
             counts[id] = (counts[id] ?: 0) + 1
         }
         ChannelsUiState(
-            playlist = playlist,
-            categories = categories,
-            selectedCategoryId = cat,
-            channels = channels,
-            query = q,
-            totalCount = all.size,
+            playlist = raw.playlist,
+            categories = raw.categories,
+            selectedCategoryId = raw.categoryId,
+            channels = filter.visible(raw.channels),
+            query = raw.query,
+            totalCount = filter.visible(raw.all).size,
             categoryCounts = counts,
+            hiddenCount = if (hide) HealthFilter(unavailable, hide = true).hiddenIn(raw.channels) else 0,
+            showingHidden = showing,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ChannelsUiState(),
     )
+
+    init {
+        requestHealthCheck()
+    }
+
+    fun toggleShowHidden() {
+        showHidden.value = !showHidden.value
+    }
 
     fun onQueryChange(value: String) {
         query.value = value

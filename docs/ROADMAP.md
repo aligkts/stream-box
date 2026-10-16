@@ -95,7 +95,7 @@ Spec: `docs/superpowers/specs/2026-10-11-carplay-video-design.md` · Plan: `docs
 
 - [x] With a car connected, the phone player screen becomes a remote (channel, "Playing on car", previous / play-pause / next, mute, sleep timer); PiP, rotation lock and AirPlay are hidden
 - [x] "Watch on phone" switches to the normal player; a car button switches back; the choice resets when the car disconnects
-- [ ] Persistent "playing on car" bar on list screens (not started; optional)
+- [x] Persistent "playing on car" bar on list screens (8d mini player)
 
 ### 8c — DLNA receiver + paywall activation
 
@@ -115,6 +115,14 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 - [ ] A real sender app's DLNA cast button (so far only `tools/dlna_send.py`)
 - [ ] RevenueCat activation: Pro product + keys, `PAYWALL_ENABLED = true`, and a phone entry point to the paywall (nothing navigates to it now that favorites are free)
 
+### 8d — Ideas from CarTV (opened 2026-10-16)
+
+- [x] Mini player: phone list screens (while the car keeps playing) and the car window, tap to return to the player
+- [x] Hide channels that don't respond: background check of M3U channels (not Xtream: connection limits), every 6 h, offline-safe; Settings switch; "Show" on the channels screen; car lists follow the setting — verified on simulator with a real list (23 of 172 hidden)
+- [ ] Car mini bar seen on the simulator / real car
+- [ ] Phone Cast screen with status and per-app guides
+- [ ] Play videos from Files / Photos on the car (resume where left off)
+
 ## Deferred (do not start unless opened)
 
 - Localization pass (decided 2026-10-11): new work is written in English only; Turkish and any other languages are added in one pass at the end. Existing TR strings stay as they are until then.
@@ -128,4 +136,4 @@ Spec: `docs/superpowers/specs/2026-10-11-dlna-receiver-design.md` · Plan: `docs
 
 ## Current focus
 
-**Phase 8a — CarPlay car display.** Soft-launch items in Phase 6–7 stay open in parallel.
+**Phase 8d — ideas from CarTV** (8a car tests continue). Soft-launch items in Phase 6–7 stay open in parallel.

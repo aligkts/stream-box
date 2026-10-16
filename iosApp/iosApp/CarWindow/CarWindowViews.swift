@@ -30,12 +30,57 @@ struct CarRootView: View {
                     }
                     case .cast: CarCastView(status: model.castStatus)
                     }
+                    if let playing = model.nowPlaying, playing.state != "idle" {
+                        CarMiniBar(snapshot: playing) { model.playerVisible = true }
+                    }
                 }
                 .padding(.horizontal, 8)
                 .padding(.top, 4)
             }
         }
         .foregroundColor(.white)
+    }
+}
+
+/// What is playing, shown under the lists; tapping it returns to the player.
+private struct CarMiniBar: View {
+    let snapshot: CarNowPlaying
+    let open: () -> Void
+
+    private var session: PlaybackSession { CarPlayBridge.shared.session }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: open) {
+                HStack(spacing: 10) {
+                    CarLogo(url: snapshot.logoUrl, name: snapshot.title ?? "Cast")
+                        .frame(width: 40, height: 30)
+                    Text(snapshot.title ?? "Cast")
+                        .font(.system(size: 15, weight: .semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            Button { session.togglePlayPause() } label: {
+                Image(systemName: snapshot.state == "playing" ? "pause.fill" : "play.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: 44, height: 40)
+            }
+            if snapshot.hasNext {
+                Button { session.next() } label: {
+                    Image(systemName: "forward.end.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 44, height: 40)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(CarStyle.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .padding(.bottom, 4)
     }
 }
 

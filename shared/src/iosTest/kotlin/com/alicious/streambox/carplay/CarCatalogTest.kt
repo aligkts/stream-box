@@ -6,6 +6,7 @@ import com.alicious.streambox.domain.model.Playlist
 import com.alicious.streambox.domain.model.SourceType
 import com.alicious.streambox.fakes.FakePlaylistRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -35,10 +36,24 @@ class CarCatalogTest {
         ),
     )
 
+    private val hidden = MutableStateFlow<Set<String>>(emptySet())
+
     private fun TestScope.catalog() = CarCatalog(
         repository = repository,
         scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+        hiddenIds = hidden,
     )
+
+    @Test
+    fun hiddenChannelsLeaveListsAndCounts() = runTest {
+        var categories: List<CarCategory>? = null
+        var news: List<Channel>? = null
+        catalog().observeCategories("p1", otherLabel = "Other") { categories = it }
+        catalog().observeChannels("p1", "news") { news = it }
+        hidden.value = setOf("n1", "s1")
+        assertEquals(listOf(CarCategory("news", "News", 1), CarCategory(null, "Other", 1)), categories)
+        assertEquals(listOf("n2"), news?.map { it.id })
+    }
 
     @Test
     fun categories_reportChannelCounts() = runTest {

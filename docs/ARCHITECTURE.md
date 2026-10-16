@@ -149,6 +149,19 @@ data means no video. Audio and controls keep working.
 If iOS stops offering the window role, the template scene (`CarPlaySceneDelegate`) is still declared
 and takes over.
 
+### Channel health (Phase 8d)
+
+`ChannelHealthChecker` (commonMain) probes M3U channels in the background through `StreamProbe`
+(HLS manifest must start with `#EXTM3U`; other streams need a 2xx to a ranged GET; 8 s timeout,
+4 at a time). Xtream playlists are skipped because every probe counts against the account's
+connection limit. Results live in `channel_health` (schema v3) and are refreshed after 6 h; a
+channel that plays is marked available. Nothing is stored until some channel in the run answers,
+and a batch where nothing answers is only stored if an earlier good channel still answers, so an
+offline phone never hides everything. `ChannelHealthMonitor` starts runs (app start, car start,
+opening a playlist, refresh, switching the setting on). The channels screen and `CarCatalog` hide
+failed channels while Settings → "Hide channels that don't respond" is on; Favorites and Recent never
+hide. Stream URLs are never logged.
+
 ### Phone as remote (Phase 8b)
 
 `PlaybackSession.carConnectedState` drives `PlayerUiState.mode` (`playerMode(carConnected, watchOnPhone)`).

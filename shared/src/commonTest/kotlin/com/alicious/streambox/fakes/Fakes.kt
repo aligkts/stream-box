@@ -4,6 +4,7 @@ import com.alicious.streambox.analytics.Analytics
 import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.Playlist
+import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.player.PlaybackState
@@ -97,6 +98,9 @@ class FakeSettingsRepository(var defaultUserAgent: String = "") : SettingsReposi
     override fun observeAutoPip(): Flow<Boolean> = flowOf(true)
     override suspend fun getAutoPip(): Boolean = true
     override suspend fun setAutoPip(enabled: Boolean) = Unit
+    val hideUnavailable = MutableStateFlow(true)
+    override fun observeHideUnavailable(): Flow<Boolean> = hideUnavailable
+    override suspend fun setHideUnavailable(enabled: Boolean) { hideUnavailable.value = enabled }
 
     val values = mutableMapOf<String, String>()
     override suspend fun getValue(key: String): String? = values[key]
@@ -106,4 +110,18 @@ class FakeSettingsRepository(var defaultUserAgent: String = "") : SettingsReposi
 class RecordingAnalytics : Analytics {
     val events = mutableListOf<Pair<String, Map<String, String>>>()
     override fun track(event: String, params: Map<String, String>) { events += event to params }
+}
+
+class FakeChannelHealthRepository : ChannelHealthRepository {
+    /** channel id to (available, checkedAt) */
+    val rows = MutableStateFlow<Map<String, Pair<Boolean, Long>>>(emptyMap())
+    var channelsOfPlaylist: (String) -> Set<String> = { rows.value.keys }
+
+    override fun observeUnavailableIds(): Flow<Set<String>> =
+        rows.map { all -> all.filterValues { !it.first }.keys }
+    override suspend fun checkedSince(playlistId: String, sinceMillis: Long): Set<String> =
+        rows.value.filter { (id, row) -> id in channelsOfPlaylist(playlistId) && row.second >= sinceMillis }.keys
+    override suspend fun record(results: Map<String, Boolean>, atMillis: Long) {
+        rows.value = rows.value + results.mapValues { it.value to atMillis }
+    }
 }

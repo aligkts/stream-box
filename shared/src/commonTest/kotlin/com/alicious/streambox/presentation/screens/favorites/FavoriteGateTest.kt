@@ -2,6 +2,8 @@ package com.alicious.streambox.presentation.screens.favorites
 
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.fakes.FakePlaylistRepository
+import com.alicious.streambox.fakes.FakeChannelHealthRepository
+import com.alicious.streambox.fakes.FakeSettingsRepository
 import com.alicious.streambox.fakes.RecordingAnalytics
 import com.alicious.streambox.presentation.screens.channels.ChannelsViewModel
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +33,10 @@ class FavoriteGateTest {
 
     @Test
     fun channels_toggleFavorite_savesWithoutAnyBillingDependency() = runTest {
-        val viewModel = ChannelsViewModel("p1", repository, RecordingAnalytics())
+        val viewModel = ChannelsViewModel(
+            "p1", repository, RecordingAnalytics(),
+            health = FakeChannelHealthRepository(), settings = FakeSettingsRepository(), requestHealthCheck = {},
+        )
         viewModel.toggleFavorite(channel)
         assertTrue(repository.channels.value.single().isFavorite)
     }

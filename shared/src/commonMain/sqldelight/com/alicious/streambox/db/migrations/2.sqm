@@ -1,0 +1,5 @@
+CREATE TABLE channel_health (
+  channel_id TEXT NOT NULL PRIMARY KEY,
+  available INTEGER NOT NULL,
+  checked_at INTEGER NOT NULL
+);

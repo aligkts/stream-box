@@ -67,6 +67,17 @@ class SqlDelightSettingsRepository(
         upsert(KEY_AUTO_PIP, if (enabled) "1" else "0")
     }
 
+    override fun observeHideUnavailable(): Flow<Boolean> =
+        database.appSettingQueries
+            .select(KEY_HIDE_UNAVAILABLE)
+            .asFlow()
+            .mapToOneOrNull(io)
+            .map { it != "0" }
+
+    override suspend fun setHideUnavailable(enabled: Boolean) = withContext(io) {
+        upsert(KEY_HIDE_UNAVAILABLE, if (enabled) "1" else "0")
+    }
+
     override suspend fun getValue(key: String): String? = withContext(io) {
         database.appSettingQueries.select(key).executeAsOneOrNull()
     }
@@ -83,5 +94,6 @@ class SqlDelightSettingsRepository(
         const val KEY_ONBOARDING = "onboarding_completed"
         const val KEY_DEFAULT_USER_AGENT = "default_user_agent"
         const val KEY_AUTO_PIP = "auto_pip"
+        const val KEY_HIDE_UNAVAILABLE = "hide_unavailable_channels"
     }
 }

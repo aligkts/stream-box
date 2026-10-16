@@ -253,6 +253,12 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
             title = carString("cast.failed.title")
             detail = carString("cast.failed.generic")
         }
+        #if DEBUG
+        // TEMPORARY for in-car cast testing: show where the receiver listens.
+        if let base = DlnaReceiver.shared.baseURL {
+            detail = [detail, "\(base)/device.xml"].compactMap { $0 }.joined(separator: "  ")
+        }
+        #endif
         let item = CPListItem(
             text: title,
             detailText: detail,

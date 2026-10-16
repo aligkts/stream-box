@@ -40,7 +40,8 @@ final class DlnaReceiver {
 
     func start() {
         guard !isRunning else { return }
-        guard let address = Self.localIPv4() else {
+        let interfaces = LocalInterfaces.ipv4()
+        guard let primary = interfaces.first else {
             publish("failed: no local network")
             return
         }
@@ -51,14 +52,15 @@ final class DlnaReceiver {
                 self.fail("could not open a port")
                 return
             }
-            self.baseURL = "http://\(address):\(port)"
-            DlnaBridge.shared.configure(baseUrl: "http://\(address):\(port)") { [weak self] in
+            // Every local network this phone is on, e.g. "http://172.20.10.1:5000 http://192.168.0.2:5000".
+            self.baseURL = interfaces.map { "http://\($0.address):\(port)" }.joined(separator: " ")
+            DlnaBridge.shared.configure(baseUrl: "http://\(primary.address):\(port)") { [weak self] in
                 guard let self, self.isRunning else { return }
                 self.statusSubscription = DlnaBridge.shared.observeStatus { [weak self] kind, title in
                     // The title is shown on the car's Cast tab only; it is never logged.
                     self?.publish(kind == "receiving" && title != nil ? "receiving:\(title ?? "")" : kind)
                 }
-                self.ssdp.start { [weak self] in self?.fail("could not join the local network") }
+                self.ssdp.start(httpPort: port) { [weak self] in self?.fail("could not join the local network") }
             }
         }
     }
@@ -83,26 +85,5 @@ final class DlnaReceiver {
         ssdp.stop()
         http.stop()
         DlnaBridge.shared.reset()
-    }
-
-    /// First non-loopback IPv4 address on a Wi-Fi, Ethernet, or hotspot interface.
-    private static func localIPv4() -> String? {
-        var first: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&first) == 0, let start = first else { return nil }
-        defer { freeifaddrs(first) }
-        for pointer in sequence(first: start, next: { $0.pointee.ifa_next }) {
-            let interface = pointer.pointee
-            guard let address = interface.ifa_addr, address.pointee.sa_family == UInt8(AF_INET) else { continue }
-            let flags = Int32(interface.ifa_flags)
-            guard flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0 else { continue }
-            let name = String(cString: interface.ifa_name)
-            guard name.hasPrefix("en") || name.hasPrefix("bridge") else { continue }
-            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            let length = socklen_t(address.pointee.sa_len)
-            if getnameinfo(address, length, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
-                return String(cString: host)
-            }
-        }
-        return nil
     }
 }

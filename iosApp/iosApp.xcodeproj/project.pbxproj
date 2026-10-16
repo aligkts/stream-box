@@ -23,6 +23,7 @@
 		C0A1003127A0000000CA0004 /* CarPlayStrings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1003027A0000000CA0004 /* CarPlayStrings.swift */; };
 		C0A1004127A0000000CA0001 /* CarPlay.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0A1004027A0000000CA0001 /* CarPlay.strings */; };
 		C0A1005127A0000000CA0001 /* NowPlayingCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1005027A0000000CA0001 /* NowPlayingCenter.swift */; };
+		C0A1006127A0000000CA0001 /* LocalInterfaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1006027A0000000CA0001 /* LocalInterfaces.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -49,6 +50,7 @@
 		C0A1004227A0000000CA0001 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/CarPlay.strings; sourceTree = "<group>"; };
 		C0A1004227A0000000CA0002 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/CarPlay.strings; sourceTree = "<group>"; };
 		C0A1005027A0000000CA0001 /* NowPlayingCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingCenter.swift; sourceTree = "<group>"; };
+		C0A1006027A0000000CA0001 /* LocalInterfaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalInterfaces.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -133,6 +135,7 @@
 				C0A1001027A0000000CA0001 /* DlnaHttpListener.swift */,
 				C0A1001027A0000000CA0002 /* SsdpSocket.swift */,
 				C0A1001027A0000000CA0003 /* DlnaReceiver.swift */,
+				C0A1006027A0000000CA0001 /* LocalInterfaces.swift */,
 			);
 			path = Dlna;
 			sourceTree = "<group>";
@@ -256,6 +259,7 @@
 				C0A1001127A0000000CA0001 /* DlnaHttpListener.swift in Sources */,
 				C0A1001127A0000000CA0002 /* SsdpSocket.swift in Sources */,
 				C0A1001127A0000000CA0003 /* DlnaReceiver.swift in Sources */,
+				C0A1006127A0000000CA0001 /* LocalInterfaces.swift in Sources */,
 				7555FF83242A565900829871 /* ContentView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

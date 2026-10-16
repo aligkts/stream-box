@@ -256,7 +256,7 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
         #if DEBUG
         // TEMPORARY for in-car cast testing: show where the receiver listens.
         if let base = DlnaReceiver.shared.baseURL {
-            detail = [detail, "\(base)/device.xml"].compactMap { $0 }.joined(separator: "  ")
+            detail = [detail, base].compactMap { $0 }.joined(separator: "  ")
         }
         #endif
         let item = CPListItem(

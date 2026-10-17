@@ -151,7 +151,7 @@ request. It attaches no video surface, disables phone PiP, and restores the prio
 when leaving. It shares the same session; the car display retains its existing parked-video gate.
 Orientation requests target the active phone scene, not the CarPlay scene.
 
-### iOS manual VLC phone experiment (2026-10-17)
+### iOS VLC compatibility engine (2026-10-17, Release since P1.1)
 
 AVPlayer requests now use `AVURLAssetHTTPUserAgentKey` through `createStreamAsset` on iOS 16+.
 Blank values and CR/LF injection are omitted; iOS 15 keeps the system default because the public
@@ -159,10 +159,15 @@ option is unavailable. The platform tests verify option selection, availability 
 remote asset construction; actual HLS child-request headers have not been captured in a network test.
 
 `SwitchingStreamPlayer` wraps the native backend and an optional compatibility factory. Swift installs
-`VLCProbeBackend` only under DEBUG; the Kotlin `IosCompatibilityPlayer` relays commands, status and a
-native UIView. The phone surface follows renderer revisions and detaches stale native PiP controllers.
-The manual “Try with VLC” action is limited to channels and is available on the phone without a
-car and in the custom car window. Next/new media, Retry and either car connection transition
+`VLCBackend` (MobileVLCKit) in every configuration, Release included, since P1.1; the Kotlin
+`IosCompatibilityPlayer` relays commands, status and a native UIView. The phone surface follows
+renderer revisions and detaches stale native PiP controllers. The manual “Try compatibility mode” /
+“Use default player” action is limited to channels and is available on the phone without a car and
+in the custom car window. Automatic recovery (`nextRecoveryStep`) switches to the compatibility
+engine once per candidate only for classified codec/container/transport errors (not casts, not while
+AirPlay video is active), then tries the next backup, else shows the error. While compatibility plays,
+the phone player hides PiP and AirPlay and shows the compatibility notice; About shows the LGPL
+notice, license text, component list and source offer. UI text says “compatibility mode”, never “VLC”. Next/new media, Retry and either car connection transition
 restore native playback. `StreamPlayer.renderRevision` propagates through `PlaybackSession` and
 `CarNowPlaying`, so a renderer change is visible even when playback remains Buffering. Car snapshots
 read existing engine state without creating a player; the phone observer also does not allocate a
@@ -182,21 +187,23 @@ mute when playback becomes ready and preserves pause intent against late native 
 The official MobileVLCKit 3.7.3 archive is pinned by SHA-256 in `tools/setup_vlc.sh`, extracted
 into ignored `iosApp/Vendor`, and linked/embedded in every configuration via `tools/embed_vlc.sh`
 (unmodified dynamic framework, thinned to the build's `ARCHS`, with the LGPL text, notice and
-component list under `ThirdParty/`; see docs/STORE.md "VLC in Release (P1.1)"). Whether the Release
-build actually plays through VLC is decided by later P1.1 tasks. `tools/test_vlc_packaging.py` verifies the phase in
-disposable bundles. A production alternative-player release needs separate packaging/licensing,
-performance and physical vehicle validation. `tools/run_vlc_format_probe.sh` separately validates
+component list under `ThirdParty/`; see docs/STORE.md "VLC in Release (P1.1)"). The Release build
+plays through VLC on classified errors or on the manual choice. `tools/test_vlc_packaging.py` verifies the phase in
+disposable bundles, and `tools/inspect_release_app.py <StreamBox.app>` checks a built Release app
+(thinned framework, `@rpath` link, bundled notices, no Debug mirroring, Live Activity present).
+Distribution stays blocked on the owner gates in docs/STORE.md; performance and physical vehicle
+validation are still open. `tools/run_vlc_format_probe.sh` separately validates
 owned MP4/H264/AAC, MPEG-TS/H264/AAC, MKV/MPEG4/MP3 and HLS over loopback: video/time progression,
 pause/resume and asynchronous Stop passed. This library probe does not imply all provider streams
-work. The Debug adapter now uses a 20-second `CompatibilityWatchdog` with a monotonic clock for
+work. The adapter uses a 20-second `CompatibilityWatchdog` with a monotonic clock for
 startup/rebuffer waiting. It also tracks a media clock once it has demonstrably advanced, detecting
 stalls even if libVLC still reports Playing; unknown clocks alone do not count as stalled. Explicit
 pause suspends the budget and resume starts a fresh one. A timeout stops VLC asynchronously and
 latches Error through late callbacks/stop acknowledgement. Manual compatibility errors do not enter
 the session's native backup-URL fallback; explicit Retry returns to the primary/native engine.
 `PROBE_KIND=timeout tools/run_vlc_format_probe.sh` runs the actual adapter/relay, proving timeout,
-long pause, resume budget, fresh-backend recovery and release on the simulator. No automatic engine
-fallback has been added.
+long pause, resume budget, fresh-backend recovery and release on the simulator. Automatic engine
+fallback is limited to the classified errors above.
 
 The native iOS player keeps explicit playback intent separately from AVPlayer readiness. Polling an
 unready item preserves an explicit Paused state; Play reads the current native status rather than

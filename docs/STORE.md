@@ -149,16 +149,19 @@ Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`
 - Contact / seller: Ali / Alicious (confirm exact developer account names at publish time)
 - Support: alicious.apps@gmail.com
 
-## Local VLC phone and car-window prototype (2026-10-17)
+## VLC compatibility engine on phone and car window (2026-10-17, Release since P1.1)
 
-- Recreate the pinned local dependency with `bash tools/setup_vlc_probe.sh` before a Debug iOS build.
+- Recreate the pinned local dependency with `bash tools/setup_vlc.sh` before any iOS build.
 - MobileVLCKit 3.7.3 ships in every configuration as of P1.1; see "VLC in Release (P1.1)" below.
-- “Try with VLC” is a manual channel experiment on the phone or custom car window. Connection
-  transitions and new media return to native playback. The phone stays a remote while car VLC is
-  active; both car renderers use the existing video gate. Car VLC picture, gate hide/show and native
-  return were seen on the simulator. Physical car validation, PiP, AirPlay and universal codec
-  support are not established. The separate format probe passed owned MP4, TS, MKV and HLS samples;
-  corrupt-media startup waiting is bounded at 20 seconds in Debug; pause suspends the budget and explicit Retry returns to native playback.
+- “Try compatibility mode” is a manual channel action on the phone or custom car window; classified
+  codec/container/transport errors also switch to it automatically (not for casts). Connection
+  transitions and new media return to native playback. The phone stays a remote while car
+  compatibility playback is active; both car renderers use the existing video gate. Car VLC picture,
+  gate hide/show and native return were seen on the simulator (Debug, before P1.1). Physical car
+  validation and universal codec support are not established; PiP and AirPlay are hidden while
+  compatibility plays. The separate format probe passed owned MP4, TS, MKV and HLS samples;
+  corrupt-media startup waiting is bounded at 20 seconds; pause suspends the budget and explicit
+  Retry returns to native playback.
 - User-Agent overrides use the public AVURLAsset option on iOS 16+; iOS 15 retains the system default.
 - Screen capture is not included. Experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`.
 
@@ -166,8 +169,9 @@ Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`
 ### Debug phone mirroring experiment (2026-10-17)
 
 Mirror lab, the ReplayKit upload extension and its App Group are Debug-only prototype components.
-Release simulator artifact checked: no broadcast extension, mirroring App Group, ReplayKit or VLC
-linkage; Live Activity remains. Do not advertise screen mirroring in this release based on synthetic
+Release simulator artifact checked: no broadcast extension, mirroring App Group or ReplayKit
+linkage; Live Activity remains. (Since P1.1 Release does link MobileVLCKit; `tools/inspect_release_app.py`
+checks both facts.) Do not advertise screen mirroring in this release based on synthetic
 preview tests. The owner confirmed initial system capture, other-app floating preview and explicit Stop on Ali iPhone. Physical audio/video timing, remaining lifecycle transitions and sustained device performance are still acceptance gates. The Debug car-window follow-up adds a separate muted layer behind the existing gate and active-scene checks; real vehicle mirroring has not been verified. No release mirroring claim is made.
 
 ## VLC in Release (P1.1)
@@ -184,10 +188,41 @@ Packaging facts (Task 1, `tools/embed_vlc.sh`, Xcode phase "Embed VLC engine"):
 - Debug-only mirroring sources and `StreamBoxBroadcast.appex` remain excluded from Release.
 - Release distribution (TestFlight/App Store) is blocked until G1 is recorded here.
 
+Verification (2026-10-18, Xcode 26.5, commit after a732338):
+
+- `tools/inspect_release_app.py` fails on the Debug simulator app (broadcast extension, ReplayKit link,
+  mirroring symbols) and passes on the Release simulator app and on the Release device archive app.
+- The bundled NOTICE is byte-identical to `iosApp/ThirdParty/MobileVLCKit-NOTICE.txt` and to the
+  `ThirdPartyNoticesTest` constant. A Release simulator build bundles NOTICE, COPYING and COMPONENTS.
+- Component scan (nm/strings of the shipped arm64 binary): FFmpeg is the LGPL build (no
+  `--enable-gpl`, no libpostproc). x264/x265, libmpeg2, liba52, libdca, FAAD2, libmad, libdvdnav/libdvdread
+  and libcddb are absent. **libzvbi 0.2.35 is present** (VLC Teletext decoder). Upstream ships it under
+  GPL-2.0-or-later, so it is a possible GPL-only component. G3 must resolve it before distribution.
+  Details are in `iosApp/ThirdParty/MobileVLCKit-COMPONENTS.txt`.
+- Simulator only: the Release app auto-switched an owned MKV/MPEG-4 channel to compatibility mode.
+  The player showed the notice and no PiP/AirPlay buttons. About opened the license and the component text.
+  Not verified: physical iPhone, real car, car-window gate with compatibility playback in this build,
+  AirPlay audio sync, thermals, App Store validation.
+
+### VLC in Release (P1.1) - size
+
+| Measurement | Value |
+|---|---|
+| Release simulator `.app`, pre-P1.1 baseline `c9b7568` (`du -sk`) | 50,188 KB |
+| Release simulator `.app`, P1.1 (`du -sk`) | 84,952 KB (+34,764 KB) |
+| `MobileVLCKit.framework` inside the Release simulator app (`du -sk`) | 35,444 KB |
+| Embedded arm64 device binary, unsigned, `tools/embed_vlc.sh` (`stat -f%z`) | 36,064,672 bytes |
+| Same binary in the signed Release device archive (`stat -f%z`) | 36,540,992 bytes |
+| Release device archive `.app` (`du -sk`) | 71,272 KB |
+| App Thinning Size Report, `thinning = iPhone17,1`, development export | 28.1 MB compressed, 72.9 MB uncompressed |
+
+The thinning export used local Apple Development signing only (`method = debugging`). No account
+sign-in or App Store upload happened. This is not App Store validation (G4 stays open).
+
 Open owner gates:
 
 - [ ] G1 - LGPL approach: counsel confirms it suffices with App Store signing/FairPlay encryption (LGPL section 10) and whether object files for relinking must also be offered.
 - [ ] G2 - Source offer: owner approves the offer text and contact, and decides whether to self-host a copy of the source archive.
-- [ ] G3 - Component list: owner confirms `iosApp/ThirdParty/MobileVLCKit-COMPONENTS.txt` is complete and no GPL-only module is in the 3.7.3 binary (currently generated from upstream, unverified).
+- [ ] G3 - Component list: owner confirms `iosApp/ThirdParty/MobileVLCKit-COMPONENTS.txt` is complete and no GPL-only module is in the 3.7.3 binary (now from a binary scan; libzvbi 0.2.35 is a possible GPL-only component, see above; licenses unverified).
 - [ ] G4 - App Store validation: owner runs Xcode Organizer "Validate App" on a Release archive (no `PrivacyInfo.xcprivacy` exists today).
 - [ ] G5 - Naming: owner confirms the UI says "compatibility mode", About credits VideoLAN, and the "VLC" name/cone is not used in the UI.

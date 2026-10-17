@@ -11,7 +11,10 @@ sealed interface PlaybackState {
     data object Playing : PlaybackState
     data object Paused : PlaybackState
     data object Ended : PlaybackState
-    data class Error(val message: String?) : PlaybackState
+    data class Error(
+        val message: String?,
+        val kind: PlaybackErrorKind = PlaybackErrorKind.Unknown,
+    ) : PlaybackState
 }
 
 private val fixedRenderRevision = MutableStateFlow(0).asStateFlow()

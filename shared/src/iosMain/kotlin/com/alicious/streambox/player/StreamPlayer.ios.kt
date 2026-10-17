@@ -20,6 +20,7 @@ import platform.AVFoundation.AVPlayerTimeControlStatusPlaying
 import platform.AVFoundation.AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
 import platform.AVFoundation.allowsExternalPlayback
 import platform.AVFoundation.currentTime
+import platform.AVFoundation.externalPlaybackActive
 import platform.AVFoundation.duration
 import platform.AVFoundation.seekToTime
 import platform.CoreMedia.CMTimeGetSeconds
@@ -64,9 +65,15 @@ internal class IosStreamPlayer(
         playbackRequested = true
         _state.value = PlaybackState.Buffering
 
+        preflightErrorKind(url)?.let { kind ->
+            stopNativeAttempt()
+            _state.value = PlaybackState.Error(if (kind == PlaybackErrorKind.Missing) "Invalid stream URL" else "Unsupported stream type", kind)
+            return
+        }
         val nsUrl = NSURL.URLWithString(url)
         if (nsUrl == null) {
-            _state.value = PlaybackState.Error("Invalid stream URL")
+            stopNativeAttempt()
+            _state.value = PlaybackState.Error("Invalid stream URL", PlaybackErrorKind.Missing)
             return
         }
 
@@ -103,6 +110,8 @@ internal class IosStreamPlayer(
 
     override fun isMuted(): Boolean = avPlayer.muted
 
+    override val externalVideoRouteActive: Boolean get() = avPlayer.externalPlaybackActive
+
     override fun positionMillis(): Long {
         val seconds = CMTimeGetSeconds(avPlayer.currentTime())
         return if (seconds.isFinite() && seconds > 0) (seconds * 1000).toLong() else 0
@@ -132,6 +141,13 @@ internal class IosStreamPlayer(
         _state.value = PlaybackState.Idle
     }
 
+    /** A rejected URL must not leave the previous item playing or polling over the error. */
+    private fun stopNativeAttempt() {
+        pollJob?.cancel()
+        avPlayer.pause()
+        avPlayer.replaceCurrentItemWithPlayerItem(null)
+    }
+
     private fun startPolling() {
         pollJob?.cancel()
         pollJob = scope.launch {
@@ -146,7 +162,10 @@ internal class IosStreamPlayer(
         val item = avPlayer.currentItem
         when (item?.status) {
             AVPlayerItemStatusFailed -> {
-                _state.value = PlaybackState.Error(item.error?.localizedDescription)
+                _state.value = PlaybackState.Error(
+                    item.error?.localizedDescription,
+                    classifyNativeError(nativeErrorFacts(item.error, lastHttpStatus(item))),
+                )
             }
             AVPlayerItemStatusUnknown -> {
                 _state.value = if (playbackRequested) PlaybackState.Buffering else PlaybackState.Paused

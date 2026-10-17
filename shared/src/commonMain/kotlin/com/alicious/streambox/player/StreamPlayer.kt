@@ -40,6 +40,9 @@ interface StreamPlayer {
 
     fun seekTo(millis: Long) = Unit
 
+    /** True while video is routed to an external screen (AirPlay video); the compatibility engine cannot follow it. */
+    val externalVideoRouteActive: Boolean get() = false
+
     val compatibilityEngineAvailable: Boolean get() = false
     val usingCompatibilityEngine: Boolean get() = false
     fun useCompatibilityEngine(): Boolean = false

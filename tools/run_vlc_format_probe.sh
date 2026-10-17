@@ -4,6 +4,8 @@
 # Optional: DEVELOPER_DIR, VLC_FRAMEWORK, RESULT_PATH, SCREENSHOT_PATH, PROBE_TIMEOUT (seconds).
 # PROBE_KIND=timeout or network exercises real adapters and requires a current Debug Shared framework.
 # network injects loopback HTTP stalls; use PROBE_TIMEOUT=300 for paced HLS startup.
+# PROBE_KIND=errors drives a bare AVPlayer into real failures (403/404/closed port/no-range/MKV)
+# and classifies the observed domains/codes with the shared Kotlin code table.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -29,8 +31,10 @@ if [ "$PROBE_KIND" = timeout ] || [ "$PROBE_KIND" = network ]; then
   SHARED_FRAMEWORK="${SHARED_FRAMEWORK:-$ROOT/shared/build/xcode-frameworks/Debug/iphonesimulator$(xcrun --sdk iphonesimulator --show-sdk-version)/Shared.framework}"
   SOURCES=("$ROOT/tools/vlc_${PROBE_KIND}_probe.swift" "$ROOT/iosApp/iosApp/Playback/VLCProbeBackend.swift")
   EXTRA=(-D DEBUG -F "$(dirname "$SHARED_FRAMEWORK")" -framework Shared -lsqlite3 -Xlinker -dead_strip)
+elif [ "$PROBE_KIND" = errors ]; then
+  SOURCES=("$ROOT/tools/native_error_probe.swift")
 fi
-xcrun swiftc "${SOURCES[@]}" "${EXTRA[@]}" -parse-as-library -sdk "$SDK" -target "$ARCH-apple-ios15.0-simulator" -F "$(dirname "$VLC_FRAMEWORK")" -framework UIKit -framework MobileVLCKit -Xlinker -rpath -Xlinker @executable_path/Frameworks -module-cache-path "$BUILD/module-cache" -o "$APP/VLCFormatProbe"
+xcrun swiftc "${SOURCES[@]}" ${EXTRA[@]+"${EXTRA[@]}"} -parse-as-library -sdk "$SDK" -target "$ARCH-apple-ios15.0-simulator" -F "$(dirname "$VLC_FRAMEWORK")" -framework UIKit -framework MobileVLCKit -Xlinker -rpath -Xlinker @executable_path/Frameworks -module-cache-path "$BUILD/module-cache" -o "$APP/VLCFormatProbe"
 python3 - <<'PYINFO'
 import os, plistlib
 from pathlib import Path
@@ -41,7 +45,7 @@ PYINFO
 codesign --force --sign - "$APP/Frameworks/MobileVLCKit.framework"
 codesign --force --sign - "$APP"
 python3 - <<'PYRUN'
-import functools, http.server, json, os, pathlib, re, subprocess, sys, threading, time, uuid
+import functools, http.server, json, os, pathlib, re, socket, subprocess, sys, threading, time, uuid
 sys.path.insert(0, str(pathlib.Path(os.environ["ROOT"]) / "tools"))
 from vlc_probe_cleanup import cleanup_probe
 fixtures = pathlib.Path(os.environ['FIXTURE_DIR']).resolve()
@@ -49,6 +53,11 @@ for name in ('owned.mp4', 'owned.ts', 'owned.mkv', 'owned.m3u8', 'corrupt.mp4'):
     if not (fixtures / name).is_file():
         raise SystemExit(f'Missing owned fixture: {name}')
 network_up = threading.Event(); network_up.set()
+errors_kind = os.environ["PROBE_KIND"] == "errors"
+def closed_port():
+    with socket.socket() as probe_socket:
+        probe_socket.bind(('127.0.0.1', 0)); return probe_socket.getsockname()[1]
+CLOSED_PORT = closed_port() # bound then closed: connections are refused
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if os.environ["PROBE_KIND"] == "network" and self.path in ("/control/drop", "/control/restore"):
@@ -60,12 +69,23 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         if os.environ["PROBE_KIND"] == "network": print("Fixture HTTP:", self.command, self.path, flush=True)
     def send_head(self):
         # MP4 with a tail moov atom needs seekable HTTP input (single byte ranges).
+        no_range = False
+        if errors_kind:
+            status = re.fullmatch(r'/status/(4\d\d)/.*', self.path)
+            if status:
+                self.send_error(int(status.group(1))); return None
+            if self.path.startswith('/unreachable/'):
+                self.send_response(302)
+                self.send_header('Location', f'http://127.0.0.1:{CLOSED_PORT}/' + self.path.split('/', 2)[2])
+                self.send_header('Content-Length', '0'); self.end_headers(); return None
+            if self.path.startswith('/norange/'):
+                no_range = True; self.path = '/' + self.path.split('/', 2)[2]
         path = pathlib.Path(self.translate_path(self.path))
         if not path.is_file():
             self.send_error(404); return None
         size = path.stat().st_size
         start, end = 0, size - 1
-        value = self.headers.get('Range')
+        value = None if no_range else self.headers.get('Range')
         if value:
             match = re.fullmatch(r'bytes=(\d*)-(\d*)', value.strip())
             if not match or not any(match.groups()):
@@ -78,7 +98,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
             if start > end or start >= size:
                 self.send_response(416); self.send_header('Content-Range', f'bytes */{size}'); self.end_headers(); return None
         self.send_response(206 if value else 200)
-        self.send_header('Accept-Ranges', 'bytes')
+        if not no_range: self.send_header('Accept-Ranges', 'bytes')
         self.send_header('Content-Type', 'video/mp2t' if path.suffix == '.ts' else 'application/vnd.apple.mpegurl' if path.suffix == '.m3u8' else self.guess_type(str(path)))
         self.send_header('Content-Length', str(end - start + 1))
         if value: self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
@@ -102,6 +122,23 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 udid = os.environ['SIMULATOR_UDID']; bundle = 'com.alicious.streambox.vlcprobe'
 def sim(*args, check=True):
     return subprocess.run(['xcrun', 'simctl', *args], check=check, text=True, capture_output=True, timeout=30)
+def classify_error_rows(result):
+    # Mirrors classifyNativeError; the code table is read from the Kotlin source, the single source of truth.
+    source = (pathlib.Path(os.environ['ROOT']) / 'shared/src/commonMain/kotlin/com/alicious/streambox/player/PlaybackErrorClassifier.kt').read_text()
+    consts = dict(re.findall(r'private const val (\w+) = "([^"]+)"', source))
+    table = {}
+    for const, body in re.findall(r'(\w+) to mapOf\((.*?)\n    \)', source, re.S):
+        for code, kind in re.findall(r'(-?\d+)L to PlaybackErrorKind\.(\w+)', body):
+            table[(consts[const], int(code))] = kind
+    blocking = ['Auth', 'Missing', 'Network', 'Protected']; switchable = ['Codec', 'Container', 'Transport']
+    for row in result['results']:
+        if not row.get('failed'): row['kind'] = None; continue
+        codes = [(row['domain'], row['code'])] + [(u['domain'], u['code']) for u in row['underlying']]
+        kinds = [table[c] for c in codes if c in table]
+        kinds += {401: ['Auth'], 403: ['Auth'], 404: ['Missing'], 410: ['Missing']}.get(row.get('httpStatus'), [])
+        row['kind'] = next((k for k in blocking if k in kinds), next((k for k in kinds if k in switchable), 'Unknown'))
+        row['classifiedAsExpected'] = row['kind'] in row['expected']
+    result['allPassed'] = result['allPassed'] and all(r.get('classifiedAsExpected') for r in result['results'])
 run_id = str(uuid.uuid4()); launched = False
 try:
     sim('install', udid, str(pathlib.Path(os.environ['BUILD']) / 'VLCFormatProbe.app'))
@@ -119,6 +156,7 @@ try:
         if result_file.exists():
             result = json.loads(result_file.read_text())
             if result.get('runID') == run_id:
+                if errors_kind: classify_error_rows(result)
                 pathlib.Path(os.environ['RESULT_PATH']).write_text(json.dumps(result, indent=2) + '\n')
                 print(json.dumps(result, indent=2), flush=True)
                 if not result['allPassed']: raise SystemExit(1)

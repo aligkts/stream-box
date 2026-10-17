@@ -103,6 +103,7 @@ class SwitchingStreamPlayer internal constructor(
     override fun isMuted() = muted
     override fun positionMillis() = if (stopping) 0 else renderPlayer.positionMillis()
     override fun durationMillis() = if (stopping) null else renderPlayer.durationMillis()
+    override val externalVideoRouteActive get() = !stopping && renderPlayer.externalVideoRouteActive
     override fun seekTo(millis: Long) { if (!stopping && !released) renderPlayer.seekTo(millis) }
     override fun retry() { lastUrl?.let { setMedia(it, lastUserAgent) } }
     override fun release() = releaseWhenStopped {}

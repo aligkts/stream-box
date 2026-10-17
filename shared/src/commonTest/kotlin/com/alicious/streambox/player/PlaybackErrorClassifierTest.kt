@@ -36,6 +36,20 @@ class PlaybackErrorClassifierTest {
         )
     }
 
+    /** Chains observed from real AVPlayer failures (tools/native_error_probe.swift, iOS 26.5 simulator). */
+    @Test fun simulatorObservedChainsClassify() {
+        fun chain(vararg codes: Pair<String, Long>) =
+            classifyNativeError(NativeErrorFacts(codes.map { ErrorCode(it.first, it.second) }))
+        val av = "AVFoundationErrorDomain"
+        val url = "NSURLErrorDomain"
+        val cm = "CoreMediaErrorDomain"
+        assertEquals(PlaybackErrorKind.Container, chain(av to -11828, "NSOSStatusErrorDomain" to -12847)) // MKV
+        assertEquals(PlaybackErrorKind.Transport, chain(av to -11850, cm to -12939)) // progressive TS, no ranges
+        assertEquals(PlaybackErrorKind.Auth, chain(url to -1102, cm to -12660)) // HLS playlist 403
+        assertEquals(PlaybackErrorKind.Missing, chain(url to -1100, cm to -12938)) // HLS playlist 404
+        assertEquals(PlaybackErrorKind.Network, chain(url to -1004, url to -1004, "kCFErrorDomainCFNetwork" to -1004)) // refused
+    }
+
     @Test fun blockingCauseAnywhereInChainWins() {
         assertEquals(
             PlaybackErrorKind.Network,

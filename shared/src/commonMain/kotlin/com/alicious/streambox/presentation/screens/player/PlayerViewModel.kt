@@ -100,7 +100,7 @@ data class PlayerUiState(
     val backupError: String? = null,
     val backupSaving: Boolean = false,
 ) {
-    val mode: PlayerMode get() = playerMode(carConnected, watchOnPhone)
+    val mode: PlayerMode get() = playerMode(carConnected, watchOnPhone && !usingCompatibility)
 }
 
 class PlayerViewModel(
@@ -185,6 +185,9 @@ class PlayerViewModel(
             session.hasNext.collect { value -> _ui.update { it.copy(hasNext = value) } }
         }
         viewModelScope.launch {
+            session.renderRevision.collect { syncEngineUi() }
+        }
+        viewModelScope.launch {
             session.state.collect { state ->
                 syncEngineUi()
                 when (state) {
@@ -199,9 +202,9 @@ class PlayerViewModel(
     }
 
     private fun syncEngineUi() {
-        val compatible = session.player.usingCompatibilityEngine
+        val compatible = session.usingCompatibilityEngine
         _ui.update { it.copy(
-            compatibilityAvailable = session.player.compatibilityEngineAvailable,
+            compatibilityAvailable = session.compatibilityEngineAvailable,
             usingCompatibility = compatible,
             pipSupported = !compatible && isPictureInPictureSupported(),
         ) }

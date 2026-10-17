@@ -137,4 +137,20 @@ class PlayerRemoteTest {
         assertFalse(viewModel.ui.value.carMode)
     }
 
+    @kotlin.test.Test fun compatibilityVideoRemainsOwnedByCarEvenAfterWatchOnPhone() {
+        kotlin.test.assertEquals(PlayerMode.Remote, PlayerUiState(carConnected = true, watchOnPhone = true, usingCompatibility = true).mode)
+        kotlin.test.assertEquals(PlayerMode.Local, PlayerUiState(carConnected = false, usingCompatibility = true).mode)
+    }
+
+    @Test fun stoppingWithPhoneObserverDoesNotCreateAnUnusedReplacement() = runTest {
+        var creations = 0
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val session = PlaybackSession({ creations++; FakeStreamPlayer() }, repository, settings, RecordingAnalytics(), scope)
+        val model = PlayerViewModel("a", repository, settings, session)
+        assertEquals(1, creations)
+        session.stop()
+        assertEquals(1, creations, "Observing renderer changes must not create a player after Stop")
+        assertFalse(model.ui.value.compatibilityAvailable)
+    }
+
 }

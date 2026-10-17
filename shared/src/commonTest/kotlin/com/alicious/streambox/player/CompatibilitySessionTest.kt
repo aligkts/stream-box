@@ -10,7 +10,7 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CompatibilitySessionTest {
-    @Test fun carConnectionRestoresNativeAndPreventsCompatibilitySelection() = runTest {
+    @Test fun carConnectionRestoresNativeButAllowsManualCarSelection() = runTest {
         val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
         val wrapper = SwitchingStreamPlayer({ FakeStreamPlayer() }, { FakeStreamPlayer() }, scope)
         val session = PlaybackSession({ wrapper }, FakePlaylistRepository(channels = listOf(Channel("a", "p", name="A", streamUrl="https://media.test/a"))), FakeSettingsRepository(), RecordingAnalytics(), scope)
@@ -19,7 +19,10 @@ class CompatibilitySessionTest {
         assertTrue(wrapper.usingCompatibilityEngine)
         session.carConnected = true
         assertFalse(wrapper.usingCompatibilityEngine)
-        assertFalse(session.tryCompatibilityPlayback())
+        assertTrue(session.tryCompatibilityPlayback())
+        assertTrue(wrapper.usingCompatibilityEngine)
+        session.carConnected = false
+        assertFalse(wrapper.usingCompatibilityEngine)
     }
     @Test fun externalMediaCannotSelectCompatibility() = runTest {
         val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))

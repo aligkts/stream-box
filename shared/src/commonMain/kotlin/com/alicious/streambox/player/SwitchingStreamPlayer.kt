@@ -17,7 +17,7 @@ class SwitchingStreamPlayer internal constructor(
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
     override val state = _state.asStateFlow()
     private val _renderRevision = MutableStateFlow(0)
-    val renderRevision: StateFlow<Int> = _renderRevision.asStateFlow()
+    override val renderRevision: StateFlow<Int> = _renderRevision.asStateFlow()
     var renderPlayer: StreamPlayer = nativeFactory()
         private set
     override val compatibilityEngineAvailable get() = compatibilityFactory != null

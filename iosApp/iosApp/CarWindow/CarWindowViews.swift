@@ -303,11 +303,15 @@ struct CarPlayerView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if gate.videoAllowed, let player = CarPlayBridge.shared.currentAVPlayer() {
-                // Stay inside the safe area so the car's own side bar never covers the picture.
-                CarVideoLayer(player: player)
+            if gate.videoAllowed {
+                // Both renderers remain inside the car safe area and behind the same gate.
+                if snapshot?.usingCompatibility == true, let view = CarPlayBridge.shared.currentCompatibilityView() {
+                    CarCompatibilityLayer(videoView: view).id(snapshot?.renderRevision)
+                } else if let player = CarPlayBridge.shared.currentAVPlayer() {
+                    CarVideoLayer(player: player).id(snapshot?.renderRevision)
+                }
             } else {
-                // Safety: no picture unless the car is known to be parked.
+                // No picture unless the existing location/interface gate allows it.
                 VStack(spacing: 8) {
                     Text(snapshot?.title ?? "").font(.system(size: 20, weight: .semibold))
                     Text(Self.message(for: gate.block)).font(.system(size: 14)).foregroundColor(.gray)
@@ -350,6 +354,16 @@ struct CarPlayerView: View {
                 }
                 Text(snapshot?.title ?? "").font(.system(size: 16, weight: .semibold)).lineLimit(1)
                 Spacer()
+                if snapshot?.compatibilityAvailable == true && snapshot?.channelId != nil {
+                    Button(snapshot?.usingCompatibility == true ? "Use default player" : "Try with VLC") {
+                        if snapshot?.usingCompatibility == true { session.useNativePlayback() }
+                        else { _ = session.tryCompatibilityPlayback() }
+                        showControls()
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .padding(8)
+                    .accessibilityLabel(snapshot?.usingCompatibility == true ? "Use default player" : "Try with VLC")
+                }
             }
             .background(LinearGradient(colors: [.black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
             Spacer()
@@ -410,5 +424,29 @@ private struct CarVideoLayer: UIViewRepresentable {
     final class PlayerView: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+}
+
+/// A container owns the libVLC drawable only while the car video gate is open.
+private struct CarCompatibilityLayer: UIViewRepresentable {
+    let videoView: UIView
+
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        container.backgroundColor = .black
+        container.isUserInteractionEnabled = false
+        videoView.removeFromSuperview()
+        container.addSubview(videoView)
+        videoView.frame = container.bounds
+        videoView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        return container
+    }
+
+    func updateUIView(_ container: UIView, context: Context) {
+        videoView.frame = container.bounds
+    }
+
+    static func dismantleUIView(_ container: UIView, coordinator: ()) {
+        container.subviews.forEach { $0.removeFromSuperview() }
     }
 }

@@ -161,9 +161,18 @@ remote asset construction; actual HLS child-request headers have not been captur
 `SwitchingStreamPlayer` wraps the native backend and an optional compatibility factory. Swift installs
 `VLCProbeBackend` only under DEBUG; the Kotlin `IosCompatibilityPlayer` relays commands, status and a
 native UIView. The phone surface follows renderer revisions and detaches stale native PiP controllers.
-The manual “Try with VLC” action is limited to channels with no car connected. Next/new media and
-Retry restore native playback. A car connection also requests native playback, so the current
-AVPlayer car renderer remains in use. Compatibility PiP and AirPlay controls are hidden.
+The manual “Try with VLC” action is limited to channels and is available on the phone without a
+car and in the custom car window. Next/new media, Retry and either car connection transition
+restore native playback. `StreamPlayer.renderRevision` propagates through `PlaybackSession` and
+`CarNowPlaying`, so a renderer change is visible even when playback remains Buffering. Car snapshots
+read existing engine state without creating a player; the phone observer also does not allocate a
+replacement after Stop.
+
+The car window mounts the compatibility UIView in its safe area only while the existing video gate
+allows it, and detaches it when blocked or leaving the player. While car VLC is active the phone is
+always a remote, including after a previous Watch on phone choice: a UIView cannot belong to two
+screens. Disconnect requests native playback behind the asynchronous stop barrier. Compatibility
+PiP and AirPlay controls remain hidden.
 
 Player stop is acknowledged asynchronously (`releaseWhenStopped`); a replacement waits for it and
 only the newest pending media request starts. PlaybackSession also holds a stop barrier across Stop
@@ -175,7 +184,11 @@ into ignored `iosApp/Vendor`, and linked/embedded only in Debug via `tools/embed
 A license/source notice accompanies the Debug component. Release removes any stale prototype files
 from a reused bundle and has no VLC linker flag; `tools/test_vlc_packaging.py` verifies cleanup in a
 disposable bundle. A production alternative-player release needs separate packaging/licensing,
-format, performance and vehicle-rendering validation. No automatic engine fallback has been added.
+performance and physical vehicle validation. `tools/run_vlc_format_probe.sh` separately validates
+owned MP4/H264/AAC, MPEG-TS/H264/AAC, MKV/MPEG4/MP3 and HLS over loopback: video/time progression,
+pause/resume and asynchronous Stop passed. This library probe does not imply all provider streams
+work. Corrupt input produced no engine Error before the bounded observation timeout, so application
+startup timeout/error feedback is not proven. No automatic engine fallback has been added.
 
 ### Car window (2026-10-16)
 

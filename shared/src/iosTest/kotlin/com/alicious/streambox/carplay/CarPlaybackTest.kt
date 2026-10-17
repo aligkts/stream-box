@@ -108,4 +108,46 @@ class CarPlaybackTest {
         session.play("a", listOf("a"), PlaybackSurface.CAR)
         assertEquals(before, calls)
     }
+    @Test fun rendererSwitchNotifiesCarEvenWhenBothBackendsAreBuffering() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val wrapper = com.alicious.streambox.player.SwitchingStreamPlayer({ FakeStreamPlayer() }, { FakeStreamPlayer() }, scope)
+        val session = PlaybackSession({ wrapper }, repository, FakeSettingsRepository(), RecordingAnalytics(), scope)
+        val snapshots = mutableListOf<CarNowPlaying>()
+        val subscription = CarPlayback(session, repository, scope).observe { snapshots += it }
+        session.play("a", listOf("a"), PlaybackSurface.PHONE)
+        val before = snapshots.size
+        assertTrue(session.tryCompatibilityPlayback())
+        assertEquals("buffering", snapshots.last().state)
+        assertTrue(snapshots.size > before, "Renderer changed but the car did not redraw")
+        subscription.cancel()
+    }
+
+    @Test fun rendererRevisionDoesNotReplayStaleIdleWhilePlaylistLookupIsPending() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slowMetadata = object : com.alicious.streambox.domain.repository.PlaylistRepository by repository {
+            override suspend fun getPlaylist(id: String): Playlist? {
+                gate.await()
+                return repository.getPlaylist(id)
+            }
+        }
+        val wrapper = com.alicious.streambox.player.SwitchingStreamPlayer({ FakeStreamPlayer() }, { FakeStreamPlayer() }, scope)
+        val session = PlaybackSession({ wrapper }, repository, FakeSettingsRepository(), RecordingAnalytics(), scope)
+        val snapshots = mutableListOf<CarNowPlaying>()
+        var staleIdle = 0
+        val subscription = CarPlayback(session, slowMetadata, scope).observe {
+            snapshots += it
+            if (it.state == "idle" && session.current.value != null) staleIdle++
+        }
+        testScheduler.runCurrent()
+        assertEquals("idle", snapshots.last().state)
+        session.play("a", listOf("a"), PlaybackSurface.CAR)
+        testScheduler.runCurrent()
+        assertEquals(0, staleIdle, "A new renderer must not replay old idle metadata and close the car player")
+        gate.complete(Unit)
+        testScheduler.runCurrent()
+        assertEquals("a", snapshots.last().channelId)
+        subscription.cancel()
+    }
+
 }

@@ -1,6 +1,8 @@
 package com.alicious.streambox.player
 
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 sealed interface PlaybackState {
     data object Idle : PlaybackState
@@ -12,7 +14,11 @@ sealed interface PlaybackState {
     data class Error(val message: String?) : PlaybackState
 }
 
+private val fixedRenderRevision = MutableStateFlow(0).asStateFlow()
+
 interface StreamPlayer {
+    /** Changes when the underlying video renderer is replaced, independently of playback status. */
+    val renderRevision: StateFlow<Int> get() = fixedRenderRevision
     val state: StateFlow<PlaybackState>
     fun setMedia(url: String, userAgent: String? = null)
     fun play()

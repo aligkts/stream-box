@@ -18,6 +18,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import org.koin.mp.KoinPlatform
 import platform.AVFoundation.AVPlayer
+import platform.UIKit.UIView
+import com.alicious.streambox.player.IosCompatibilityPlayer
 
 /**
  * Entry point for the Swift side. The app can be launched straight onto the car display
@@ -106,6 +108,12 @@ object CarPlayBridge {
         val player = session.player
         val backend = (player as? SwitchingStreamPlayer)?.renderPlayer ?: player
         return (backend as? IosStreamPlayer)?.avPlayer
+    }
+
+    /** One drawable: the phone stays a remote while this car-owned backend is active. */
+    fun currentCompatibilityView(): UIView? {
+        val wrapper = session.player as? SwitchingStreamPlayer ?: return null
+        return (wrapper.renderPlayer as? IosCompatibilityPlayer)?.videoView
     }
 
     fun carDisconnected() {

@@ -150,12 +150,13 @@ fun PlayerScreen(
                 )
             }
             TextButton(
+                enabled = !ui.usingCompatibility,
                 onClick = { viewModel.setWatchOnPhone(true) },
                 modifier = Modifier
                     .align(Alignment.Center)
                     .offset(y = 110.dp),
             ) {
-                Text(stringResource(Res.string.player_watch_on_phone), color = Color.White)
+                Text(if (ui.usingCompatibility) "Use default player on car to watch on phone" else stringResource(Res.string.player_watch_on_phone), color = Color.White)
             }
         } else {
             StreamPlayerSurface(

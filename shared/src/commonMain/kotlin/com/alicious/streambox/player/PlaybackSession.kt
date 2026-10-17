@@ -79,7 +79,7 @@ class PlaybackSession internal constructor(
     var carConnected: Boolean
         get() = _carConnected.value
         set(value) {
-            if (value) activePlayer?.useNativeEngine()
+            if (value != _carConnected.value) activePlayer?.useNativeEngine()
             _carConnected.value = value
         }
 
@@ -113,6 +113,11 @@ class PlaybackSession internal constructor(
     private var activePlayer: StreamPlayer? = null
     private var stopBarrier: CompletableDeferred<Unit>? = null
     private var stateJob: Job? = null
+    private var renderJob: Job? = null
+    private val _renderRevision = MutableStateFlow(0)
+    val renderRevision = _renderRevision.asStateFlow()
+    val compatibilityEngineAvailable: Boolean get() = activePlayer?.compatibilityEngineAvailable == true
+    val usingCompatibilityEngine: Boolean get() = activePlayer?.usingCompatibilityEngine == true
     private var playJob: Job? = null
 
     private var queue: List<String> = emptyList()
@@ -130,6 +135,7 @@ class PlaybackSession internal constructor(
         get() = activePlayer ?: createPlayer().also { created ->
             activePlayer = created
             stateJob = scope.launch { created.state.collect(::onPlayerState) }
+            renderJob = scope.launch { created.renderRevision.collect { _renderRevision.value++ } }
         }
 
     fun play(channelId: String, queue: List<String>, surface: PlaybackSurface) {
@@ -211,9 +217,9 @@ class PlaybackSession internal constructor(
         }
     }
 
-    /** First compatibility experiment is phone-only, manual and limited to channels. */
+    /** Manual channel-only experiment. The connected car owns the compatibility video surface. */
     fun tryCompatibilityPlayback(): Boolean {
-        if (carConnected || _current.value == null || playJob?.isActive == true) return false
+        if (_current.value == null || playJob?.isActive == true) return false
         return activePlayer?.useCompatibilityEngine() == true
     }
 
@@ -259,12 +265,14 @@ class PlaybackSession internal constructor(
         if (leaving != null) scope.launch { localVideos?.savePosition(leaving.first, leaving.second) }
         playJob?.cancel()
         stateJob?.cancel()
+        renderJob?.cancel()
         activePlayer?.let { leavingPlayer ->
             val barrier = CompletableDeferred<Unit>()
             stopBarrier = barrier
             leavingPlayer.releaseWhenStopped { barrier.complete(Unit) }
         }
         activePlayer = null
+        _renderRevision.value++
         queue = emptyList()
         index = -1
         _current.value = null

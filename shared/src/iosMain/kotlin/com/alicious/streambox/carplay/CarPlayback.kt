@@ -23,6 +23,9 @@ data class CarNowPlaying(
     val isExternal: Boolean,
     /** One of the user's own videos (a kind of external media, but not a cast). */
     val isLocalVideo: Boolean = false,
+    val renderRevision: Int = 0,
+    val compatibilityAvailable: Boolean = false,
+    val usingCompatibility: Boolean = false,
 )
 
 class CarPlayback(
@@ -36,9 +39,9 @@ class CarPlayback(
                 session.state,
                 session.current,
                 session.external,
-                session.hasPrevious,
-                session.hasNext,
-            ) { state, channel, external, hasPrevious, hasNext ->
+                combine(session.hasPrevious, session.hasNext) { previous, next -> previous to next },
+                session.renderRevision,
+            ) { state, channel, external, queue, revision ->
                 CarNowPlaying(
                     state = when (state) {
                         is PlaybackState.Idle -> if (channel == null && external == null) "idle" else "buffering"
@@ -51,10 +54,13 @@ class CarPlayback(
                     title = channel?.name ?: external?.title,
                     subtitle = channel?.let { repository.getPlaylist(it.playlistId)?.name },
                     logoUrl = channel?.logoUrl,
-                    hasPrevious = hasPrevious,
-                    hasNext = hasNext,
+                    hasPrevious = queue.first,
+                    hasNext = queue.second,
                     isExternal = external != null,
                     isLocalVideo = external?.localVideoId != null,
+                    renderRevision = revision,
+                    compatibilityAvailable = session.compatibilityEngineAvailable,
+                    usingCompatibility = session.usingCompatibilityEngine,
                 )
             }.distinctUntilChanged().collect { onChange(it) }
         }

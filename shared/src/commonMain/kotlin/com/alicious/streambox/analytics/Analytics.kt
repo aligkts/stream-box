@@ -31,6 +31,8 @@ object AnalyticsEvents {
     const val CAST_PLAY_SUCCEEDED = "cast_play_succeeded"
     const val CAST_PLAY_FAILED = "cast_play_failed"
     const val CAST_BLOCKED_QUOTA = "cast_blocked_quota"
+    /** Params: [PARAM_ERROR] (error kind) and [PARAM_SURFACE]. Never the URL. */
+    const val PLAYBACK_ENGINE_AUTO_SWITCHED = "playback_engine_auto_switched"
 
     const val PARAM_SOURCE_TYPE = "source_type"
     const val PARAM_ERROR = "error"

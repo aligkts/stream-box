@@ -25,6 +25,7 @@ private val codeTable: Map<String, Map<Long, PlaybackErrorKind>> = mapOf(
     URL_DOMAIN to mapOf(
         -1012L to PlaybackErrorKind.Auth,
         -1013L to PlaybackErrorKind.Auth,
+        -1102L to PlaybackErrorKind.Auth, // NoPermissionsToReadFile: primary error of an HLS playlist 403
         -1000L to PlaybackErrorKind.Missing,
         -1100L to PlaybackErrorKind.Missing,
         -1001L to PlaybackErrorKind.Network,

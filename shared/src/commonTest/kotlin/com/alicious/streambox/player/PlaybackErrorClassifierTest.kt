@@ -50,6 +50,11 @@ class PlaybackErrorClassifierTest {
         assertEquals(PlaybackErrorKind.Network, chain(url to -1004, url to -1004, "kCFErrorDomainCFNetwork" to -1004)) // refused
     }
 
+    /** Task 3 probe: an HLS playlist 403 surfaced with NSURLErrorDomain -1102 as the primary error. */
+    @Test fun urlNoPermissionsIsAuth() {
+        assertEquals(PlaybackErrorKind.Auth, classifyNativeError(NativeErrorFacts(listOf(ErrorCode("NSURLErrorDomain", -1102)))))
+    }
+
     @Test fun blockingCauseAnywhereInChainWins() {
         assertEquals(
             PlaybackErrorKind.Network,

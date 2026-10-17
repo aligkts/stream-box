@@ -9,6 +9,7 @@ import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
+import com.alicious.streambox.player.PlaybackErrorKind
 import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.StreamPlayer
 import kotlinx.coroutines.flow.Flow
@@ -48,6 +49,11 @@ class FakeStreamPlayer : StreamPlayer {
         released = true
         mutableState.value = PlaybackState.Idle
     }
+
+    override var externalVideoRouteActive = false
+
+    /** Reports a classified playback failure, as a native or compatibility backend would. */
+    fun fail(kind: PlaybackErrorKind) { mutableState.value = PlaybackState.Error("x", kind) }
 }
 
 class FakePlaylistRepository(

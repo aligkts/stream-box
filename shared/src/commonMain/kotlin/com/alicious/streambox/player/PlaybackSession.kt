@@ -79,7 +79,10 @@ class PlaybackSession internal constructor(
     var carConnected: Boolean
         get() = _carConnected.value
         set(value) {
-            if (value != _carConnected.value) activePlayer?.useNativeEngine()
+            if (value != _carConnected.value) {
+                activePlayer?.useNativeEngine()
+                autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY // one fresh automatic attempt per connection change
+            }
             _carConnected.value = value
         }
 
@@ -89,6 +92,10 @@ class PlaybackSession internal constructor(
     private val backupStreams = BackupStreams(settingsRepository)
     private var streamCandidates = emptyList<String>()
     private var candidateIndex = 0
+    /** The candidate on which the compatibility engine was already tried automatically. */
+    private var autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
+    /** False from a new play request until its media is handed to the player: errors of the old media are only shown. */
+    private var recoveryArmed = false
     private var streamUserAgent: String? = null
     private var playbackRequested = true
 
@@ -142,6 +149,8 @@ class PlaybackSession internal constructor(
 
     fun play(channelId: String, queue: List<String>, surface: PlaybackSurface) {
         streamCandidates = emptyList()
+        recoveryArmed = false
+        autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
         playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
@@ -161,12 +170,15 @@ class PlaybackSession internal constructor(
      */
     fun playExternal(title: String?, url: String, onFirstPlaying: () -> Unit = {}) {
         streamCandidates = emptyList()
+        recoveryArmed = false
         playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
             stopBarrier?.await()
             leaveLocalVideo()
             streamCandidates = emptyList()
+            candidateIndex = 0
+            autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
             queue = emptyList()
             index = -1
             resetTracking()
@@ -178,6 +190,7 @@ class PlaybackSession internal constructor(
             val settingsUa = settingsRepository.getDefaultUserAgent().trim().takeIf { it.isNotEmpty() }
             val active = player
             val keepMuted = active.isMuted()
+            recoveryArmed = true
             active.setMedia(url = url, userAgent = settingsUa)
             if (keepMuted) active.setMuted(true)
             if (!playbackRequested) active.pause()
@@ -187,6 +200,7 @@ class PlaybackSession internal constructor(
     /** Plays one of the user's own videos, resuming where it was left. */
     fun playLocalVideo(id: String, surface: PlaybackSurface) {
         streamCandidates = emptyList()
+        recoveryArmed = false
         playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
@@ -202,6 +216,8 @@ class PlaybackSession internal constructor(
             }
             leaveLocalVideo()
             streamCandidates = emptyList()
+            candidateIndex = 0
+            autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
             queue = emptyList()
             index = -1
             this@PlaybackSession.surface = surface
@@ -214,6 +230,7 @@ class PlaybackSession internal constructor(
             pendingSeekMillis = if (restartFromBeginning) 0 else resumeFrom(video.positionMillis, video.durationMillis)
             val active = player
             val keepMuted = active.isMuted()
+            recoveryArmed = true
             active.setMedia(url = url, userAgent = null)
             if (keepMuted) active.setMuted(true)
             if (!playbackRequested) active.pause()
@@ -229,7 +246,10 @@ class PlaybackSession internal constructor(
     /** Manual channel-only experiment. The connected car owns the compatibility video surface. */
     fun tryCompatibilityPlayback(): Boolean {
         if (_current.value == null || playJob?.isActive == true) return false
-        return activePlayer?.useCompatibilityEngine() == true
+        val switched = activePlayer?.useCompatibilityEngine() == true
+        // A manual choice is the user's: its failure is shown, not routed to backups.
+        if (switched) autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
+        return switched
     }
 
     fun useNativePlayback() { activePlayer?.useNativeEngine() }
@@ -271,6 +291,7 @@ class PlaybackSession internal constructor(
             play(channel.id, queue, surface)
         } else {
             resetTracking()
+            autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
             active.retry()
         }
     }
@@ -279,6 +300,7 @@ class PlaybackSession internal constructor(
         playbackRequested = false
         setSleepTimer(null)
         streamCandidates = emptyList()
+        recoveryArmed = false
         val leaving = localVideoProgress()
         positionJob?.cancel()
         positionJob = null
@@ -313,6 +335,7 @@ class PlaybackSession internal constructor(
         val target = queue.getOrNull(index + delta) ?: return
         val targetIndex = index + delta
         streamCandidates = emptyList()
+        recoveryArmed = false
         playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
@@ -340,25 +363,16 @@ class PlaybackSession internal constructor(
         val keepMuted = active.isMuted()
         streamCandidates = (listOf(channel.streamUrl) + backupStreams.get(channel.id)).distinct()
         candidateIndex = 0
+        autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
         streamUserAgent = playlistUa ?: settingsUa
+        recoveryArmed = true
         active.setMedia(url = streamCandidates.first(), userAgent = streamUserAgent)
         if (keepMuted) active.setMuted(true)
         if (!playbackRequested) active.pause()
     }
 
     private fun onPlayerState(state: PlaybackState) {
-        // Try each candidate once per explicit play/retry. Keep the channel, queue and metadata.
-        if (state is PlaybackState.Error && activePlayer?.usingCompatibilityEngine != true && playbackRequested && _current.value != null &&
-            candidateIndex + 1 < streamCandidates.size
-        ) {
-            candidateIndex++
-            _state.value = PlaybackState.Buffering
-            val active = activePlayer ?: return
-            val muted = active.isMuted()
-            active.setMedia(streamCandidates[candidateIndex], streamUserAgent)
-            if (muted) active.setMuted(true)
-            return
-        }
+        if (state is PlaybackState.Error && recover(state)) return
         _state.value = state
         if (_external.value != null) {
             onExternalState(state)
@@ -387,6 +401,56 @@ class PlaybackSession internal constructor(
             }
             else -> Unit
         }
+    }
+
+    /**
+     * Per explicit play/retry: the compatibility engine once per candidate, then the next candidate.
+     * Keeps the channel, queue and metadata. False means the error is shown.
+     */
+    private fun recover(error: PlaybackState.Error): Boolean {
+        val active = activePlayer ?: return false
+        if (!playbackRequested || !recoveryArmed) return false
+        val external = _external.value
+        val media = when {
+            external?.localVideoId != null -> RecoveryMedia.LocalVideo
+            external != null -> RecoveryMedia.Cast
+            _current.value != null -> RecoveryMedia.Channel
+            else -> return false
+        }
+        val onCompatibility = active.usingCompatibilityEngine
+        val input = RecoveryInput(
+            kind = error.kind,
+            onCompatibility = onCompatibility,
+            compatibilityChosenAutomatically = onCompatibility && autoCompatibilityCandidate == candidateIndex,
+            compatibilityAvailable = active.compatibilityEngineAvailable && autoCompatibilityCandidate != candidateIndex,
+            media = media,
+            candidateIndex = candidateIndex,
+            candidateCount = if (media == RecoveryMedia.Channel) streamCandidates.size else 1,
+            externalVideoRouteActive = active.externalVideoRouteActive,
+        )
+        var step = nextRecoveryStep(input)
+        if (step == RecoveryStep.SwitchToCompatibility) {
+            // Read before the switch: the leaving engine reports 0 while it stops.
+            val position = active.positionMillis()
+            if (active.useCompatibilityEngine()) {
+                autoCompatibilityCandidate = candidateIndex
+                if (media == RecoveryMedia.LocalVideo && pendingSeekMillis == 0L) pendingSeekMillis = position
+                _state.value = PlaybackState.Buffering
+                analytics.track(
+                    AnalyticsEvents.PLAYBACK_ENGINE_AUTO_SWITCHED,
+                    surfaceParams() + (AnalyticsEvents.PARAM_ERROR to error.kind.name.lowercase()),
+                )
+                return true
+            }
+            step = nextRecoveryStep(input.copy(compatibilityAvailable = false))
+        }
+        if (step != RecoveryStep.NextCandidate) return false
+        candidateIndex++
+        _state.value = PlaybackState.Buffering
+        val muted = active.isMuted()
+        active.setMedia(streamCandidates[candidateIndex], streamUserAgent)
+        if (muted) active.setMuted(true)
+        return true
     }
 
     private fun onExternalState(state: PlaybackState) {
@@ -446,4 +510,8 @@ class PlaybackSession internal constructor(
     }
 
     private fun surfaceParams() = mapOf(AnalyticsEvents.PARAM_SURFACE to surface.analyticsValue)
+
+    private companion object {
+        const val NO_AUTO_COMPATIBILITY = -1
+    }
 }

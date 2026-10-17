@@ -9,10 +9,12 @@ import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 
 private var pipController: AVPictureInPictureController? = null
 private var playerLayer: AVPlayerLayer? = null
+private var pipPlayer: IosStreamPlayer? = null
 
 @OptIn(ExperimentalForeignApi::class)
 internal fun bindIosPip(player: IosStreamPlayer, layer: AVPlayerLayer) {
     playerLayer = layer
+    pipPlayer = player
     if (AVPictureInPictureController.isPictureInPictureSupported()) {
         pipController = AVPictureInPictureController(playerLayer = layer)
     }
@@ -27,8 +29,13 @@ internal fun unbindIosPip(layer: AVPlayerLayer) {
         pipController?.stopPictureInPicture()
         pipController = null
         playerLayer = null
+        pipPlayer = null
     }
 }
+
+/** True while [player]'s picture is in system PiP, including while the app is in the background. */
+internal fun isIosPipActive(player: IosStreamPlayer): Boolean =
+    pipPlayer === player && pipController?.isPictureInPictureActive() == true
 
 actual fun isPictureInPictureSupported(): Boolean =
     AVPictureInPictureController.isPictureInPictureSupported()

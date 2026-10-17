@@ -9,6 +9,8 @@ import com.alicious.streambox.fakes.FakeStreamPlayer
 import com.alicious.streambox.fakes.RecordingAnalytics
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.PlaybackState
+import com.alicious.streambox.player.SwitchingStreamPlayer
+import com.alicious.streambox.player.isPictureInPictureSupported
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -151,6 +153,39 @@ class PlayerRemoteTest {
         session.stop()
         assertEquals(1, creations, "Observing renderer changes must not create a player after Stop")
         assertFalse(model.ui.value.compatibilityAvailable)
+    }
+
+    @Test fun compatibilityEngineHidesAirPlayAndPipUntilNativeReturns() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val wrapper = SwitchingStreamPlayer({ FakeStreamPlayer() }, { FakeStreamPlayer() }, scope)
+        val session = PlaybackSession({ wrapper }, repository, settings, RecordingAnalytics(), scope)
+        val viewModel = PlayerViewModel("a", repository, settings, session)
+        assertTrue(viewModel.ui.value.airPlayVisible)
+        assertEquals(isPictureInPictureSupported(), viewModel.ui.value.pipSupported)
+
+        assertTrue(session.tryCompatibilityPlayback())
+        assertTrue(viewModel.ui.value.usingCompatibility)
+        assertFalse(viewModel.ui.value.airPlayVisible)
+        assertFalse(viewModel.ui.value.pipSupported)
+
+        viewModel.toggleCompatibilityEngine()
+        assertFalse(viewModel.ui.value.usingCompatibility)
+        assertTrue(viewModel.ui.value.airPlayVisible)
+        assertEquals(isPictureInPictureSupported(), viewModel.ui.value.pipSupported)
+    }
+
+    @Test fun watchOnPhoneIsSharedWithTheSessionAndEndsWithTheCar() = runTest {
+        val session = session()
+        session.carConnected = true
+        val viewModel = PlayerViewModel("a", repository, settings, session)
+        viewModel.setWatchOnPhone(true)
+        assertTrue(session.watchOnPhone)
+        viewModel.setWatchOnPhone(false)
+        assertFalse(session.watchOnPhone)
+        viewModel.setWatchOnPhone(true)
+        session.carConnected = false
+        assertFalse(session.watchOnPhone)
+        assertFalse(viewModel.ui.value.watchOnPhone)
     }
 
 }

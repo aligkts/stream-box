@@ -112,6 +112,8 @@ internal class IosStreamPlayer(
 
     override val externalVideoRouteActive: Boolean get() = avPlayer.externalPlaybackActive
 
+    override val pictureInPictureActive: Boolean get() = isIosPipActive(this)
+
     override fun positionMillis(): Long {
         val seconds = CMTimeGetSeconds(avPlayer.currentTime())
         return if (seconds.isFinite() && seconds > 0) (seconds * 1000).toLong() else 0

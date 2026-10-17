@@ -105,4 +105,13 @@ class SwitchingStreamPlayerTest {
         assertEquals(PlaybackState.Idle, wrapper.state.value)
     }
 
+    @Test fun forwardsPictureInPictureAndExternalRouteOfTheRenderingEngine() = runTest {
+        val native = FakeStreamPlayer()
+        val wrapper = SwitchingStreamPlayer({ native }, { FakeStreamPlayer() }, CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
+        assertFalse(wrapper.pictureInPictureActive)
+        native.pictureInPictureActive = true
+        assertTrue(wrapper.pictureInPictureActive)
+        native.externalVideoRouteActive = true
+        assertTrue(wrapper.externalVideoRouteActive)
+    }
 }

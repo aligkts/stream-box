@@ -51,6 +51,7 @@ class FakeStreamPlayer : StreamPlayer {
     }
 
     override var externalVideoRouteActive = false
+    override var pictureInPictureActive = false
 
     /** Reports a classified playback failure, as a native or compatibility backend would. */
     fun fail(kind: PlaybackErrorKind) { mutableState.value = PlaybackState.Error("x", kind) }

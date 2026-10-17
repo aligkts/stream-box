@@ -292,6 +292,7 @@ class PlayerViewModel(
     /** With a car connected, switches between the remote and watching on the phone. */
     fun setWatchOnPhone(value: Boolean) {
         _ui.update { it.copy(watchOnPhone = value && it.carConnected, controlsVisible = true) }
+        session.watchOnPhone = _ui.value.watchOnPhone
         syncEngineUi()
     }
 
@@ -389,6 +390,8 @@ class PlayerViewModel(
     override fun onCleared() {
         statusJob?.cancel()
         PipSession.active = false
+        // The phone no longer shows the picture.
+        if (_ui.value.watchOnPhone) session.watchOnPhone = false
         if (_ui.value.landscapeLocked) {
             setLandscapeLocked(false)
         }

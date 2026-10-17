@@ -235,4 +235,148 @@ class AutoCompatibilitySessionTest {
         assertTrue(session.state.value is PlaybackState.Error)
         assertTrue(autoSwitchEvents().isEmpty())
     }
+
+    @Test fun activePictureInPictureSuppressesTheAutoSwitch() = runTest {
+        BackupStreams(settings).save("a", "https://media.test/backup")
+        val wrapper = wrapper()
+        val session = session(wrapper)
+        session.play("a", listOf("a"), PlaybackSurface.PHONE)
+        natives.single().pictureInPictureActive = true
+        natives.single().fail(PlaybackErrorKind.Codec)
+        assertFalse(wrapper.usingCompatibilityEngine)
+        assertTrue(compats.isEmpty())
+        assertEquals("https://media.test/backup", natives.single().mediaCalls.last().first)
+        natives.single().fail(PlaybackErrorKind.Codec)
+        assertTrue(compats.isEmpty())
+        assertTrue(session.state.value is PlaybackState.Error)
+        assertTrue(autoSwitchEvents().isEmpty())
+    }
+
+    @Test fun externalVideoRouteSuppressesTheAutoSwitch() = runTest {
+        val wrapper = wrapper()
+        val session = session(wrapper)
+        session.play("a", listOf("a"), PlaybackSurface.PHONE)
+        natives.single().externalVideoRouteActive = true
+        natives.single().fail(PlaybackErrorKind.Codec)
+        assertTrue(compats.isEmpty())
+        assertTrue(session.state.value is PlaybackState.Error)
+    }
+
+    @Test fun watchingOnThePhoneWhileACarIsConnectedSuppressesTheAutoSwitch() = runTest {
+        BackupStreams(settings).save("a", "https://media.test/backup")
+        val wrapper = wrapper()
+        val session = session(wrapper)
+        session.carConnected = true
+        session.watchOnPhone = true
+        session.play("a", listOf("a"), PlaybackSurface.PHONE)
+        natives.single().fail(PlaybackErrorKind.Codec)
+        assertTrue(compats.isEmpty())
+        assertEquals("https://media.test/backup", natives.single().mediaCalls.last().first)
+        natives.single().fail(PlaybackErrorKind.Codec)
+        assertTrue(compats.isEmpty())
+        assertTrue(session.state.value is PlaybackState.Error)
+        assertTrue(autoSwitchEvents().isEmpty())
+    }
+
+    @Test fun aConnectedCarWithoutWatchOnPhoneStillAutoSwitches() = runTest {
+        val wrapper = wrapper()
+        val session = session(wrapper)
+        session.carConnected = true
+        session.play("a", listOf("a"), PlaybackSurface.PHONE)
+        natives.last().fail(PlaybackErrorKind.Codec)
+        assertTrue(wrapper.usingCompatibilityEngine)
+        assertEquals(1, autoSwitchEvents().size)
+    }
+
+    @Test fun carDisconnectClearsWatchOnPhone() = runTest {
+        val session = session(wrapper())
+        session.carConnected = true
+        session.watchOnPhone = true
+        session.carConnected = false
+        assertFalse(session.watchOnPhone)
+        session.watchOnPhone = true
+        assertFalse(session.watchOnPhone, "Watch-on-phone needs a connected car")
+    }
+
+    @Test fun anErrorAfterPauseWithNoSwitchPendingDoesNotRecover() = runTest {
+        BackupStreams(settings).save("a", "https://media.test/backup")
+        val wrapper = wrapper()
+        val session = session(wrapper)
+        session.play("a", listOf("a"), PlaybackSurface.PHONE)
+        natives.single().play()
+        session.pause()
+        natives.single().fail(PlaybackErrorKind.Codec)
+        assertTrue(compats.isEmpty())
+        assertEquals(1, natives.single().mediaCalls.size)
+        assertTrue(session.state.value is PlaybackState.Error)
+        assertTrue(autoSwitchEvents().isEmpty())
+    }
+
+    @Test fun localVideoAutoSwitchMidPlaybackNeverResumesFromAZeroRead() = runTest {
+        val videos = FakeLocalVideoRepository(
+            listOf(LocalVideo("v1", "Film", "f.mkv", durationMillis = 600_000, positionMillis = 60_000, sizeBytes = 1, addedAt = 0)),
+        )
+        val wrapper = wrapper()
+        val session = PlaybackSession(
+            createPlayer = { wrapper },
+            repository = FakePlaylistRepository(),
+            settingsRepository = settings,
+            analytics = analytics,
+            scope = testScope(),
+            localVideos = videos,
+            localVideoUrl = { "file:///videos/$it" },
+        )
+        session.playLocalVideo("v1", PlaybackSurface.PHONE)
+        natives.single().play() // the resume seek to 60 s happens here
+        assertEquals(listOf(60_000L), natives.single().seeks)
+        natives.single().position = 0 // the failing engine reports 0
+        natives.single().fail(PlaybackErrorKind.Container)
+        assertTrue(wrapper.usingCompatibilityEngine)
+        compats.single().play()
+        assertEquals(listOf(60_000L), compats.single().seeks)
+        session.stop()
+    }
+
+    @Test fun localVideoAutoSwitchResumesFromTheLaterOfReadAndSavedPosition() = runTest {
+        val videos = FakeLocalVideoRepository(
+            listOf(LocalVideo("v1", "Film", "f.mkv", durationMillis = 600_000, positionMillis = 60_000, sizeBytes = 1, addedAt = 0)),
+        )
+        val wrapper = wrapper()
+        val session = PlaybackSession(
+            createPlayer = { wrapper },
+            repository = FakePlaylistRepository(),
+            settingsRepository = settings,
+            analytics = analytics,
+            scope = testScope(),
+            localVideos = videos,
+            localVideoUrl = { "file:///videos/$it" },
+        )
+        session.playLocalVideo("v1", PlaybackSurface.PHONE)
+        natives.single().play()
+        natives.single().position = 90_000
+        testScheduler.advanceTimeBy(5_001) // periodic save records 90 s
+        natives.single().position = 0
+        natives.single().fail(PlaybackErrorKind.Container)
+        compats.single().play()
+        assertEquals(listOf(90_000L), compats.single().seeks)
+        session.stop()
+
+        val second = wrapper()
+        val again = PlaybackSession(
+            createPlayer = { second },
+            repository = FakePlaylistRepository(),
+            settingsRepository = settings,
+            analytics = analytics,
+            scope = testScope(),
+            localVideos = videos,
+            localVideoUrl = { "file:///videos/$it" },
+        )
+        again.playLocalVideo("v1", PlaybackSurface.PHONE)
+        natives.last().play()
+        natives.last().position = 120_000 // read at error time is later than the last save
+        natives.last().fail(PlaybackErrorKind.Container)
+        compats.last().play()
+        assertEquals(listOf(120_000L), compats.last().seeks)
+        again.stop()
+    }
 }

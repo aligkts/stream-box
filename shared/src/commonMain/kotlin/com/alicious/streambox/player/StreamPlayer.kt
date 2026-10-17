@@ -43,6 +43,9 @@ interface StreamPlayer {
     /** True while video is routed to an external screen (AirPlay video); the compatibility engine cannot follow it. */
     val externalVideoRouteActive: Boolean get() = false
 
+    /** True while this engine's picture is in system Picture in Picture; the compatibility engine cannot take it over. */
+    val pictureInPictureActive: Boolean get() = false
+
     val compatibilityEngineAvailable: Boolean get() = false
     val usingCompatibilityEngine: Boolean get() = false
     fun useCompatibilityEngine(): Boolean = false

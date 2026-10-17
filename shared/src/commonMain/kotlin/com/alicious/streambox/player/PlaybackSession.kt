@@ -83,8 +83,16 @@ class PlaybackSession internal constructor(
                 activePlayer?.useNativeEngine()
                 autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY // one fresh automatic attempt per connection change
             }
+            if (!value) watchOnPhone = false
             _carConnected.value = value
         }
+
+    /**
+     * True while a car is connected and the user chose to watch on the phone. The compatibility
+     * picture belongs to the car, so automatic engine switches are not made then.
+     */
+    var watchOnPhone: Boolean = false
+        set(value) { field = value && _carConnected.value }
 
     private val _sleepTimer = MutableStateFlow(SleepTimerState())
     val sleepTimer: StateFlow<SleepTimerState> = _sleepTimer.asStateFlow()
@@ -137,6 +145,8 @@ class PlaybackSession internal constructor(
     private var watchedMarked = false
     private var onExternalPlaying: (() -> Unit)? = null
     private var pendingSeekMillis = 0L
+    /** The last position of the current local video known to be good (the resume spot or the last periodic save). */
+    private var savedLocalPositionMillis = 0L
     private var positionJob: Job? = null
 
     /** Created on first use and re-created after [stop], because releasing a player is final. */
@@ -228,6 +238,7 @@ class PlaybackSession internal constructor(
             _hasPrevious.value = false
             _hasNext.value = false
             pendingSeekMillis = if (restartFromBeginning) 0 else resumeFrom(video.positionMillis, video.durationMillis)
+            savedLocalPositionMillis = pendingSeekMillis
             val active = player
             val keepMuted = active.isMuted()
             recoveryArmed = true
@@ -422,11 +433,14 @@ class PlaybackSession internal constructor(
             kind = error.kind,
             onCompatibility = onCompatibility,
             compatibilityChosenAutomatically = onCompatibility && autoCompatibilityCandidate == candidateIndex,
-            compatibilityAvailable = active.compatibilityEngineAvailable && autoCompatibilityCandidate != candidateIndex,
+            // While the phone shows the picture with a car connected, a switch would hand it to the car.
+            compatibilityAvailable = active.compatibilityEngineAvailable && autoCompatibilityCandidate != candidateIndex &&
+                !(_carConnected.value && watchOnPhone),
             media = media,
             candidateIndex = candidateIndex,
             candidateCount = if (media == RecoveryMedia.Channel) streamCandidates.size else 1,
-            externalVideoRouteActive = active.externalVideoRouteActive,
+            // System PiP (also in the background) cannot follow the compatibility view, like AirPlay video.
+            externalVideoRouteActive = active.externalVideoRouteActive || active.pictureInPictureActive,
         )
         var step = nextRecoveryStep(input)
         if (step == RecoveryStep.SwitchToCompatibility) {
@@ -434,7 +448,10 @@ class PlaybackSession internal constructor(
             val position = active.positionMillis()
             if (active.useCompatibilityEngine()) {
                 autoCompatibilityCandidate = candidateIndex
-                if (media == RecoveryMedia.LocalVideo && pendingSeekMillis == 0L) pendingSeekMillis = position
+                // A failing engine may read 0: never resume before the last good spot.
+                if (media == RecoveryMedia.LocalVideo && pendingSeekMillis == 0L) {
+                    pendingSeekMillis = maxOf(position, savedLocalPositionMillis)
+                }
                 _state.value = PlaybackState.Buffering
                 analytics.track(
                     AnalyticsEvents.PLAYBACK_ENGINE_AUTO_SWITCHED,
@@ -492,6 +509,7 @@ class PlaybackSession internal constructor(
 
     private suspend fun saveLocalPosition() {
         val (id, position) = localVideoProgress() ?: return
+        savedLocalPositionMillis = position
         localVideos?.savePosition(id, position)
     }
 
@@ -501,6 +519,7 @@ class PlaybackSession internal constructor(
         positionJob = null
         saveLocalPosition()
         pendingSeekMillis = 0
+        savedLocalPositionMillis = 0
     }
 
     private fun resetTracking() {

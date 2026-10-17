@@ -161,7 +161,12 @@ Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`
   validation and universal codec support are not established; PiP and AirPlay are hidden while
   compatibility plays. The separate format probe passed owned MP4, TS, MKV and HLS samples;
   corrupt-media startup waiting is bounded at 20 seconds; pause suspends the budget and explicit
-  Retry returns to native playback.
+  Retry returns to native playback. Known UX cost: in compatibility mode a stalled or corrupt
+  candidate can wait up to 20 s before the next backup is tried, so a channel with several bad
+  backups can take 20 s per candidate before the final error.
+- Automatic switches are not made while Picture in Picture is active (also in the background), while
+  AirPlay video is active, or while a car is connected and the user chose to watch on the phone;
+  those errors go to backups or are shown.
 - User-Agent overrides use the public AVURLAsset option on iOS 16+; iOS 15 retains the system default.
 - Screen capture is not included. Experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`.
 
@@ -187,6 +192,11 @@ Packaging facts (Task 1, `tools/embed_vlc.sh`, Xcode phase "Embed VLC engine"):
   (written three-year source offer to alicious.apps@gmail.com, with upstream source links).
 - Debug-only mirroring sources and `StreamBoxBroadcast.appex` remain excluded from Release.
 - Release distribution (TestFlight/App Store) is blocked until G1 is recorded here.
+- Archive guard: the "Embed VLC engine" phase fails every archive/export (`ACTION = install`) unless
+  `iosApp/ThirdParty/DISTRIBUTION_APPROVED` exists. Ordinary Debug/Release builds (simulator or device) are
+  unaffected. Only the owner creates that file, and only after G1 and G3 below are closed; agents never
+  create it. G4 needs an archive, so it runs after the file exists (or with a temporary local copy that is
+  not committed). `tools/test_vlc_packaging.py` covers the guard.
 
 Verification (2026-10-18, Xcode 26.5, commit after a732338):
 
@@ -222,7 +232,7 @@ sign-in or App Store upload happened. This is not App Store validation (G4 stays
 Open owner gates:
 
 - [ ] G1 - LGPL approach: counsel confirms it suffices with App Store signing/FairPlay encryption (LGPL section 10) and whether object files for relinking must also be offered.
-- [ ] G2 - Source offer: owner approves the offer text and contact, and decides whether to self-host a copy of the source archive.
+- [ ] G2 - Source offer: owner approves the offer text and contact, and decides whether to self-host a copy of the source archive. The offer must cover the complete corresponding source of every bundled LGPL contrib (FFmpeg, libplacebo, FriBidi and the others in `MobileVLCKit-COMPONENTS.txt`), not only VLCKit/libVLC.
 - [ ] G3 - Component list: owner confirms `iosApp/ThirdParty/MobileVLCKit-COMPONENTS.txt` is complete and no GPL-only module is in the 3.7.3 binary (now from a binary scan; libzvbi 0.2.35 is a possible GPL-only component, see above; licenses unverified).
 - [ ] G4 - App Store validation: owner runs Xcode Organizer "Validate App" on a Release archive (no `PrivacyInfo.xcprivacy` exists today).
 - [ ] G5 - Naming: owner confirms the UI says "compatibility mode", About credits VideoLAN, and the "VLC" name/cone is not used in the UI.

@@ -149,7 +149,7 @@ Research: `docs/superpowers/specs/2026-10-16-mirroring-decoder-feasibility.md`
 - [x] Screen mirroring experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`; Debug phone implementation tracked above; physical and release gates remain
 - [x] VLC engine in Release (P1.1): dynamic arm64-thinned MobileVLCKit 3.7.3 embedded with LGPL notice/license/components/source offer in About; classified auto-switch (codec/container/transport only, bounded with backups, casts native-only); PiP/AirPlay hidden while compatibility plays. Evidence: 279 shared tests, packaging and inspector checks (`tools/inspect_release_app.py` fails on Debug, passes on Release), error/logging/timeout/formats probes, Release simulator build and archive. Release simulator check: owned MKV auto-switched, notice shown, no PiP/AirPlay buttons, About license and components open. Size: Release simulator app +34.8 MB (50.2 → 85.0 MB); device thinning report 28.1 MB compressed / 72.9 MB uncompressed. Binary scan found libzvbi 0.2.35 (possible GPL-only, see G3)
 - [ ] VLC Release distribution: blocked on owner gates G1–G5 (legal sign-off, source-offer commitment, component list incl. libzvbi, App Store validation, naming)
-- [ ] Physical iPhone VLC checks: AirPlay audio route sync, PiP absence, thermal over 30 min, real car gate, car-window gate with compatibility playback in the Release build. Not verified
+- [ ] Physical iPhone VLC checks: AirPlay audio route sync, PiP absence, thermal over 30 min, real car gate, car-window gate with compatibility playback in the Release build, PiP-in-background auto-switch suppression, auto-switch suppressed under AirPlay video. Not verified
 
 ### 8d — Off-car playback follow-up (opened 2026-10-17)
 

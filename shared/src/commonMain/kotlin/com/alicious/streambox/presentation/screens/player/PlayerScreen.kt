@@ -252,7 +252,7 @@ fun PlayerScreen(
                             text = notice,
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
-                            maxLines = 2,
+                            maxLines = 3, // "Picture in Picture is off" must not be cut off in portrait
                         )
                     }
                 }

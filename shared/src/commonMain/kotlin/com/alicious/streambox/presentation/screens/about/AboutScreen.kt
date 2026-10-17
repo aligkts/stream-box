@@ -133,9 +133,6 @@ fun AboutScreen(
     }
 }
 
-private const val SOURCE_REQUEST_URI =
-    "mailto:alicious.apps@gmail.com?subject=VideoLAN%20playback%20library%203.7.3%20source"
-
 @Composable
 private fun ThirdPartyNoticeBlock(notice: ThirdPartyNotice, openUri: (String) -> Unit) {
     var showLicense by remember { mutableStateOf(false) }
@@ -158,12 +155,12 @@ private fun ThirdPartyNoticeBlock(notice: ThirdPartyNotice, openUri: (String) ->
         }
     }
     notice.sources.forEach { url ->
-        TextButton(onClick = { openUri(url) }) { Text("Source code", color = StreamBoxColors.Teal) }
+        TextButton(onClick = { openUri(url) }) { Text(sourceLinkLabel(url), color = StreamBoxColors.Teal) }
     }
     notice.offer?.let {
         Text(it, style = MaterialTheme.typography.bodySmall, color = StreamBoxColors.Sub)
     }
-    TextButton(onClick = { openUri(SOURCE_REQUEST_URI) }) {
+    TextButton(onClick = { openUri(sourceRequestUri(notice)) }) {
         Text("Request source by email", color = StreamBoxColors.Teal)
     }
 }

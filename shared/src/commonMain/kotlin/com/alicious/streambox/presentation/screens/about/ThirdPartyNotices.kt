@@ -1,5 +1,8 @@
 package com.alicious.streambox.presentation.screens.about
 
+import com.alicious.streambox.config.AppConfig
+import io.ktor.http.encodeURLParameter
+
 data class ThirdPartyNotice(
     val title: String,
     val summary: String,
@@ -38,6 +41,23 @@ fun parseNotice(noticeText: String, licenseText: String, componentsText: String?
     }
     if (title == null || summary == null) return null
     return ThirdPartyNotice(title, summary, sources, offer, licenseText.trim(), componentsText?.trim()?.takeIf { it.isNotEmpty() })
+}
+
+/** Distinct label per source link: an archive download or a code repository, with its host. */
+fun sourceLinkLabel(url: String): String {
+    val host = url.substringAfter("://").substringBefore('/').substringBefore('?')
+    val path = url.substringBefore('?').lowercase()
+    val archive = ARCHIVE_SUFFIXES.any(path::endsWith)
+    return "${if (archive) "Source archive" else "Source code"} ($host)"
+}
+
+private val ARCHIVE_SUFFIXES = listOf(".tar.xz", ".tar.gz", ".tgz", ".tar.bz2", ".zip")
+
+/** mailto: link for the written source offer, naming the component as the notice title does. */
+fun sourceRequestUri(notice: ThirdPartyNotice): String {
+    // "MobileVLCKit 3.7.3 (VideoLAN)" names the component "MobileVLCKit 3.7.3".
+    val component = notice.title.substringBefore(" (").trim()
+    return "mailto:${AppConfig.SUPPORT_EMAIL}?subject=${"$component source request".encodeURLParameter()}"
 }
 
 expect fun bundledThirdPartyNotices(): List<ThirdPartyNotice>

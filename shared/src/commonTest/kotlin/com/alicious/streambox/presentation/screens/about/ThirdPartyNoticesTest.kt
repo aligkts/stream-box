@@ -30,6 +30,25 @@ class ThirdPartyNoticesTest {
         assertNull(parseNotice(noTitle, "LICENSE TEXT", null))
     }
 
+    @Test
+    fun sourceButtonsAreLabelledByKindAndHost() {
+        val notice = parseNotice(SHIPPED_NOTICE, "LICENSE TEXT", null)!!
+        assertEquals(
+            listOf("Source code (code.videolan.org)", "Source archive (download.videolan.org)"),
+            notice.sources.map(::sourceLinkLabel),
+        )
+        assertEquals(2, notice.sources.map(::sourceLinkLabel).toSet().size)
+    }
+
+    @Test
+    fun sourceRequestUsesSupportEmailAndNamesTheComponentAsTheTitleDoes() {
+        val notice = parseNotice(SHIPPED_NOTICE, "LICENSE TEXT", null)!!
+        assertEquals(
+            "mailto:${com.alicious.streambox.config.AppConfig.SUPPORT_EMAIL}?subject=MobileVLCKit%203.7.3%20source%20request",
+            sourceRequestUri(notice),
+        )
+    }
+
     private companion object {
         // Must match iosApp/ThirdParty/MobileVLCKit-NOTICE.txt (Task 7 diffs them).
         val SHIPPED_NOTICE = """Title: MobileVLCKit 3.7.3 (VideoLAN)

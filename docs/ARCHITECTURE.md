@@ -197,6 +197,16 @@ the session's native backup-URL fallback; explicit Retry returns to the primary/
 long pause, resume budget, fresh-backend recovery and release on the simulator. No automatic engine
 fallback has been added.
 
+The native iOS player keeps explicit playback intent separately from AVPlayer readiness. Polling an
+unready item preserves an explicit Paused state; Play reads the current native status rather than
+optimistically claiming Playing. Native asset failures still take precedence over pause intent.
+`NativePauseTest` exercises the actual native backend with a controlled coroutine scope.
+`PROBE_KIND=network PROBE_TIMEOUT=300 tools/run_vlc_format_probe.sh` uses real native/VLC engines
+and an owned paced HLS fixture, interrupts HTTP body delivery during VLC playback, then restores it
+and retries with native playback. It also checks paused switches and final release. This verifies a
+loopback HTTP stall, not physical radio loss or calls; mute checks retain intent, not acoustic output.
+Runner termination failures fail the result and always unblock/close the fixture server.
+
 ### Car window (2026-10-16)
 
 With both CarPlay entitlements (audio + video), iOS connects a plain `UIWindowScene` to the car

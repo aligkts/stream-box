@@ -41,7 +41,9 @@ actual class StreamPlayerFactory {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-internal class IosStreamPlayer : StreamPlayer {
+internal class IosStreamPlayer(
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+) : StreamPlayer {
 
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -53,12 +55,13 @@ internal class IosStreamPlayer : StreamPlayer {
 
     private var lastUrl: String? = null
     private var lastUserAgent: String? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var pollJob: Job? = null
+    private var playbackRequested = false
 
     override fun setMedia(url: String, userAgent: String?) {
         lastUrl = url
         lastUserAgent = userAgent
+        playbackRequested = true
         _state.value = PlaybackState.Buffering
 
         val nsUrl = NSURL.URLWithString(url)
@@ -75,11 +78,13 @@ internal class IosStreamPlayer : StreamPlayer {
     }
 
     override fun play() {
+        playbackRequested = true
         avPlayer.play()
-        _state.value = PlaybackState.Playing
+        updateFromPlayer()
     }
 
     override fun pause() {
+        playbackRequested = false
         avPlayer.pause()
         _state.value = PlaybackState.Paused
     }
@@ -120,6 +125,7 @@ internal class IosStreamPlayer : StreamPlayer {
     }
 
     override fun release() {
+        playbackRequested = false
         pollJob?.cancel()
         avPlayer.pause()
         avPlayer.replaceCurrentItemWithPlayerItem(null)
@@ -143,10 +149,10 @@ internal class IosStreamPlayer : StreamPlayer {
                 _state.value = PlaybackState.Error(item.error?.localizedDescription)
             }
             AVPlayerItemStatusUnknown -> {
-                _state.value = PlaybackState.Buffering
+                _state.value = if (playbackRequested) PlaybackState.Buffering else PlaybackState.Paused
             }
             AVPlayerItemStatusReadyToPlay -> {
-                _state.value = when (avPlayer.timeControlStatus) {
+                _state.value = if (!playbackRequested) PlaybackState.Paused else when (avPlayer.timeControlStatus) {
                     AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate -> PlaybackState.Buffering
                     AVPlayerTimeControlStatusPlaying -> PlaybackState.Playing
                     else -> PlaybackState.Paused

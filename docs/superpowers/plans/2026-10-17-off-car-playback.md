@@ -62,3 +62,44 @@ and physical engine switches were not explicitly confirmed.
 
 Status: implementation and simulator checks done; the reported physical local-video and lock checks
 are recorded as passed. Remaining lifecycle checks stay open in ROADMAP; no claim that they passed.
+
+
+## Autonomous follow-up: controlled HTTP interruption and real engine switches
+User authorized choosing and continuing remaining off-car work. Keep this verification-only:
+exercise the existing real StreamPlayerFactory, AVPlayer and Debug VLC adapter in a standalone
+simulator app. Do not infer physical radio-loss, calls or background transitions from these results.
+
+- [x] Play owned HLS natively, switch to VLC, stop HTTP body delivery after observed playback,
+  require bounded Error, restore delivery, explicitly Retry to native and observe time advance.
+- [x] Verify paused engine changes retain pause and mute intent (not measured acoustic silence),
+  then require asynchronous final release acknowledgement.
+- [x] Reviewer cleanup finding reproduced: 3 helper tests, 2 RED failures; nonzero termination and
+  thrown termination now propagate failure while always unblocking and closing the HTTP server.
+  All 3 tests GREEN. Mute result fields now explicitly report cached intent only.
+- [x] Fresh shared suite, final probe results, ROADMAP evidence and commit.
+
+Initial harness calibration: the paced HLS source can take more than 18 seconds for AVPlayer readiness;
+18-second startup attempts were inconclusive, not product regressions. A 45-second phase readiness
+limit and progress artifact distinguish startup buffering from an injected stall. One whole-run
+180-second deadline expired without a final result; that run is failed, not accepted evidence.
+
+
+The controlled run reproduced a production state bug: paused VLC → native return became Buffering
+while the new asset was unready. Two native backend tests were RED:
+`pauseDuringAssetLoadingIsNotOverwrittenByPolling` and
+`resumeOfAnUnreadyAssetReportsBufferingRatherThanPlaying`. The iOS player now retains explicit
+playback intent and queries actual status on Play. Full suite GREEN: 238 tests, zero failures/errors.
+A read-only review of this additional native change found no material regressions. Simulator Debug
+and signed device Debug builds passed; final real-engine probe and installation outcome follow.
+
+Final-source run passed all seven cases (`/tmp/streambox-network-final.json`): native position 1523 ms,
+VLC position 2125 ms, injected body-delivery stall Error after 20.99 s, restored HTTP + native Retry
+position 1584 ms, paused switches native → VLC and VLC → native, final async release acknowledged.
+Runner exit 0 and simulator termination exit 0. The failed paused-return run remains RED evidence;
+it is superseded by this successful run after the native fix. Both reviewers' material findings were
+addressed; none deferred. Mute verification is explicitly intent only.
+
+Final checks: 238 shared tests, zero failures/errors; 3 cleanup tests passed; VLC Release cleanup
+check and shell/diff checks passed. Simulator Debug and signed device Debug builds passed. Updated
+app installed on Ali iPhone. Physical Home/background, radio loss/recovery, audio interruptions and
+engine switching remain unverified; no vehicle tests or checklist added.

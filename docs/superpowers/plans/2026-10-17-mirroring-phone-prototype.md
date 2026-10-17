@@ -77,3 +77,9 @@ approved command/direct tool completed the checks. No product failure inferred f
 User was asked asynchronously to explicitly start the system broadcast on the iPhone and report
 video counter/preview behavior. No real screen capture was started automatically. Real cross-app,
 PiP and audio synchronization observations remain pending; no production or vehicle mirroring claim.
+
+
+Physical follow-up: user affirmed the initial iPhone system-broadcast check (video counter increasing
+and visible screen preview). This is owner-reported initial capture evidence, not cross-app/PiP or
+audio synchronization evidence. Next asynchronous check asks to explicitly open floating preview,
+switch to Clock/Notes, and report live/black/frozen/missing output. That result is still pending.

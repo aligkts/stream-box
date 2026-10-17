@@ -14,6 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
@@ -100,6 +104,16 @@ fun AboutScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = StreamBoxColors.Sub,
             )
+            val notices = remember { bundledThirdPartyNotices() }
+            if (notices.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = "Third-party software",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = StreamBoxColors.Text,
+                )
+                notices.forEach { ThirdPartyNoticeBlock(it) { url -> runCatching { uriHandler.openUri(url) } } }
+            }
             Spacer(modifier = Modifier.height(24.dp))
             Text(
                 text = "${stringResource(Res.string.settings_contact)}: ${AppConfig.SUPPORT_EMAIL}",
@@ -116,5 +130,40 @@ fun AboutScreen(
             }
             Spacer(modifier = Modifier.height(32.dp))
         }
+    }
+}
+
+private const val SOURCE_REQUEST_URI =
+    "mailto:alicious.apps@gmail.com?subject=VideoLAN%20playback%20library%203.7.3%20source"
+
+@Composable
+private fun ThirdPartyNoticeBlock(notice: ThirdPartyNotice, openUri: (String) -> Unit) {
+    var showLicense by remember { mutableStateOf(false) }
+    var showComponents by remember { mutableStateOf(false) }
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(notice.title, style = MaterialTheme.typography.titleSmall, color = StreamBoxColors.Text)
+    Text(notice.summary, style = MaterialTheme.typography.bodySmall, color = StreamBoxColors.Sub)
+    TextButton(onClick = { showLicense = !showLicense }) {
+        Text("View license (LGPL 2.1)", color = StreamBoxColors.Teal)
+    }
+    if (showLicense) {
+        Text(notice.licenseText, style = MaterialTheme.typography.bodySmall, color = StreamBoxColors.Muted)
+    }
+    if (notice.componentsText != null) {
+        TextButton(onClick = { showComponents = !showComponents }) {
+            Text("Included components", color = StreamBoxColors.Teal)
+        }
+        if (showComponents) {
+            Text(notice.componentsText, style = MaterialTheme.typography.bodySmall, color = StreamBoxColors.Muted)
+        }
+    }
+    notice.sources.forEach { url ->
+        TextButton(onClick = { openUri(url) }) { Text("Source code", color = StreamBoxColors.Teal) }
+    }
+    notice.offer?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = StreamBoxColors.Sub)
+    }
+    TextButton(onClick = { openUri(SOURCE_REQUEST_URI) }) {
+        Text("Request source by email", color = StreamBoxColors.Teal)
     }
 }

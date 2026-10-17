@@ -1,0 +1,51 @@
+MobileVLCKit 3.7.3 (VLCKit 319ed2c0, libVLC 79128878) - bundled components
+Unverified until owner gate G3: generated from the upstream VLCKit 3.7.3 / libVLC 3.0.x iOS contrib list, not from an inspection of the shipped binary. Licenses are the upstream project licenses; confirm no GPL-only module is present.
+
+MobileVLCKit — LGPL-2.1-or-later — https://code.videolan.org/videolan/VLCKit
+libVLC / VLC media player core — LGPL-2.1-or-later — https://code.videolan.org/videolan/vlc
+FFmpeg (libavcodec, libavformat, libavutil, libswscale, libswresample, libpostproc) — LGPL-2.1-or-later — https://ffmpeg.org
+libass — ISC — https://github.com/libass/libass
+FreeType — FreeType License or GPL-2.0 (used under the FreeType License) — https://freetype.org
+FriBidi — LGPL-2.1-or-later — https://github.com/fribidi/fribidi
+HarfBuzz — MIT — https://github.com/harfbuzz/harfbuzz
+libxml2 — MIT — https://gitlab.gnome.org/GNOME/libxml2
+libgcrypt — LGPL-2.1-or-later — https://gnupg.org/software/libgcrypt/
+libgpg-error — LGPL-2.1-or-later — https://gnupg.org/software/libgpg-error/
+GnuTLS — LGPL-2.1-or-later — https://www.gnutls.org
+Nettle — LGPL-3.0-or-later or GPL-2.0-or-later (used under LGPL) — https://www.lysator.liu.se/~nisse/nettle/
+GMP — LGPL-3.0-or-later or GPL-2.0-or-later (used under LGPL) — https://gmplib.org
+libdvbpsi — LGPL-2.1-or-later — https://code.videolan.org/videolan/libdvbpsi
+libebml — LGPL-2.1-or-later — https://github.com/Matroska-Org/libebml
+libmatroska — LGPL-2.1-or-later — https://github.com/Matroska-Org/libmatroska
+libmpeg2 — GPL-2.0-or-later (verify exclusion) — https://libmpeg2.sourceforge.io
+liba52 (a52dec) — GPL-2.0-or-later (verify exclusion) — https://liba52.sourceforge.io
+libdca — GPL-2.0-or-later (verify exclusion) — https://code.videolan.org/videolan/libdca
+libvpx — BSD-3-Clause — https://chromium.googlesource.com/webm/libvpx
+opus — BSD-3-Clause — https://opus-codec.org
+Ogg — BSD-3-Clause — https://xiph.org/ogg/
+Vorbis — BSD-3-Clause — https://xiph.org/vorbis/
+FLAC — BSD-3-Clause (library) — https://xiph.org/flac/
+Speex — BSD-3-Clause — https://www.speex.org
+Theora — BSD-3-Clause — https://www.theora.org
+dav1d — BSD-2-Clause — https://code.videolan.org/videolan/dav1d
+libdvdnav — GPL-2.0-or-later (verify exclusion) — https://code.videolan.org/videolan/libdvdnav
+libdvdread — GPL-2.0-or-later (verify exclusion) — https://code.videolan.org/videolan/libdvdread
+libbluray — LGPL-2.1-or-later — https://code.videolan.org/videolan/libbluray
+libaribb24 — LGPL-3.0-or-later — https://code.videolan.org/jeeb/aribb24
+libsamplerate — BSD-2-Clause — https://libsndfile.github.io/libsamplerate/
+libspatialaudio — LGPL-2.1-or-later — https://github.com/videolabs/libspatialaudio
+libsrt — MPL-2.0 — https://github.com/Haivision/srt
+libssh2 — BSD-3-Clause — https://libssh2.org
+libplacebo — LGPL-2.1-or-later — https://code.videolan.org/videolan/libplacebo
+libnfs — LGPL-2.1-or-later — https://github.com/sahlberg/libnfs
+libsmb2 — LGPL-2.1-or-later — https://github.com/sahlberg/libsmb2
+libupnp — BSD-3-Clause — https://pupnp.github.io/pupnp/
+libcddb — GPL-2.0-or-later (verify exclusion) — https://libcddb.sourceforge.net
+libprojectM — LGPL-2.1-or-later — https://github.com/projectM-visualizer/projectm
+libmicrodns — LGPL-2.1-or-later — https://github.com/videolabs/libmicrodns
+libidn — LGPL-2.1-or-later or GPL-3.0-or-later (used under LGPL) — https://www.gnu.org/software/libidn/
+libtasn1 — LGPL-2.1-or-later — https://www.gnu.org/software/libtasn1/
+zlib — Zlib — https://zlib.net
+libpng — libpng License — http://www.libpng.org/pub/png/libpng.html
+libjpeg-turbo — BSD-3-Clause / IJG / Zlib — https://libjpeg-turbo.org
+x264 and x265 — GPL-2.0-or-later (encoders; verify exclusion) — https://www.videolan.org/developers/x264.html

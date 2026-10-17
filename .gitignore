@@ -62,5 +62,5 @@ shared/build/bin/
 !.cursor/rules/
 !.cursor/rules/**
 
-# Local Debug-only VLC prototype binary (recreated by tools/setup_vlc_probe.sh)
+# Local MobileVLCKit binary (recreated by tools/setup_vlc.sh)
 iosApp/Vendor/

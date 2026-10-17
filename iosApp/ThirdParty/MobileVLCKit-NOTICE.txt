@@ -1,0 +1,9 @@
+Title: MobileVLCKit 3.7.3 (VideoLAN)
+Summary: Compatibility playback uses MobileVLCKit and libVLC, licensed under the GNU Lesser General Public License version 2.1 or later. It is included unmodified as a separate dynamic library (Frameworks/MobileVLCKit.framework) that can be replaced with a compatible build.
+Source: https://code.videolan.org/videolan/VLCKit
+Source: https://download.videolan.org/pub/cocoapods/prod/MobileVLCKit-3.7.3-319ed2c0-79128878.tar.xz
+Offer: For at least three years after you receive this version, email alicious.apps@gmail.com to receive the complete corresponding source code of MobileVLCKit for no more than the cost of distribution.
+
+VLCKit revision: 319ed2c0
+libVLC revision: 79128878
+License: LGPL 2.1 or later. The full license text is in MobileVLCKit-COPYING.txt. Third-party libraries inside the framework are listed in MobileVLCKit-COMPONENTS.txt.

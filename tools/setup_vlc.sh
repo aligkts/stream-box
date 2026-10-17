@@ -1,5 +1,5 @@
 #!/bin/bash
-# Local Debug-only dependency, pinned to the official CocoaPods distribution and checksum.
+# Local dependency (all configurations), pinned to the official CocoaPods distribution and checksum.
 set -euo pipefail
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
 cache_dir="${VLC_PROBE_CACHE:-${TMPDIR:-/tmp}/streambox-vlc-download}"
@@ -16,4 +16,4 @@ if [ "$actual" != "$expected" ]; then
 fi
 mkdir -p "$project_root/iosApp/Vendor"
 tar -xJf "$archive" -C "$project_root/iosApp/Vendor" MobileVLCKit-binary/MobileVLCKit.xcframework MobileVLCKit-binary/COPYING.txt
-printf '%s\n' 'MobileVLCKit 3.7.3 verified and installed locally for Debug builds.'
+printf '%s\n' 'MobileVLCKit 3.7.3 verified and installed locally.'

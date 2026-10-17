@@ -152,9 +152,7 @@ Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`
 ## Local VLC phone and car-window prototype (2026-10-17)
 
 - Recreate the pinned local dependency with `bash tools/setup_vlc_probe.sh` before a Debug iOS build.
-- MobileVLCKit 3.7.3 is Debug-only. Release has no VLC import, link or embedded framework. Do not
-  change this into a production dependency without reviewing the exact binary, license/source and
-  relinking requirements, app-size impact and the actual format/device matrix.
+- MobileVLCKit 3.7.3 ships in every configuration as of P1.1; see "VLC in Release (P1.1)" below.
 - “Try with VLC” is a manual channel experiment on the phone or custom car window. Connection
   transitions and new media return to native playback. The phone stays a remote while car VLC is
   active; both car renderers use the existing video gate. Car VLC picture, gate hide/show and native
@@ -171,3 +169,25 @@ Mirror lab, the ReplayKit upload extension and its App Group are Debug-only prot
 Release simulator artifact checked: no broadcast extension, mirroring App Group, ReplayKit or VLC
 linkage; Live Activity remains. Do not advertise screen mirroring in this release based on synthetic
 preview tests. The owner confirmed initial system capture, other-app floating preview and explicit Stop on Ali iPhone. Physical audio/video timing, remaining lifecycle transitions and sustained device performance are still acceptance gates. The Debug car-window follow-up adds a separate muted layer behind the existing gate and active-scene checks; real vehicle mirroring has not been verified. No release mirroring claim is made.
+
+## VLC in Release (P1.1)
+
+Packaging facts (Task 1, `tools/embed_vlc.sh`, Xcode phase "Embed VLC engine"):
+
+- MobileVLCKit 3.7.3 (VLCKit 319ed2c0, libVLC 79128878) is embedded unmodified as a dynamic framework
+  at `Frameworks/MobileVLCKit.framework`, linked via `@rpath`, so it can be replaced by a compatible build.
+- The binary is thinned with `lipo` to the build's `ARCHS` (arm64 on device); headers, modules and dSYMs are not shipped.
+- `ThirdParty/MobileVLCKit-COPYING.txt` (full LGPL text), `-NOTICE.txt` (exact upstream revisions, source links,
+  written offer) and `-COMPONENTS.txt` (bundled libraries) are copied into the app bundle.
+- Compliance approach: LGPL 2.1 section 6(b) (separate, replaceable shared library) plus section 6(c)
+  (written three-year source offer to alicious.apps@gmail.com, with upstream source links).
+- Debug-only mirroring sources and `StreamBoxBroadcast.appex` remain excluded from Release.
+- Release distribution (TestFlight/App Store) is blocked until G1 is recorded here.
+
+Open owner gates:
+
+- [ ] G1 - LGPL approach: counsel confirms it suffices with App Store signing/FairPlay encryption (LGPL section 10) and whether object files for relinking must also be offered.
+- [ ] G2 - Source offer: owner approves the offer text and contact, and decides whether to self-host a copy of the source archive.
+- [ ] G3 - Component list: owner confirms `iosApp/ThirdParty/MobileVLCKit-COMPONENTS.txt` is complete and no GPL-only module is in the 3.7.3 binary (currently generated from upstream, unverified).
+- [ ] G4 - App Store validation: owner runs Xcode Organizer "Validate App" on a Release archive (no `PrivacyInfo.xcprivacy` exists today).
+- [ ] G5 - Naming: owner confirms the UI says "compatibility mode", About credits VideoLAN, and the "VLC" name/cone is not used in the UI.

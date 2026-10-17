@@ -179,11 +179,12 @@ only the newest pending media request starts. PlaybackSession also holds a stop 
 and a later Play, preventing a replacement session from racing VLC teardown. The relay reapplies
 mute when playback becomes ready and preserves pause intent against late native state notifications.
 
-The official MobileVLCKit 3.7.3 archive is pinned by SHA-256 in `tools/setup_vlc_probe.sh`, extracted
-into ignored `iosApp/Vendor`, and linked/embedded only in Debug via `tools/embed_vlc_probe.sh`.
-A license/source notice accompanies the Debug component. Release removes any stale prototype files
-from a reused bundle and has no VLC linker flag; `tools/test_vlc_packaging.py` verifies cleanup in a
-disposable bundle. A production alternative-player release needs separate packaging/licensing,
+The official MobileVLCKit 3.7.3 archive is pinned by SHA-256 in `tools/setup_vlc.sh`, extracted
+into ignored `iosApp/Vendor`, and linked/embedded in every configuration via `tools/embed_vlc.sh`
+(unmodified dynamic framework, thinned to the build's `ARCHS`, with the LGPL text, notice and
+component list under `ThirdParty/`; see docs/STORE.md "VLC in Release (P1.1)"). Whether the Release
+build actually plays through VLC is decided by later P1.1 tasks. `tools/test_vlc_packaging.py` verifies the phase in
+disposable bundles. A production alternative-player release needs separate packaging/licensing,
 performance and physical vehicle validation. `tools/run_vlc_format_probe.sh` separately validates
 owned MP4/H264/AAC, MPEG-TS/H264/AAC, MKV/MPEG4/MP3 and HLS over loopback: video/time progression,
 pause/resume and asynchronous Stop passed. This library probe does not imply all provider streams

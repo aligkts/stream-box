@@ -138,8 +138,14 @@ Research: `docs/superpowers/specs/2026-10-16-mirroring-decoder-feasibility.md`
 - [x] Evaluate alternative decoder/player: VLCKit candidate, AVPlayer renderer coupling, dependency and integration requirements documented; no engine installed
 - [x] iOS public User-Agent request fix: guarded iOS 16+ AVURLAsset option, blank/CR/LF rejection, iOS 15 default; platform tests pass (network child-request verification pending)
 - [x] Manual VLC phone prototype: pinned MobileVLCKit 3.7.3 in Debug only, same session, native default/reset on car connection; HLS picture and default-player return seen on simulator; no VLC car/PiP/AirPlay claim or physical playback verification
-- [x] Debug VLC format validation (owned MP4/TS/MKV/HLS) and manual car-window renderer: simulator picture, gate hide/show, native return and phone remote verified; 219 shared tests; real-vehicle validation pending; corrupt-media startup timeout remains a limitation
+- [x] Debug VLC format validation (owned MP4/TS/MKV/HLS) and manual car-window renderer: simulator picture, gate hide/show, native return and phone remote verified; 219 shared tests; real-vehicle validation pending; corrupt-media timeout added in the off-car follow-up below
 - [x] Screen mirroring experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`; capture implementation remains a separate follow-up
+
+### 8d — Off-car playback follow-up (opened 2026-10-17)
+
+- [x] Debug VLC 20-second waiting/stall timeout: monotonic and pause-aware, terminal error, safe stop and explicit native retry; real adapter simulator probe and unit tests
+- [x] Imported local videos on phone without car: native player, seek/resume, EOF restart, missing-file feedback and mini-player navigation; unit tests (UI/physical evidence tracked in follow-up)
+- [ ] Off-car iPhone lifecycle verification: lock/background, network loss/recovery and engine switches; distinguish executed from pending physical checks
 
 ## Deferred (do not start unless opened)
 

@@ -56,7 +56,6 @@ import com.alicious.streambox.resources.videos_delete_body
 import com.alicious.streambox.resources.videos_empty
 import com.alicious.streambox.resources.videos_import_failed
 import com.alicious.streambox.resources.videos_importing
-import com.alicious.streambox.resources.videos_needs_car
 import com.alicious.streambox.resources.videos_playing
 import com.alicious.streambox.resources.videos_title
 import org.jetbrains.compose.resources.stringResource
@@ -65,6 +64,8 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun VideosScreen(
     onBack: () -> Unit,
+    onOpenLocalVideo: (String) -> Unit,
+    onOpenChannel: (String) -> Unit,
     viewModel: VideosViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -123,9 +124,6 @@ fun VideosScreen(
             ImportStatus.FAILED -> Note(stringResource(Res.string.videos_import_failed), busy = false)
             ImportStatus.IDLE -> Unit
         }
-        if (!state.carConnected && state.videos.isNotEmpty()) {
-            Note(stringResource(Res.string.videos_needs_car), busy = false)
-        }
 
         if (state.videos.isEmpty()) {
             Text(
@@ -144,15 +142,15 @@ fun VideosScreen(
                     VideoRow(
                         video = video,
                         playing = video.id == state.playingId,
-                        enabled = state.carConnected,
-                        onClick = { viewModel.play(video) },
+                        enabled = true,
+                        onClick = { viewModel.play(video); onOpenLocalVideo(video.id) },
                         onDelete = { pendingDelete = video },
                     )
                 }
             }
         }
 
-        NowPlayingBar(onOpenChannel = {})
+        NowPlayingBar(onOpenChannel = onOpenChannel, onOpenLocalVideo = onOpenLocalVideo)
     }
 }
 

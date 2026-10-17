@@ -150,14 +150,14 @@
     <string name="cast_apps_body">Apps that cast over DLNA / UPnP, such as Web Video Caster. YouTube, Netflix and most subscription apps don't use DLNA, so StreamBox won't appear in them.</string>
     <string name="cast_network_note">A passenger's phone can cast too when it is on the same Wi-Fi or on your Personal Hotspot.</string>
     <string name="videos_title">My videos</string>
-    <string name="videos_entry_body">Videos from Files or Photos, for the car screen</string>
+    <string name="videos_entry_body">Videos from Files or Photos, on your phone or car</string>
     <string name="videos_add_files">From Files</string>
     <string name="videos_add_photos">From Photos</string>
     <string name="videos_importing">Copying video…</string>
     <string name="videos_import_failed">Couldn't import that video.</string>
     <string name="videos_needs_car">Connect to CarPlay to play these on the car screen.</string>
     <string name="videos_empty">Add videos from Files or Photos. They are copied into StreamBox so they play without internet, and resume where you left off.</string>
-    <string name="videos_playing">Playing on car</string>
+    <string name="videos_playing">Playing</string>
     <string name="videos_delete_body">Delete “%1$s” from StreamBox? The original in Files or Photos is not touched.</string>
     <string name="scan_qr">Scan QR code</string>
 </resources>

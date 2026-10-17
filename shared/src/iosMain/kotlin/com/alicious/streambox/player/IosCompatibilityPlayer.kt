@@ -20,14 +20,20 @@ class IosCompatibilityPlayer(val videoView: UIView) : StreamPlayer {
     private var wantsPlayback = true
     private var releasing = false
     private var stopped = false
+    private var terminalFailure = false
     private val stopCompletions = mutableListOf<() -> Unit>()
     private var lastUrl: String? = null
     private var lastUserAgent: String? = null
 
     fun reportState(value: String) {
-        if (releasing) return
-        if (value == "playing" && !wantsPlayback) {
-            command?.invoke("pause", null, null, 0)
+        if (releasing || terminalFailure) return
+        if (value == "timeout" || value == "error") {
+            terminalFailure = true
+            _state.value = PlaybackState.Error(if (value == "timeout") "Compatibility playback timeout" else "Compatibility playback failed")
+            return
+        }
+        if ((value == "playing" || value == "buffering") && !wantsPlayback) {
+            if (value == "playing") command?.invoke("pause", null, null, 0)
             _state.value = PlaybackState.Paused
             return
         }
@@ -42,13 +48,15 @@ class IosCompatibilityPlayer(val videoView: UIView) : StreamPlayer {
         }
     }
     override fun setMedia(url: String, userAgent: String?) {
+        if (releasing || stopped) return
+        terminalFailure = false
         lastUrl = url; lastUserAgent = userAgent; wantsPlayback = true
         position = 0; duration = -1
         _state.value = PlaybackState.Buffering
         command?.invoke("load", url, userAgent, 0)
     }
-    override fun play() { wantsPlayback = true; command?.invoke("play", null, null, 0) }
-    override fun pause() { wantsPlayback = false; command?.invoke("pause", null, null, 0); _state.value = PlaybackState.Paused }
+    override fun play() { if (terminalFailure || releasing || stopped) return; wantsPlayback = true; command?.invoke("play", null, null, 0) }
+    override fun pause() { if (terminalFailure || releasing || stopped) return; wantsPlayback = false; command?.invoke("pause", null, null, 0); _state.value = PlaybackState.Paused }
     override fun togglePlayPause() { if (state.value == PlaybackState.Playing) pause() else play() }
     override fun setMuted(muted: Boolean) { this.muted = muted; command?.invoke("mute", null, null, if (muted) 1 else 0) }
     override fun isMuted() = muted
@@ -71,7 +79,7 @@ class IosCompatibilityPlayer(val videoView: UIView) : StreamPlayer {
         stopped = true
         command = null
         lastUrl = null; lastUserAgent = null
-        _state.value = PlaybackState.Idle
+        if (!terminalFailure) _state.value = PlaybackState.Idle
         val callbacks = stopCompletions.toList(); stopCompletions.clear()
         callbacks.forEach { it() }
     }

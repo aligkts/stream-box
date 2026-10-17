@@ -57,4 +57,22 @@ class CompatibilitySessionTest {
         assertEquals("https://media.test/b", second.mediaCalls.single().first)
     }
 
+    @Test fun aManualCompatibilityErrorDoesNotAutomaticallySwitchEngineToABackup() = runTest {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val native = FakeStreamPlayer(); val compatible = FakeStreamPlayer()
+        val wrapper = SwitchingStreamPlayer({ native }, { compatible }, scope)
+        val settings = FakeSettingsRepository()
+        BackupStreams(settings).save("a", "https://media.test/backup")
+        val session = PlaybackSession({ wrapper }, FakePlaylistRepository(channels = listOf(Channel("a", "p", name="A", streamUrl="https://media.test/a"))), settings, RecordingAnalytics(), scope)
+        session.play("a", listOf("a"), PlaybackSurface.PHONE)
+        assertTrue(session.tryCompatibilityPlayback())
+        compatible.mutableState.value = PlaybackState.Error("Compatibility playback timeout")
+        assertTrue(session.state.value is PlaybackState.Error)
+        assertTrue(wrapper.usingCompatibilityEngine)
+        assertEquals(1, native.mediaCalls.size)
+        session.retry()
+        assertFalse(wrapper.usingCompatibilityEngine)
+        assertEquals("https://media.test/a", native.mediaCalls.last().first)
+    }
+
 }

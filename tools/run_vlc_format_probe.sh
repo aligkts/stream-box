@@ -2,6 +2,7 @@
 # Usage: SIMULATOR_UDID=... FIXTURE_DIR=/tmp/streambox-vlc-fixtures bash tools/run_vlc_format_probe.sh
 # Requires existing owned fixtures, Python 3, Xcode, and the vendored simulator VLC framework.
 # Optional: DEVELOPER_DIR, VLC_FRAMEWORK, RESULT_PATH, SCREENSHOT_PATH, PROBE_TIMEOUT (seconds).
+# PROBE_KIND=timeout exercises the real adapter and requires a current Debug Shared framework.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode 26.5.app/Contents/Developer}"
@@ -19,7 +20,14 @@ mkdir -p "$APP/Frameworks"
 cp -R "$VLC_FRAMEWORK" "$APP/Frameworks/"
 SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 ARCH="${PROBE_ARCH:-$(uname -m)}"
-xcrun swiftc "$ROOT/tools/vlc_format_probe.swift" -parse-as-library -sdk "$SDK" -target "$ARCH-apple-ios15.0-simulator" -F "$(dirname "$VLC_FRAMEWORK")" -framework UIKit -framework MobileVLCKit -Xlinker -rpath -Xlinker @executable_path/Frameworks -module-cache-path "$BUILD/module-cache" -o "$APP/VLCFormatProbe"
+SOURCES=("$ROOT/tools/vlc_format_probe.swift")
+EXTRA=()
+if [ "${PROBE_KIND:-formats}" = 'timeout' ]; then
+  SHARED_FRAMEWORK="${SHARED_FRAMEWORK:-$ROOT/shared/build/xcode-frameworks/Debug/iphonesimulator$(xcrun --sdk iphonesimulator --show-sdk-version)/Shared.framework}"
+  SOURCES=("$ROOT/tools/vlc_timeout_probe.swift" "$ROOT/iosApp/iosApp/Playback/VLCProbeBackend.swift")
+  EXTRA=(-D DEBUG -F "$(dirname "$SHARED_FRAMEWORK")" -framework Shared -lsqlite3 -Xlinker -dead_strip)
+fi
+xcrun swiftc "${SOURCES[@]}" "${EXTRA[@]}" -parse-as-library -sdk "$SDK" -target "$ARCH-apple-ios15.0-simulator" -F "$(dirname "$VLC_FRAMEWORK")" -framework UIKit -framework MobileVLCKit -Xlinker -rpath -Xlinker @executable_path/Frameworks -module-cache-path "$BUILD/module-cache" -o "$APP/VLCFormatProbe"
 python3 - <<'PYINFO'
 import os, plistlib
 from pathlib import Path

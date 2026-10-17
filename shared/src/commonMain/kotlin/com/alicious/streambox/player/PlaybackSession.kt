@@ -111,6 +111,8 @@ class PlaybackSession internal constructor(
     }
 
     private var activePlayer: StreamPlayer? = null
+    /** Renderers inspect the current backend without creating a player after Stop or load failure. */
+    internal val activePlayerOrNull: StreamPlayer? get() = activePlayer
     private var stopBarrier: CompletableDeferred<Unit>? = null
     private var stateJob: Job? = null
     private var renderJob: Job? = null
@@ -189,8 +191,15 @@ class PlaybackSession internal constructor(
         playJob?.cancel()
         playJob = scope.launch {
             stopBarrier?.await()
-            val video = localVideos?.get(id) ?: return@launch
-            val url = localVideoUrl(video.fileName) ?: return@launch
+            val restartFromBeginning = _external.value?.localVideoId == id && isLocalVideoFinished()
+            val video = localVideos?.get(id)
+            val url = video?.let { localVideoUrl(it.fileName) }
+            if (video == null || url == null) {
+                stop()
+                _external.value = ExternalMedia(video?.title ?: "Local video", localVideoId = id)
+                _state.value = PlaybackState.Error("Video unavailable. Import it again from Files or Photos.")
+                return@launch
+            }
             leaveLocalVideo()
             streamCandidates = emptyList()
             queue = emptyList()
@@ -202,7 +211,7 @@ class PlaybackSession internal constructor(
             _external.value = ExternalMedia(video.title, localVideoId = video.id)
             _hasPrevious.value = false
             _hasNext.value = false
-            pendingSeekMillis = resumeFrom(video.positionMillis, video.durationMillis)
+            pendingSeekMillis = if (restartFromBeginning) 0 else resumeFrom(video.positionMillis, video.durationMillis)
             val active = player
             val keepMuted = active.isMuted()
             active.setMedia(url = url, userAgent = null)
@@ -238,9 +247,20 @@ class PlaybackSession internal constructor(
         activePlayer?.pause()
     }
 
+    /** AVPlayer reports EOF as Paused. Reopening or Play should restart an exhausted local video. */
+    fun isLocalVideoFinished(): Boolean {
+        if (_external.value?.localVideoId == null || (_state.value != PlaybackState.Paused && _state.value != PlaybackState.Ended)) return false
+        val active = activePlayer ?: return false
+        val duration = active.durationMillis()?.takeIf { it > 0 } ?: return false
+        return active.positionMillis() >= duration - 250
+    }
+
     fun resume() {
         playbackRequested = true
-        if (_state.value is PlaybackState.Error) retry() else activePlayer?.play()
+        if (_state.value is PlaybackState.Error) retry() else {
+            if (isLocalVideoFinished()) activePlayer?.seekTo(0)
+            activePlayer?.play()
+        }
     }
 
     fun retry() {
@@ -328,7 +348,7 @@ class PlaybackSession internal constructor(
 
     private fun onPlayerState(state: PlaybackState) {
         // Try each candidate once per explicit play/retry. Keep the channel, queue and metadata.
-        if (state is PlaybackState.Error && playbackRequested && _current.value != null &&
+        if (state is PlaybackState.Error && activePlayer?.usingCompatibilityEngine != true && playbackRequested && _current.value != null &&
             candidateIndex + 1 < streamCandidates.size
         ) {
             candidateIndex++

@@ -36,6 +36,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.alicious.streambox.presentation.screens.videos.formatDuration
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,7 +95,8 @@ import org.koin.core.parameter.parametersOf
 fun PlayerScreen(
     channelId: String,
     onBack: () -> Unit,
-    viewModel: PlayerViewModel = koinViewModel { parametersOf(channelId) },
+    localVideoId: String? = null,
+    viewModel: PlayerViewModel = koinViewModel { parametersOf(channelId, localVideoId) },
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val playback by viewModel.playbackState.collectAsStateWithLifecycle()
@@ -139,7 +144,7 @@ fun PlayerScreen(
             ) {
                 ChannelLogo(
                     logoUrl = ui.channel?.logoUrl,
-                    channelName = ui.channel?.name.orEmpty(),
+                    channelName = ui.title,
                     size = 96.dp,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
@@ -158,7 +163,7 @@ fun PlayerScreen(
             ) {
                 Text(if (ui.usingCompatibility) "Use default player on car to watch on phone" else stringResource(Res.string.player_watch_on_phone), color = Color.White)
             }
-        } else {
+        } else if (playback !is PlaybackState.Error && playback != PlaybackState.Idle) {
             StreamPlayerSurface(
                 player = viewModel.player,
                 modifier = Modifier.fillMaxSize(),
@@ -230,7 +235,7 @@ fun PlayerScreen(
                 StreamBoxBackButton(onClick = onBack, tint = Color.White)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = ui.channel?.name.orEmpty(),
+                        text = ui.title,
                         color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
@@ -243,7 +248,7 @@ fun PlayerScreen(
                         )
                     }
                 }
-                IconButton(onClick = viewModel::openBackups, enabled = ui.channel != null) {
+                if (ui.channel != null) IconButton(onClick = viewModel::openBackups) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Backup stream URLs", tint = Color.White)
                 }
                 TextButton(onClick = { viewModel.setCarMode(true) }) {
@@ -366,6 +371,23 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (ui.localVideoId != null && ui.durationMillis != null) {
+                    val duration = ui.durationMillis!!
+                    var dragging by remember(ui.localVideoId) { mutableStateOf<Float?>(null) }
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            "${formatDuration((dragging?.toLong() ?: ui.positionMillis).coerceIn(0, duration))} / ${formatDuration(duration)}",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        Slider(
+                            value = dragging ?: ui.positionMillis.coerceIn(0, duration).toFloat(),
+                            onValueChange = { dragging = it },
+                            onValueChangeFinished = { dragging?.let { viewModel.seekTo(it.toLong()) }; dragging = null },
+                            valueRange = 0f..duration.toFloat(),
+                        )
+                    }
+                }
                 if (ui.compatibilityAvailable && !ui.carConnected) {
                     CompatibilityButton(ui.usingCompatibility, viewModel::toggleCompatibilityEngine)
                 }

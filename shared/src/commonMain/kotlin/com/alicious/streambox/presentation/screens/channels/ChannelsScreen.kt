@@ -58,6 +58,7 @@ fun ChannelsScreen(
     playlistId: String,
     onBack: () -> Unit,
     onPlayChannel: (channelId: String) -> Unit,
+    onOpenLocalVideo: (String) -> Unit = {},
     viewModel: ChannelsViewModel = koinViewModel { parametersOf(playlistId) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -149,7 +150,7 @@ fun ChannelsScreen(
             }
         }
 
-        NowPlayingBar(onOpenChannel = onPlayChannel)
+        NowPlayingBar(onOpenChannel = onPlayChannel, onOpenLocalVideo = onOpenLocalVideo)
     }
 }
 

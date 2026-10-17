@@ -187,8 +187,15 @@ disposable bundle. A production alternative-player release needs separate packag
 performance and physical vehicle validation. `tools/run_vlc_format_probe.sh` separately validates
 owned MP4/H264/AAC, MPEG-TS/H264/AAC, MKV/MPEG4/MP3 and HLS over loopback: video/time progression,
 pause/resume and asynchronous Stop passed. This library probe does not imply all provider streams
-work. Corrupt input produced no engine Error before the bounded observation timeout, so application
-startup timeout/error feedback is not proven. No automatic engine fallback has been added.
+work. The Debug adapter now uses a 20-second `CompatibilityWatchdog` with a monotonic clock for
+startup/rebuffer waiting. It also tracks a media clock once it has demonstrably advanced, detecting
+stalls even if libVLC still reports Playing; unknown clocks alone do not count as stalled. Explicit
+pause suspends the budget and resume starts a fresh one. A timeout stops VLC asynchronously and
+latches Error through late callbacks/stop acknowledgement. Manual compatibility errors do not enter
+the session's native backup-URL fallback; explicit Retry returns to the primary/native engine.
+`PROBE_KIND=timeout tools/run_vlc_format_probe.sh` runs the actual adapter/relay, proving timeout,
+long pause, resume budget, fresh-backend recovery and release on the simulator. No automatic engine
+fallback has been added.
 
 ### Car window (2026-10-16)
 
@@ -222,8 +229,13 @@ changes between installs. `LocalVideoFiles` (expect/actual) resolves names to fi
 none and hides the entry. `PlaybackSession.playLocalVideo` plays them as external media with a
 `localVideoId`: no cast quota or cast analytics, resume from the saved spot once the item is ready
 (`resumeFrom` restarts nearly finished videos), and the position is saved every 5 s and whenever
-something else is loaded or playback stops. The phone lists them under Home › My videos (playing needs
-a connected car); the car window has a Videos tab. The template car UI does not list them.
+something else is loaded or playback stops. Home › My videos now opens the same native player on
+the phone without a car, with title, finite-duration progress/seek and mini-player navigation. A
+connected car retains the remote behavior. Reopening the same paused video adopts it; finished video
+restarts from zero rather than an older saved position, and Play at EOF rewinds. Missing/deleted
+files stop the old media and show a safe import-again error. UI/bridge metadata reads do not lazily
+allocate a player and clear that error. Channel-only backup and VLC controls are hidden for videos.
+The car window has a Videos tab; the template Recent screen includes My videos.
 
 ### Live Activity (Phase 8d)
 

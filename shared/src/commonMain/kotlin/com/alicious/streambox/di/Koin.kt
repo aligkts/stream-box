@@ -147,6 +147,7 @@ fun appModule(
     viewModel { parameters ->
         PlayerViewModel(
             initialChannelId = parameters.get(),
+            initialLocalVideoId = parameters.values.getOrNull(1) as? String,
             repository = get(),
             settingsRepository = get(),
             session = get(),

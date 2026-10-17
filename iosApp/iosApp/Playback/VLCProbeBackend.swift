@@ -11,6 +11,8 @@ final class VLCProbeBackend: NSObject, VLCMediaPlayerDelegate {
     private var stopping = false
     private var teardownRetention: VLCProbeBackend?
     private var ticker: Timer?
+    private let watchdog = CompatibilityWatchdog(timeoutMillis: 20_000)
+    private static var nowMillis: Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 
     static func install() {
         IosCompatibilityPlayback.shared.createPlayer = {
@@ -35,22 +37,19 @@ final class VLCProbeBackend: NSObject, VLCMediaPlayerDelegate {
                 if let userAgent, !userAgent.isEmpty, !userAgent.contains("\r"), !userAgent.contains("\n") {
                     media.addOption(":http-user-agent=\(userAgent)")
                 }
+                watchdog.load(nowMillis: Self.nowMillis)
                 player.media = media
                 player.play()
                 ticker?.invalidate()
                 let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.poll() }
                 RunLoop.main.add(timer, forMode: .common)
                 ticker = timer
-            case "play": player.play()
-            case "pause": player.pause()
+            case "play": watchdog.resume(nowMillis: Self.nowMillis); player.play()
+            case "pause": watchdog.pause(); player.pause()
             case "mute": player.audio?.isMuted = value.int64Value != 0
             case "seek": player.time = VLCTime(int: Int32(clamping: value.int64Value))
             case "release":
-                if player.media == nil { finishStop(); return }
-                stopping = true
-                teardownRetention = self
-                player.audio?.isMuted = true
-                player.stop() // asynchronous in 3.7.3; finish only when the stopped event arrives
+                beginStop()
             default: break
             }
         }
@@ -79,11 +78,32 @@ final class VLCProbeBackend: NSObject, VLCMediaPlayerDelegate {
             case .opening, .buffering: state = "buffering"
             case .ended: state = "ended"
             case .error: state = "error"
-            default: return
+            default: state = "buffering"
             }
         }
+        if state == "error" { fail(reason: "error"); return }
+        let now = Self.nowMillis
+        watchdog.report(state: state, nowMillis: now)
+        watchdog.progress(positionMillis: Int64(player.time.intValue), nowMillis: now)
+        if watchdog.hasTimedOut(nowMillis: now) { fail(reason: "timeout"); return }
         relay.reportState(value: state)
         updatePosition()
+    }
+
+    private func beginStop() {
+        guard !stopping, !released else { return }
+        watchdog.stop()
+        if player.media == nil { finishStop(); return }
+        stopping = true
+        teardownRetention = self
+        player.audio?.isMuted = true
+        player.stop() // async; keep drawable/backend alive until the stopped notification/poll
+    }
+
+    private func fail(reason: String) {
+        // Set stopping before publishing Error: a backup/Retry may synchronously request release.
+        beginStop()
+        relay.reportState(value: reason)
     }
 
     private func finishStop() {

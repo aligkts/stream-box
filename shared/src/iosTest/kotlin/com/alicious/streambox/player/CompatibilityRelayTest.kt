@@ -35,4 +35,30 @@ class CompatibilityRelayTest {
         assertEquals(2, pauses)
     }
 
+    @Test fun timeoutRemainsAnErrorAfterLateCallbacksAndNativeStop() {
+        val relay = IosCompatibilityPlayer(UIView())
+        relay.command = { _, _, _, _ -> }
+        relay.setMedia("https://media.test/a", null)
+        relay.reportState("timeout")
+        assertTrue(relay.state.value is PlaybackState.Error)
+        relay.reportState("playing")
+        relay.reportState("buffering")
+        relay.reportStopped()
+        assertTrue(relay.state.value is PlaybackState.Error)
+        assertNull(relay.command)
+        relay.pause()
+        relay.play()
+        assertTrue(relay.state.value is PlaybackState.Error, "Transport commands must not clear a terminal failure")
+        var stopped = false
+        relay.releaseWhenStopped { stopped = true }
+        assertTrue(stopped)
+    }
+    @Test fun pausedIntentIsNotOverwrittenByBuffering() {
+        val relay = IosCompatibilityPlayer(UIView())
+        relay.setMedia("https://media.test/a", null)
+        relay.pause()
+        relay.reportState("buffering")
+        assertEquals(PlaybackState.Paused, relay.state.value)
+    }
+
 }

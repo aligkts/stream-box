@@ -160,6 +160,6 @@ Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`
   active; both car renderers use the existing video gate. Car VLC picture, gate hide/show and native
   return were seen on the simulator. Physical car validation, PiP, AirPlay and universal codec
   support are not established. The separate format probe passed owned MP4, TS, MKV and HLS samples;
-  corrupt media can remain buffering without an engine Error.
+  corrupt-media startup waiting is bounded at 20 seconds in Debug; pause suspends the budget and explicit Retry returns to native playback.
 - User-Agent overrides use the public AVURLAsset option on iOS 16+; iOS 15 retains the system default.
 - Screen capture is not included. Experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`.

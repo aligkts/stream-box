@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -79,6 +81,10 @@ fun playerMode(carConnected: Boolean, watchOnPhone: Boolean): PlayerMode =
 
 data class PlayerUiState(
     val channel: Channel? = null,
+    val localVideoId: String? = null,
+    val localVideoTitle: String? = null,
+    val positionMillis: Long = 0,
+    val durationMillis: Long? = null,
     val controlsVisible: Boolean = true,
     val friendlyError: String? = null,
     val muted: Boolean = false,
@@ -100,6 +106,7 @@ data class PlayerUiState(
     val backupError: String? = null,
     val backupSaving: Boolean = false,
 ) {
+    val title: String get() = channel?.name ?: localVideoTitle.orEmpty()
     val mode: PlayerMode get() = playerMode(carConnected, watchOnPhone && !usingCompatibility)
 }
 
@@ -108,6 +115,7 @@ class PlayerViewModel(
     private val repository: PlaylistRepository,
     private val settingsRepository: SettingsRepository,
     private val session: PlaybackSession,
+    private val initialLocalVideoId: String? = null,
 ) : ViewModel() {
 
     val player: StreamPlayer get() = session.player
@@ -117,9 +125,9 @@ class PlayerViewModel(
     private val _ui = MutableStateFlow(
         PlayerUiState(
             pipSupported = isPictureInPictureSupported(),
-            muted = session.player.isMuted(),
-            compatibilityAvailable = session.player.compatibilityEngineAvailable,
-            usingCompatibility = session.player.usingCompatibilityEngine,
+            muted = session.activePlayerOrNull?.isMuted() ?: false,
+            compatibilityAvailable = session.compatibilityEngineAvailable,
+            usingCompatibility = session.usingCompatibilityEngine,
         ),
     )
     val ui: StateFlow<PlayerUiState> = _ui.asStateFlow()
@@ -127,6 +135,16 @@ class PlayerViewModel(
     private var statusJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            session.external.collectLatest { media ->
+                if (media?.localVideoId != null) {
+                    while (true) {
+                        syncProgress()
+                        delay(500)
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             session.sleepTimer.collect { timer ->
                 _ui.update { it.copy(
@@ -141,6 +159,12 @@ class PlayerViewModel(
             PipSession.autoEnabled = settingsRepository.getAutoPip()
         }
         viewModelScope.launch {
+            if (initialLocalVideoId != null) {
+                if (session.external.value?.localVideoId != initialLocalVideoId || session.state.value is PlaybackState.Error || session.isLocalVideoFinished()) {
+                    session.playLocalVideo(initialLocalVideoId, PlaybackSurface.PHONE)
+                }
+                return@launch
+            }
             val channel = repository.getChannel(initialChannelId) ?: return@launch
             // Already playing here (e.g. started from the car): adopt it instead of restarting.
             if (session.current.value?.id == channel.id) return@launch
@@ -152,10 +176,14 @@ class PlayerViewModel(
             session.play(channel.id, queue, PlaybackSurface.PHONE)
         }
         viewModelScope.launch {
-            session.current.collect { channel ->
+            combine(session.current, session.external) { channel, external -> channel to external }.collect { (channel, external) ->
                 _ui.update {
                     it.copy(
-                        channel = channel ?: it.channel,
+                        channel = channel,
+                        localVideoId = external?.localVideoId,
+                        localVideoTitle = external?.title,
+                        positionMillis = 0,
+                        durationMillis = null,
                         backupEditorChannelId = null,
                         backupError = null,
                         friendlyError = null,
@@ -194,17 +222,34 @@ class PlayerViewModel(
                     is PlaybackState.Playing, PlaybackState.Ready ->
                         _ui.update { it.copy(friendlyError = null) }
                     is PlaybackState.Error ->
-                        _ui.update { it.copy(friendlyError = UserFacingErrors.playback(state.message)) }
+                        _ui.update { it.copy(friendlyError = if (session.external.value?.localVideoId != null) {
+                            if (state.message == "Video unavailable. Import it again from Files or Photos.") state.message
+                            else "Could not play this video. Retry or import it again from Files or Photos."
+                        } else UserFacingErrors.playback(state.message)) }
                     else -> Unit
                 }
             }
         }
     }
 
+    private fun syncProgress() {
+        if (session.external.value?.localVideoId == null || session.state.value == PlaybackState.Idle || session.state.value is PlaybackState.Error) return
+        val duration = player.durationMillis()?.takeIf { it > 0 }
+        _ui.update { it.copy(positionMillis = player.positionMillis().coerceAtLeast(0), durationMillis = duration) }
+    }
+
+    fun seekTo(millis: Long) {
+        val duration = _ui.value.durationMillis ?: return
+        if (_ui.value.localVideoId == null || session.state.value is PlaybackState.Error) return
+        player.seekTo(millis.coerceIn(0, duration))
+        syncProgress()
+        showControls()
+    }
+
     private fun syncEngineUi() {
         val compatible = session.usingCompatibilityEngine
         _ui.update { it.copy(
-            compatibilityAvailable = session.compatibilityEngineAvailable,
+            compatibilityAvailable = session.current.value != null && session.compatibilityEngineAvailable,
             usingCompatibility = compatible,
             pipSupported = !compatible && isPictureInPictureSupported(),
         ) }
@@ -212,6 +257,7 @@ class PlayerViewModel(
     }
 
     fun toggleCompatibilityEngine() {
+        if (session.current.value == null) return
         if (_ui.value.usingCompatibility) session.useNativePlayback() else session.tryCompatibilityPlayback()
         syncEngineUi()
         showControls()
@@ -307,7 +353,10 @@ class PlayerViewModel(
         flashStatus(option.minutes?.let { PlayerStatus.SleepStarted(it) } ?: PlayerStatus.SleepOff)
     }
 
-    fun retry() = session.retry()
+    fun retry() {
+        val id = session.external.value?.localVideoId
+        if (id != null) session.playLocalVideo(id, PlaybackSurface.PHONE) else session.retry()
+    }
 
     fun toggleControls() {
         if (_ui.value.mode == PlayerMode.Remote || _ui.value.carMode) return

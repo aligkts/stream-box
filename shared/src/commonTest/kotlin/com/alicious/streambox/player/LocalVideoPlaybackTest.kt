@@ -16,6 +16,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,14 +36,14 @@ class LocalVideoPlaybackTest {
     )
     private val analytics = RecordingAnalytics()
 
-    private fun TestScope.session() = PlaybackSession(
+    private fun TestScope.session(resolve: (String) -> String? = { "file:///videos/$it" }) = PlaybackSession(
         createPlayer = { FakeStreamPlayer().also { players += it } },
         repository = channels,
         settingsRepository = FakeSettingsRepository(),
         analytics = analytics,
         scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
         localVideos = videos,
-        localVideoUrl = { "file:///videos/$it" },
+        localVideoUrl = resolve,
         positionSaveIntervalMillis = 1_000,
     )
 
@@ -99,4 +101,38 @@ class LocalVideoPlaybackTest {
         assertEquals(120_000, resumeFrom(positionMillis = 120_000, durationMillis = 600_000))
         assertEquals(0, resumeFrom(positionMillis = 590_000, durationMillis = 600_000))
     }
+    @Test fun missingRecordStopsOldChannelAndReportsSafeError() = runTest {
+        val session = session()
+        session.play("c", listOf("c"), PlaybackSurface.PHONE)
+        session.playLocalVideo("deleted", PlaybackSurface.PHONE)
+        assertTrue(player.released)
+        assertEquals(null, session.current.value)
+        assertEquals("deleted", session.external.value?.localVideoId)
+        assertEquals(PlaybackState.Error("Video unavailable. Import it again from Files or Photos."), session.state.value)
+    }
+
+    @Test fun missingFileStopsOldChannelAndReportsSafeError() = runTest {
+        val session = session { null }
+        session.play("c", listOf("c"), PlaybackSurface.PHONE)
+        session.playLocalVideo("v1", PlaybackSurface.PHONE)
+        assertTrue(player.released)
+        assertEquals("Film", session.external.value?.title)
+        assertTrue(session.state.value is PlaybackState.Error)
+    }
+
+    @Test fun videosListCanStartPlaybackWithoutCarAndAdoptsSameVideo() = runTest {
+        val session = session()
+        kotlinx.coroutines.Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            val model = com.alicious.streambox.presentation.screens.videos.VideosViewModel(videos, session)
+            model.play(videos.videos.value.single())
+            assertEquals("v1", session.external.value?.localVideoId)
+            player.play()
+            player.position = 234_000
+            model.play(videos.videos.value.single())
+            assertEquals(1, player.mediaCalls.size)
+            assertEquals(234_000, player.position)
+        } finally { kotlinx.coroutines.Dispatchers.resetMain() }
+    }
+
 }

@@ -105,14 +105,14 @@ object CarPlayBridge {
 
     /** The AVPlayer behind the shared session, for drawing video in the car window. */
     fun currentAVPlayer(): AVPlayer? {
-        val player = session.player
+        val player = session.activePlayerOrNull ?: return null
         val backend = (player as? SwitchingStreamPlayer)?.renderPlayer ?: player
         return (backend as? IosStreamPlayer)?.avPlayer
     }
 
     /** One drawable: the phone stays a remote while this car-owned backend is active. */
     fun currentCompatibilityView(): UIView? {
-        val wrapper = session.player as? SwitchingStreamPlayer ?: return null
+        val wrapper = session.activePlayerOrNull as? SwitchingStreamPlayer ?: return null
         return (wrapper.renderPlayer as? IosCompatibilityPlayer)?.videoView
     }
 

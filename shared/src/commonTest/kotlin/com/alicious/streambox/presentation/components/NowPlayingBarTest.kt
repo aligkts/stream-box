@@ -34,4 +34,13 @@ class NowPlayingBarTest {
         assertFalse(bar.playing)
         assertEquals("Clip", bar.title)
     }
+    @Test fun importedVideoCanBeReopenedWithoutChannelQueue() {
+        val bar = nowPlayingBar(null, ExternalMedia("Holiday", "v1"), PlaybackState.Paused, onCar = false, hasNext = false)
+        assertTrue(bar.visible)
+        assertEquals("v1", bar.localVideoId)
+        assertNull(bar.channelId)
+        assertEquals("Holiday", bar.title)
+        assertFalse(bar.hasNext)
+    }
+
 }

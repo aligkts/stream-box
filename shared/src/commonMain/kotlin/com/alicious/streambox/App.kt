@@ -74,7 +74,7 @@ data object VideosDestination
 data class ChannelsDestination(val playlistId: String)
 
 @Serializable
-data class PlayerDestination(val channelId: String)
+data class PlayerDestination(val channelId: String = "", val localVideoId: String? = null)
 
 @Composable
 fun App() {
@@ -167,6 +167,7 @@ fun App() {
                     }
                     NowPlayingBar(
                         onOpenChannel = { id -> navController.navigate(PlayerDestination(id)) },
+                        onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
                     )
                     BottomNavBar(
                         active = tab,
@@ -214,6 +215,7 @@ fun App() {
                 val route = entry.toRoute<ChannelsDestination>()
                 ChannelsScreen(
                     playlistId = route.playlistId,
+                    onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
                     onBack = { navController.popBackStack() },
                     onPlayChannel = { channelId ->
                         navController.navigate(PlayerDestination(channelId))
@@ -224,11 +226,16 @@ fun App() {
                 val route = entry.toRoute<PlayerDestination>()
                 PlayerScreen(
                     channelId = route.channelId,
+                    localVideoId = route.localVideoId,
                     onBack = { navController.popBackStack() },
                 )
             }
             composable<VideosDestination> {
-                VideosScreen(onBack = { navController.popBackStack() })
+                VideosScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
+                    onOpenChannel = { id -> navController.navigate(PlayerDestination(id)) },
+                )
             }
             composable<PrivacyDestination> {
                 PrivacyScreen(

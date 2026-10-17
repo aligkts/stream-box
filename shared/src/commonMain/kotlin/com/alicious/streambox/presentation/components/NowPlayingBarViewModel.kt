@@ -15,6 +15,7 @@ data class NowPlayingBarState(
     val visible: Boolean = false,
     /** Null for a cast from another app, which has no player screen to open. */
     val channelId: String? = null,
+    val localVideoId: String? = null,
     val title: String? = null,
     val logoUrl: String? = null,
     val playing: Boolean = false,
@@ -33,6 +34,7 @@ internal fun nowPlayingBar(
     return NowPlayingBarState(
         visible = true,
         channelId = channel?.id,
+        localVideoId = external?.localVideoId,
         title = channel?.name ?: external?.title,
         logoUrl = channel?.logoUrl,
         playing = state == PlaybackState.Playing,

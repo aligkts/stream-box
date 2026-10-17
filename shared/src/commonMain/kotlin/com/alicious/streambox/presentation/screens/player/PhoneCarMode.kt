@@ -48,9 +48,9 @@ internal fun PhoneCarMode(
             TextButton(onClick = { viewModel.stop(); viewModel.setCarMode(false); onBack() }, modifier = Modifier.heightIn(min = 56.dp)) { Text("Stop") }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            ChannelLogo(ui.channel?.logoUrl, ui.channel?.name.orEmpty(), size = 48.dp)
+            ChannelLogo(ui.channel?.logoUrl, ui.title, size = 48.dp)
             Column {
-                Text(ui.channel?.name.orEmpty(), color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ui.title, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (ui.carConnected) "Playing on car" else "Audio only", color = StreamBoxColors.Teal)
             }
         }

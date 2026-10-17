@@ -22,7 +22,7 @@ data class VideosUiState(
     val playingId: String? = null,
 )
 
-/** The user's own videos. They play on the car screen, so playing needs a connected car. */
+/** The user's own videos, shared between phone and car playback. */
 class VideosViewModel(
     private val repository: LocalVideoRepository,
     private val session: PlaybackSession,
@@ -46,7 +46,7 @@ class VideosViewModel(
     }
 
     fun play(video: LocalVideo) {
-        if (!state.value.carConnected) return
+        if (session.external.value?.localVideoId == video.id && session.state.value !is com.alicious.streambox.player.PlaybackState.Error && !session.isLocalVideoFinished()) return
         session.playLocalVideo(video.id, PlaybackSurface.PHONE)
     }
 

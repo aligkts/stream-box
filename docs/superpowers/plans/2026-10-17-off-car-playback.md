@@ -54,6 +54,11 @@ Debug build installed on Ali iPhone. English copy-only updates followed that ins
 in source; no further install was forced while the user was asked to test playback. The full suite
 was rerun on the source tree after those copy edits.
 
-Status: implementation and simulator checks done. The physical iPhone lock/background/scrub check
-was requested asynchronously and has not returned; actual physical network loss and audio interruption
-have not been tested. Keep the lifecycle roadmap checkbox open; no claim that those checks passed.
+Physical follow-up (user-reported 2026-10-17, Ali iPhone): local video picture, audio and duration
+bar are normal. Audio continues while the screen is locked; unlocking shows that playback position
+has advanced. This confirms lock continuation, not video presentation on the lock screen. A separate
+Home/background transition, explicit seek gesture, physical network loss/recovery, audio interruption
+and physical engine switches were not explicitly confirmed.
+
+Status: implementation and simulator checks done; the reported physical local-video and lock checks
+are recorded as passed. Remaining lifecycle checks stay open in ROADMAP; no claim that they passed.

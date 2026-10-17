@@ -145,7 +145,8 @@ Research: `docs/superpowers/specs/2026-10-16-mirroring-decoder-feasibility.md`
 
 - [x] Debug VLC 20-second waiting/stall timeout: monotonic and pause-aware, terminal error, safe stop and explicit native retry; real adapter simulator probe and unit tests
 - [x] Imported local videos on phone without car: native player, seek/resume, EOF restart, missing-file feedback and mini-player navigation; unit tests (UI/physical evidence tracked in follow-up)
-- [ ] Off-car iPhone lifecycle verification: lock/background, network loss/recovery and engine switches; distinguish executed from pending physical checks
+- [x] Ali iPhone local-video check (user-reported 2026-10-17): picture, audio and duration bar normal; audio continues while locked and playback position advances on unlock
+- [ ] Remaining off-car iPhone lifecycle verification: separate Home/background transition, network loss/recovery, audio interruptions and engine switches; physical checks still pending
 
 ## Deferred (do not start unless opened)
 

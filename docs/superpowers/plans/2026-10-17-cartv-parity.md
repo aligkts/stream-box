@@ -34,8 +34,8 @@
 
 The repository currently has a second session's uncommitted mirroring work (`MirrorReceiver.swift`, `MirrorRenderer.swift`, `tools/mirroring_*`, `2026-10-17-mirroring-car-follow-up.md`).
 
-- [ ] Owner stops the other session or tells it to commit; then `git status` must be clean before P1 starts.
-- [ ] If the work is left uncommitted, decide: commit as-is under its own plan, or hand it to P1.2 (this plan then owns `docs/superpowers/plans/2026-10-17-mirroring-car-follow-up.md`).
+- [x] Owner stops the other session or tells it to commit; then `git status` must be clean before P1 starts. (Codex closed 2026-10-17; tree clean.)
+- [x] If the work is left uncommitted, decide: commit as-is under its own plan, or hand it to P1.2. (Verified, last change finished, committed as 9de3114; physical acceptance stays in P1.2/P1.9.)
 
 ## Phase 1 — Finish what is half built
 

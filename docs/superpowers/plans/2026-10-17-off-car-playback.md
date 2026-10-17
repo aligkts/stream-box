@@ -12,7 +12,7 @@ Pause must suspend timeout; recovery starts a fresh budget. Late callbacks must 
 ## Tasks
 - [x] VLC timeout: RED watchdog boundary/pause/rebuffer/stop tests and relay late-state/error-stop tests; implement monotonic Swift poll integration, stop/error handling and Retry via existing session; full suite GREEN.
 - [x] Local video: phone navigation/native player, title, progress/seek, resume/adoption, missing file, delete/mini routes; channel-only features hidden; targeted RED→GREEN plus full suite.
-- [ ] Verification: simulator local playback and VLC invalid-media timeout/Retry, iPhone install/launch and accessible physical lifecycle tests; record unexecuted checks honestly. Android Debug and iOS Debug device/simulator plus Release packaging checks.
+- [x] Verification (closed 2026-10-17; simulator, build and owner-reported iPhone checks done — remaining physical Home/background, network loss, interruption and engine-switch checks moved to the car/device test list in ROADMAP 8d): simulator local playback and VLC invalid-media timeout/Retry, iPhone install/launch and accessible physical lifecycle tests; record unexecuted checks honestly. Android Debug and iOS Debug device/simulator plus Release packaging checks.
 - [x] Independent review, material findings fixed, docs/ROADMAP updated and commit.
 
 ## Execution record

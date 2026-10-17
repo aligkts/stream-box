@@ -1,6 +1,8 @@
 """Run the Embed VLC engine phase against disposable fake vendor frameworks and app bundles."""
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -12,6 +14,7 @@ PHASE = subprocess.check_output([
     'ruby', '-e', 'require "xcodeproj"; p=Xcodeproj::Project.open("iosApp/iosApp.xcodeproj"); t=p.targets.find{|x| x.name=="iosApp"}; puts t.shell_script_build_phases.find{|x| x.name=~/VLC/}.shell_script'
 ], text=True)
 REPO = Path(__file__).resolve().parent.parent
+KOTLIN_NOTICE_TEST = REPO / 'shared/src/commonTest/kotlin/com/alicious/streambox/presentation/screens/about/ThirdPartyNoticesTest.kt'
 
 
 def fake_slice(root, sdk, archs):
@@ -49,16 +52,25 @@ class VLCPackagingTest(unittest.TestCase):
     def tearDownClass(cls):
         cls._vendor_dir.cleanup()
 
-    def run_phase(self, config='Release', platform='iphoneos', archs='arm64', vendor=None, prepare=None):
+    def run_phase(self, config='Release', platform='iphoneos', archs='arm64', vendor=None, prepare=None,
+                  action='build', approved=False):
         temporary = tempfile.TemporaryDirectory(prefix='streambox-vlc-packaging-')
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
         (root / 'StreamBox.app/Frameworks').mkdir(parents=True)
         if prepare:
             prepare(root / 'StreamBox.app')
-        env = dict(os.environ, CONFIGURATION=config, PLATFORM_NAME=platform, ARCHS=archs,
+        # A disposable SRCROOT, so the approval file is never created in the repository.
+        srcroot = root / 'src/iosApp'
+        (srcroot / 'ThirdParty').mkdir(parents=True)
+        for name in ('MobileVLCKit-NOTICE.txt', 'MobileVLCKit-COMPONENTS.txt'):
+            shutil.copy(REPO / 'iosApp/ThirdParty' / name, srcroot / 'ThirdParty' / name)
+        if approved:
+            (srcroot / 'ThirdParty/DISTRIBUTION_APPROVED').write_text('test approval')
+        (root / 'src/tools').symlink_to(REPO / 'tools')
+        env = dict(os.environ, CONFIGURATION=config, PLATFORM_NAME=platform, ARCHS=archs, ACTION=action,
                    TARGET_BUILD_DIR=str(root), FRAMEWORKS_FOLDER_PATH='StreamBox.app/Frameworks',
-                   UNLOCALIZED_RESOURCES_FOLDER_PATH='StreamBox.app', SRCROOT=str(REPO / 'iosApp'),
+                   UNLOCALIZED_RESOURCES_FOLDER_PATH='StreamBox.app', SRCROOT=str(srcroot),
                    VLC_VENDOR_DIR=str(vendor or self.vendor))
         env.pop('EXPANDED_CODE_SIGN_IDENTITY', None)
         result = subprocess.run(['bash', '-c', PHASE], env=env, capture_output=True, text=True, cwd=REPO)
@@ -121,6 +133,37 @@ class VLCPackagingTest(unittest.TestCase):
         self.assertEqual('must remain', (app / 'Frameworks/Shared.framework/Shared').read_text())
         self.assertEqual('must remain', (app / 'ThirdParty/other.txt').read_text())
         self.assertFalse((app / 'Frameworks/MobileVLCKit.framework/stale').exists())
+
+    def test_archive_without_distribution_approval_fails(self):
+        result, app = self.run_phase('Release', 'iphoneos', 'arm64', action='install')
+        self.assertNotEqual(0, result.returncode)
+        for text in ('G1', 'G3', 'docs/STORE.md', 'DISTRIBUTION_APPROVED'):
+            self.assertIn(text, result.stderr)
+        self.assertFalse((app / 'Frameworks/MobileVLCKit.framework').exists())
+
+    def test_archive_with_distribution_approval_passes(self):
+        result, app = self.run_phase('Release', 'iphoneos', 'arm64', action='install', approved=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual('arm64', self.archs_of(app))
+
+    def test_ordinary_builds_need_no_approval(self):
+        for config in ('Debug', 'Release'):
+            for platform in ('iphoneos', 'iphonesimulator'):
+                result, _ = self.run_phase(config, platform, 'arm64', action='build')
+                self.assertEqual(0, result.returncode, f'{config} {platform}: {result.stderr}')
+
+    def test_repository_has_no_distribution_approval(self):
+        self.assertFalse((REPO / 'iosApp/ThirdParty/DISTRIBUTION_APPROVED').exists())
+
+
+class NoticeDriftTest(unittest.TestCase):
+    def test_kotlin_shipped_notice_matches_bundled_notice(self):
+        source = KOTLIN_NOTICE_TEST.read_text()
+        match = re.search(r'val SHIPPED_NOTICE = """(.*?)"""', source, re.S)
+        self.assertIsNotNone(match, 'SHIPPED_NOTICE constant not found')
+        bundled = (REPO / 'iosApp/ThirdParty/MobileVLCKit-NOTICE.txt').read_text()
+        self.assertEqual(bundled.rstrip('\n'), match.group(1).rstrip('\n'),
+                         'ThirdPartyNoticesTest.SHIPPED_NOTICE drifted from MobileVLCKit-NOTICE.txt')
 
 
 if __name__ == '__main__':

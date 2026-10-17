@@ -2,6 +2,12 @@
 # Embeds the unmodified, replaceable MobileVLCKit dynamic framework in every configuration,
 # thinned to $ARCHS, together with the LGPL license, notice and component list.
 set -euo pipefail
+# Archive/export (ACTION=install) is distribution: blocked until the owner closes the licence gates.
+approval="$SRCROOT/ThirdParty/DISTRIBUTION_APPROVED"
+if [ "${ACTION:-build}" = 'install' ] && [ ! -f "$approval" ]; then
+  echo "error: Distribution blocked: owner gates G1 (LGPL approach under App Store signing) and G3 (complete component list; libzvbi may be GPL-only) are open. See docs/STORE.md. After both are closed, the owner creates iosApp/ThirdParty/DISTRIBUTION_APPROVED to allow archives." >&2
+  exit 1
+fi
 vendor="${VLC_VENDOR_DIR:-$SRCROOT/Vendor/MobileVLCKit-binary}"
 if [ "$PLATFORM_NAME" = 'iphonesimulator' ]; then
   slice='ios-arm64_i386_x86_64-simulator'

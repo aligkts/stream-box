@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import platform.UIKit.UIView
 
-/** Swift installs the Debug-only VLC factory before the first playback session is created. */
+/** Swift installs the VLC factory (all builds) before the first playback session is created. */
 object IosCompatibilityPlayback {
     var createPlayer: (() -> IosCompatibilityPlayer)? = null
 }

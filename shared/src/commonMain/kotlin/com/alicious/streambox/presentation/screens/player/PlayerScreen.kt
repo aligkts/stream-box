@@ -470,7 +470,7 @@ private fun CompatibilityButton(usingCompatibility: Boolean, onClick: () -> Unit
     TextButton(onClick = onClick) {
         Column {
             Text(if (usingCompatibility) "Use default player" else "Try compatibility mode", color = StreamBoxColors.Teal)
-            if (usingCompatibility) Text("Powered by VLCKit (VideoLAN) · LGPL 2.1+ · see About", style = MaterialTheme.typography.labelSmall, color = Color.White)
+            if (usingCompatibility) Text("Powered by VideoLAN · LGPL 2.1+ · see About", style = MaterialTheme.typography.labelSmall, color = Color.White)
         }
     }
 }

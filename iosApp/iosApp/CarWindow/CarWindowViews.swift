@@ -138,9 +138,11 @@ private struct CarTabBar: View {
             ForEach(CarWindowModel.Tab.allCases, id: \.self) { tab in
                 Button { selection = tab } label: {
                     Text(tab.rawValue)
-                        .font(.system(size: 15, weight: .semibold))
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 2)
+                        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
                         .background(selection == tab ? CarStyle.teal : CarStyle.surface)
                         .foregroundColor(selection == tab ? .black : .white)
                         .clipShape(Capsule())

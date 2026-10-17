@@ -11,8 +11,22 @@ struct ComposeView: UIViewControllerRepresentable {
 }
 
 struct ContentView: View {
+    #if DEBUG
+    @State private var mirrorLabVisible = false
+    #endif
     var body: some View {
-        ComposeView()
-                .ignoresSafeArea()
+        ZStack(alignment: .topTrailing) {
+            ComposeView().ignoresSafeArea()
+            #if DEBUG
+            Button("Mirror lab") { mirrorLabVisible = true }
+                .font(.system(size: 12, weight: .semibold))
+                .buttonStyle(.bordered)
+                .padding(.trailing, 12)
+                .padding(.top, 6)
+            #endif
+        }
+        #if DEBUG
+        .sheet(isPresented: $mirrorLabVisible) { MirrorLabView() }
+        #endif
     }
 }

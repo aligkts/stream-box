@@ -1,6 +1,6 @@
 # Screen mirroring experiment brief
 
-Status: experiment design only; capture implementation is not part of the completed VLC phone prototype.
+Status: Debug phone prototype implemented under `docs/superpowers/plans/2026-10-17-mirroring-phone-prototype.md`. Synthetic transport/render/lifecycle checks passed. Real user-started cross-app capture, PiP and audio synchronization remain physical-device gates; this is not production mirroring or car integration.
 
 ## Question and boundary
 
@@ -10,7 +10,7 @@ Can StreamBox receive user-started screen capture from another nonprotected iPho
 
 Use a separate Debug-only capture component. On iOS 26.x, a system broadcast picker and minimal Broadcast Upload Extension communicate through an App Group and bounded local IPC. Do not embed the shared Compose framework in that extension. Start with a local preview using synthetic/nonprotected content, then audio/video timing and stop behavior. Microphone is off by default; no persistent screen recordings, backend or telemetry of captured content. User explicitly starts and can stop each session.
 
-For iOS 27+, separately evaluate ScreenCaptureKit and its system picker. First resolve the existing SDK 27 CarPlay focus crash; changing the main app SDK just to use capture is not part of this experiment. An App Group and extension provisioning will be needed for the legacy signed device prototype; no new entitlement has been requested or enabled yet.
+For iOS 27+, separately evaluate ScreenCaptureKit and its system picker. First resolve the existing SDK 27 CarPlay focus crash; changing the main app SDK just to use capture is not part of this experiment. The Debug phone prototype now has an App Group and upload-extension target; automatic provisioning and signed installation on Ali iPhone succeeded. The iOS 27 adapter remains separate.
 
 ## Evidence required before vehicle integration
 

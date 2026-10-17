@@ -223,6 +223,42 @@ data means no video. Audio and controls keep working.
 If iOS stops offering the window role, the template scene (`CarPlaySceneDelegate`) is still declared
 and takes over.
 
+### Phone mirroring lab (Debug prototype, 2026-10-17)
+
+The Debug-only Mirror lab sheet prepares a phone preview and exposes Apple's
+`RPSystemBroadcastPickerView`, selecting `com.alicious.streambox.Broadcast`. The user starts the
+broadcast in system UI. Normal PlaybackSession is stopped before preparing; connecting CarPlay
+stops this phone experiment. There is no car mirroring renderer in this increment.
+
+The small ReplayKit upload extension contains no Kotlin framework. `MirrorWire.swift` is shared
+with the host: bounded JSON header (4 KiB) and binary payload (1 MiB) with incremental framing.
+An App Group (`group.com.alicious.streambox.mirroring`) stores only a refreshed loopback port/session
+UUID descriptor, written atomically with owner-only permissions. Captured samples are never stored.
+The host binds IPv4 loopback explicitly; a hello and every packet require the current random token.
+The extension sends at most one sample until ACK, dropping new samples under backpressure. Ordinary
+media ACK waiting has no timeout during host suspension; startup and final shutdown are bounded.
+
+Video is oriented upright, JPEG-compressed to at most 640 pixels per dimension, and limited to
+8 fps by presentation timestamps and wall clock. App audio is converted to Float32 interleaved PCM,
+up to two channels/48 kHz/8192 frames. Microphone samples are ignored. The host validates dimensions
+before JPEG decoding, audio byte counts and timestamp discontinuities. A shared
+AVSampleBufferRenderSynchronizer drives video/audio renderers with a small bounded lead; audio
+starts muted for every new session and requires an explicit opt-in. No measured physical A/V sync
+or audio-route guarantee is inferred from this clock setup.
+
+Pause, disconnect, stop and a one-second video gap flush image/audio. Backgrounding without floating
+preview clears output and drops incoming samples; foregrounding re-anchors timing and discards the
+pending old media sample. The explicit sample-buffer PiP button can provide visible preview while
+using another app; it never auto-starts. PiP startup failure runs the same background-clear path.
+Actual cross-app capture, PiP lifecycle, orientation, routing, latency and thermal behavior need a
+user-started broadcast on an iPhone. Synthetic callbacks through the real sender/TCP/renderer passed;
+this is not proof of real ReplayKit capture. Protected and some AVPlayer content remain unsupported
+capture candidates, as documented in the feasibility spec.
+
+Host App Group entitlements are separate Debug files. The extension is embedded only in Debug;
+the Release embed phase removes a stale Debug extension and keeps the existing Live Activity.
+Mirror implementation files and UI are excluded from the host Release build.
+
 ### Phone Cast screen (Phase 8d)
 
 `DlnaReceiver` runs while at least one owner asks for it: the car's Cast tab (`.carTab`) or the

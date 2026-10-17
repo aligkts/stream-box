@@ -11,14 +11,20 @@
 		058557D9273AAEEB004C7B11 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 058557D8273AAEEB004C7B11 /* Preview Assets.xcassets */; };
 		20DCA96C65FDB534F0C0E8FA /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E86B78834F6D099B917A6E37 /* SwiftUI.framework */; };
 		2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2152FB032600AC8F00CF470E /* iOSApp.swift */; };
+		3F4EA124467E70D5FC3EA347 /* MirrorFloatingPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A57C394DAF34D2A0C89A8440 /* MirrorFloatingPreview.swift */; };
 		6FE20CEB2D49C3E077E7F382 /* StreamBoxLiveActivityBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C34E51CC996A436F8CC7464 /* StreamBoxLiveActivityBundle.swift */; };
 		7555FF83242A565900829871 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7555FF82242A565900829871 /* ContentView.swift */; };
+		78518733076F821AF7FC09CD /* MirrorWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26E4A1E7A1906BA2199C37C3 /* MirrorWire.swift */; };
+		7FF07992E42AF2486BBAF299 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1602138DD1F9D2DB743427A8 /* Foundation.framework */; };
 		8131502ABF8267A22F9A2F3F /* CarLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A471F66149A3E409306ED8BD /* CarLiveActivity.swift */; };
 		83FDDE907098A3A7A7094454 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 97D8F3723BFF2737EB699579 /* WidgetKit.framework */; };
 		91BF3EBF4A7075CF3F891299 /* CarPlaybackLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E204CDB1C867096F92029C52 /* CarPlaybackLiveActivity.swift */; };
 		93ABDA6F262AF3BEEE57D512 /* CarPlaybackAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */; };
 		981E22A309116FABF42E5F60 /* VLCProbeBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = B90EDFCF79C5C176463762F8 /* VLCProbeBackend.swift */; };
+		9BAF6D7C82933ED283B26EFB /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B63054910C53339786D27F2 /* SampleHandler.swift */; };
+		9CF7D2310ADD2790A041C053 /* MirrorLabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DE3C66A76E8C04B63D1C541 /* MirrorLabView.swift */; };
 		B1F0D73B71B84615E60D7F60 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1602138DD1F9D2DB743427A8 /* Foundation.framework */; };
+		BBC2B86326A1297EFB900055 /* MirrorRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8B77E21388D626E8B1AB122 /* MirrorRenderer.swift */; };
 		C0A1000127A0000000CA0001 /* CarPlaySceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1000027A0000000CA0001 /* CarPlaySceneDelegate.swift */; };
 		C0A1001127A0000000CA0001 /* DlnaHttpListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1001027A0000000CA0001 /* DlnaHttpListener.swift */; };
 		C0A1001127A0000000CA0002 /* SsdpSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1001027A0000000CA0002 /* SsdpSocket.swift */; };
@@ -38,12 +44,21 @@
 		C0A1008127A0000000CA0001 /* LocalVideoImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1008027A0000000CA0001 /* LocalVideoImporter.swift */; };
 		C0A1008127A0000000CA0002 /* QrScannerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1008027A0000000CA0002 /* QrScannerController.swift */; };
 		C679EB545AFA33DC258ABB69 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 07AF49D4F59DF34DCAFF345C /* ActivityKit.framework */; };
+		CD059FFABA0F240300CCB65F /* MirrorReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC0C4016F18931EFF25A37F8 /* MirrorReceiver.swift */; };
+		CE4901B3A79E64AF6F1D943C /* MirrorWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26E4A1E7A1906BA2199C37C3 /* MirrorWire.swift */; };
 		EAA85A7F0979757D08D184FB /* StreamBoxLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BBD01E7972BF4B9E707CC421 /* StreamBoxLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F1A2B3C52AD83DDC00CB74D6 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = F1A2B3C42AD83DDC00CB74D6 /* GoogleService-Info.plist */; };
 		F604FCF1F33AB38D7AFE0CC6 /* CarPlaybackAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		0AA06605B00B1B64A0606692 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7555FF73242A565900829871 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CE9BA43F5FF62735893014BF;
+			remoteInfo = StreamBoxBroadcast;
+		};
 		98E48A8EAE3DFA5759E01B6B /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 7555FF73242A565900829871 /* Project object */;
@@ -74,13 +89,18 @@
 		1602138DD1F9D2DB743427A8 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		2152FB032600AC8F00CF470E /* iOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
 		26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarPlaybackAttributes.swift; sourceTree = "<group>"; };
+		26E4A1E7A1906BA2199C37C3 /* MirrorWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorWire.swift; sourceTree = "<group>"; };
+		3B63054910C53339786D27F2 /* SampleHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
 		7555FF7B242A565900829871 /* StreamBox.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StreamBox.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7555FF82242A565900829871 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		7555FF8C242A565B00829871 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7C34E51CC996A436F8CC7464 /* StreamBoxLiveActivityBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StreamBoxLiveActivityBundle.swift; sourceTree = "<group>"; };
+		8DE3C66A76E8C04B63D1C541 /* MirrorLabView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorLabView.swift; sourceTree = "<group>"; };
+		92DAE51834351C14FFF1F93D /* StreamBoxBroadcast.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StreamBoxBroadcast.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		97D8F3723BFF2737EB699579 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/WidgetKit.framework; sourceTree = DEVELOPER_DIR; };
 		9E6B2F18586D613E61AC9966 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A471F66149A3E409306ED8BD /* CarLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarLiveActivity.swift; sourceTree = "<group>"; };
+		A57C394DAF34D2A0C89A8440 /* MirrorFloatingPreview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorFloatingPreview.swift; sourceTree = "<group>"; };
 		AB3632DC29227652001CCB65 /* Config.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		B90EDFCF79C5C176463762F8 /* VLCProbeBackend.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VLCProbeBackend.swift; sourceTree = "<group>"; };
 		BBD01E7972BF4B9E707CC421 /* StreamBoxLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StreamBoxLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -106,12 +126,22 @@
 		C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowSceneDelegate.swift; sourceTree = "<group>"; };
 		C0A1008027A0000000CA0001 /* LocalVideoImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalVideoImporter.swift; sourceTree = "<group>"; };
 		C0A1008027A0000000CA0002 /* QrScannerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrScannerController.swift; sourceTree = "<group>"; };
+		DC0C4016F18931EFF25A37F8 /* MirrorReceiver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorReceiver.swift; sourceTree = "<group>"; };
 		E204CDB1C867096F92029C52 /* CarPlaybackLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarPlaybackLiveActivity.swift; sourceTree = "<group>"; };
 		E86B78834F6D099B917A6E37 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/SwiftUI.framework; sourceTree = DEVELOPER_DIR; };
 		F1A2B3C42AD83DDC00CB74D6 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+		F8B77E21388D626E8B1AB122 /* MirrorRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorRenderer.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		A0A6DE71FA0A5AF15308720E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7FF07992E42AF2486BBAF299 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B0C967A5B703862559926921 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -141,12 +171,33 @@
 			path = "Preview Content";
 			sourceTree = "<group>";
 		};
+		1FA9A00F942B7B88D537426C /* StreamBoxBroadcast */ = {
+			isa = PBXGroup;
+			children = (
+				3B63054910C53339786D27F2 /* SampleHandler.swift */,
+			);
+			name = StreamBoxBroadcast;
+			path = StreamBoxBroadcast;
+			sourceTree = "<group>";
+		};
 		42799AB246E5F90AF97AA0EF /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				C1D9533A54A2C1070AA87CD0 /* iOS */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		499503E06D7CE83697382D8B /* Mirroring */ = {
+			isa = PBXGroup;
+			children = (
+				DC0C4016F18931EFF25A37F8 /* MirrorReceiver.swift */,
+				F8B77E21388D626E8B1AB122 /* MirrorRenderer.swift */,
+				8DE3C66A76E8C04B63D1C541 /* MirrorLabView.swift */,
+				A57C394DAF34D2A0C89A8440 /* MirrorFloatingPreview.swift */,
+			);
+			name = Mirroring;
+			path = Mirroring;
 			sourceTree = "<group>";
 		};
 		5E5983C1D9085DA434F93D22 /* StreamBoxLiveActivity */ = {
@@ -177,6 +228,8 @@
 				7555FF7C242A565900829871 /* Products */,
 				42799AB246E5F90AF97AA0EF /* Frameworks */,
 				5E5983C1D9085DA434F93D22 /* StreamBoxLiveActivity */,
+				AE90BC73D7563580BC31698C /* MirroringShared */,
+				1FA9A00F942B7B88D537426C /* StreamBoxBroadcast */,
 			);
 			sourceTree = "<group>";
 		};
@@ -185,6 +238,7 @@
 			children = (
 				7555FF7B242A565900829871 /* StreamBox.app */,
 				BBD01E7972BF4B9E707CC421 /* StreamBoxLiveActivity.appex */,
+				92DAE51834351C14FFF1F93D /* StreamBoxBroadcast.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -210,6 +264,7 @@
 				058557D7273AAEEB004C7B11 /* Preview Content */,
 				F78B73A7EC4A68608B79D4C3 /* LiveActivity */,
 				68428807A2B50D6FE2DFD622 /* Playback */,
+				499503E06D7CE83697382D8B /* Mirroring */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -220,6 +275,15 @@
 				AB3632DC29227652001CCB65 /* Config.xcconfig */,
 			);
 			path = Configuration;
+			sourceTree = "<group>";
+		};
+		AE90BC73D7563580BC31698C /* MirroringShared */ = {
+			isa = PBXGroup;
+			children = (
+				26E4A1E7A1906BA2199C37C3 /* MirrorWire.swift */,
+			);
+			name = MirroringShared;
+			path = MirroringShared;
 			sourceTree = "<group>";
 		};
 		C0A1000227A0000000CA0001 /* CarPlay */ = {
@@ -298,16 +362,35 @@
 				7555FF79242A565900829871 /* Resources */,
 				FDF2D97A7298736D4C539BF8 /* Embed Foundation Extensions */,
 				0087E79EE71C7B643E89F93A /* Embed Debug VLC prototype */,
+				5315EF68E7007BBE7995F802 /* Embed Debug mirroring prototype */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				85324636346EDABD9F959777 /* PBXTargetDependency */,
+				AE3E014146940584AA8C0E85 /* PBXTargetDependency */,
 			);
 			name = iosApp;
 			productName = iosApp;
 			productReference = 7555FF7B242A565900829871 /* StreamBox.app */;
 			productType = "com.apple.product-type.application";
+		};
+		CE9BA43F5FF62735893014BF /* StreamBoxBroadcast */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CB3D4DF0B5FA6E3F50C15008 /* Build configuration list for PBXNativeTarget "StreamBoxBroadcast" */;
+			buildPhases = (
+				B21A36C966B0AB637B0976D8 /* Sources */,
+				A0A6DE71FA0A5AF15308720E /* Frameworks */,
+				3A8A2FCA64E1E3E35518816A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = StreamBoxBroadcast;
+			productName = StreamBoxBroadcast;
+			productReference = 92DAE51834351C14FFF1F93D /* StreamBoxBroadcast.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		E0C6AFBDDD1529E7F606B223 /* StreamBoxLiveActivity */ = {
 			isa = PBXNativeTarget;
@@ -358,11 +441,19 @@
 			targets = (
 				7555FF7A242A565900829871 /* iosApp */,
 				E0C6AFBDDD1529E7F606B223 /* StreamBoxLiveActivity */,
+				CE9BA43F5FF62735893014BF /* StreamBoxBroadcast */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		3A8A2FCA64E1E3E35518816A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7555FF79242A565900829871 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -403,6 +494,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "bash \"$SRCROOT/../tools/embed_vlc_probe.sh\"";
+		};
+		5315EF68E7007BBE7995F802 /* Embed Debug mirroring prototype */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/StreamBoxBroadcast.appex",
+			);
+			name = "Embed Debug mirroring prototype";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nmirror_destination=\"${TARGET_BUILD_DIR}/${PLUGINS_FOLDER_PATH}/StreamBoxBroadcast.appex\"\nif [ \"$CONFIGURATION\" != Debug ]; then\n  if [ -d \"$mirror_destination\" ]; then /bin/rm -rf \"$mirror_destination\"; fi\n  exit 0\nfi\nmkdir -p \"${TARGET_BUILD_DIR}/${PLUGINS_FOLDER_PATH}\"\n/usr/bin/ditto \"${BUILT_PRODUCTS_DIR}/StreamBoxBroadcast.appex\" \"$mirror_destination\"\n";
 		};
 		F36B1CEB2AD83DDC00CB74D5 /* Compile Kotlin Framework */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -450,6 +561,20 @@
 				93ABDA6F262AF3BEEE57D512 /* CarPlaybackAttributes.swift in Sources */,
 				8131502ABF8267A22F9A2F3F /* CarLiveActivity.swift in Sources */,
 				981E22A309116FABF42E5F60 /* VLCProbeBackend.swift in Sources */,
+				CD059FFABA0F240300CCB65F /* MirrorReceiver.swift in Sources */,
+				BBC2B86326A1297EFB900055 /* MirrorRenderer.swift in Sources */,
+				9CF7D2310ADD2790A041C053 /* MirrorLabView.swift in Sources */,
+				78518733076F821AF7FC09CD /* MirrorWire.swift in Sources */,
+				3F4EA124467E70D5FC3EA347 /* MirrorFloatingPreview.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B21A36C966B0AB637B0976D8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9BAF6D7C82933ED283B26EFB /* SampleHandler.swift in Sources */,
+				CE4901B3A79E64AF6F1D943C /* MirrorWire.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -471,6 +596,12 @@
 			name = StreamBoxLiveActivity;
 			target = E0C6AFBDDD1529E7F606B223 /* StreamBoxLiveActivity */;
 			targetProxy = 98E48A8EAE3DFA5759E01B6B /* PBXContainerItemProxy */;
+		};
+		AE3E014146940584AA8C0E85 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = StreamBoxBroadcast;
+			target = CE9BA43F5FF62735893014BF /* StreamBoxBroadcast */;
+			targetProxy = 0AA06605B00B1B64A0606692 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -496,6 +627,32 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		22E2F2AF1DE2112352D4CC85 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = StreamBoxBroadcast/Release.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9TBH3SVK6K;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = StreamBoxBroadcast/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.3;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.alicious.streambox.Broadcast;
+				PRODUCT_NAME = StreamBoxBroadcast;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		33B268D12A14381A83ACD6E5 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -515,6 +672,31 @@
 				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.alicious.streambox.LiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		3817D8C7842DAB3F14000A65 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = StreamBoxBroadcast/Broadcast.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9TBH3SVK6K;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = StreamBoxBroadcast/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.3;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.alicious.streambox.Broadcast;
+				PRODUCT_NAME = StreamBoxBroadcast;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -646,8 +828,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
-				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "iosApp/iosApp-simulator.entitlements";
+				CODE_SIGN_ENTITLEMENTS = "iosApp/iosApp-debug.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "iosApp/iosApp-debug-simulator.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
@@ -691,6 +873,14 @@
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
 				DEVELOPMENT_TEAM = 9TBH3SVK6K;
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					"$(inherited)",
+					MirrorWire.swift,
+					MirrorReceiver.swift,
+					MirrorRenderer.swift,
+					MirrorLabView.swift,
+					MirrorFloatingPreview.swift,
+				);
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
@@ -766,6 +956,15 @@
 			buildConfigurations = (
 				BC3789D99EF0D7B9B6B1609A /* Release */,
 				33B268D12A14381A83ACD6E5 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CB3D4DF0B5FA6E3F50C15008 /* Build configuration list for PBXNativeTarget "StreamBoxBroadcast" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				22E2F2AF1DE2112352D4CC85 /* Release */,
+				3817D8C7842DAB3F14000A65 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

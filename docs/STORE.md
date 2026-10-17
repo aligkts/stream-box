@@ -163,3 +163,12 @@ Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`
   corrupt-media startup waiting is bounded at 20 seconds in Debug; pause suspends the budget and explicit Retry returns to native playback.
 - User-Agent overrides use the public AVURLAsset option on iOS 16+; iOS 15 retains the system default.
 - Screen capture is not included. Experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`.
+
+
+### Debug phone mirroring experiment (2026-10-17)
+
+Mirror lab, the ReplayKit upload extension and its App Group are Debug-only prototype components.
+Release simulator artifact checked: no broadcast extension, mirroring App Group, ReplayKit or VLC
+linkage; Live Activity remains. Do not advertise screen mirroring in this release based on synthetic
+preview tests. Real user-started capture, PiP, audio/video timing, lifecycle and device performance
+are still acceptance gates. No car mirroring integration is included in the phone experiment.

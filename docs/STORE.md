@@ -170,5 +170,4 @@ Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`
 Mirror lab, the ReplayKit upload extension and its App Group are Debug-only prototype components.
 Release simulator artifact checked: no broadcast extension, mirroring App Group, ReplayKit or VLC
 linkage; Live Activity remains. Do not advertise screen mirroring in this release based on synthetic
-preview tests. Real user-started capture, PiP, audio/video timing, lifecycle and device performance
-are still acceptance gates. No car mirroring integration is included in the phone experiment.
+preview tests. The owner confirmed initial system capture, other-app floating preview and explicit Stop on Ali iPhone. Physical audio/video timing, remaining lifecycle transitions and sustained device performance are still acceptance gates. The Debug car-window follow-up adds a separate muted layer behind the existing gate and active-scene checks; real vehicle mirroring has not been verified. No release mirroring claim is made.

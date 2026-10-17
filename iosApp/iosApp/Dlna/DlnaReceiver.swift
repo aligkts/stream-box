@@ -4,10 +4,10 @@ import Shared
 /// Lifecycle of the DLNA receiver. Runs only while some screen asks for it (the car Cast tab or
 /// the phone Cast screen) and stops when none does; never on its own in the background.
 final class DlnaReceiver {
-    enum Owner: Hashable { case carTab, phoneScreen }
+    typealias Owner = DlnaReceiverDemand.Owner
 
     static let shared = DlnaReceiver()
-    private var owners = Set<Owner>()
+    private var demand = DlnaReceiverDemand()
 
     private let http = DlnaHttpListener()
     private let ssdp = SsdpSocket()
@@ -42,13 +42,22 @@ final class DlnaReceiver {
     private init() {}
 
     func start(for owner: Owner) {
-        owners.insert(owner)
-        start()
+        demand.owners.insert(owner)
+        reconcileDemand()
     }
 
     func stop(for owner: Owner) {
-        owners.remove(owner)
-        if owners.isEmpty { stop() }
+        demand.owners.remove(owner)
+        reconcileDemand()
+    }
+
+    func setMirroringSuspended(_ suspended: Bool) {
+        demand.suspended = suspended
+        reconcileDemand()
+    }
+
+    private func reconcileDemand() {
+        if demand.shouldRun { start() } else { stop() }
     }
 
     private func start() {

@@ -12,7 +12,8 @@ export RESULT_PATH="${RESULT_PATH:-/tmp/streambox-mirroring-phone-results.json}"
 export SCREENSHOT_PATH="${SCREENSHOT_PATH:-/tmp/streambox-mirroring-phone.png}"
 mkdir -p "$APP"
 SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
-xcrun swiftc -D DEBUG -swift-version 5 -parse-as-library -sdk "$SDK" -target arm64-apple-ios15.3-simulator \
+export SDKROOT="$SDK"
+xcrun --sdk iphonesimulator swiftc -D DEBUG -swift-version 5 -parse-as-library -sdk "$SDK" -target arm64-apple-ios15.3-simulator \
   "$ROOT/iosApp/MirroringShared/MirrorWire.swift" "$ROOT/iosApp/StreamBoxBroadcast/SampleHandler.swift" \
   "$ROOT/iosApp/iosApp/Mirroring/MirrorReceiver.swift" "$ROOT/iosApp/iosApp/Mirroring/MirrorRenderer.swift" \
   "$ROOT/iosApp/iosApp/Mirroring/MirrorFloatingPreview.swift" "$ROOT/tools/mirroring_phone_probe.swift" -module-cache-path "$BUILD/module-cache" -o "$APP/MirrorPhoneProbe"

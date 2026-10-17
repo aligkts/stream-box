@@ -18,11 +18,11 @@ struct MirrorLabView: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Phone experiment. No car output.").font(.headline)
+                    Text(carConnected ? "Car screen experiment" : "Phone screen experiment").font(.headline)
                     Text("Prepare the preview, then use Apple's broadcast button. Switch to a nonprotected app and return here to inspect reception. Protected video may be blank.")
                         .font(.subheadline).foregroundColor(.secondary)
                     if carConnected {
-                        Text("Disconnect CarPlay before starting this phone experiment.")
+                        Text(receiver.carSelected ? "The car preview uses its video gate. Start and stop the broadcast here." : "Choose Screen mirroring in the car Cast screen before preparing a car preview.")
                             .foregroundColor(.orange)
                     }
                     Text(receiver.status).accessibilityIdentifier("mirrorStatus")
@@ -36,6 +36,8 @@ struct MirrorLabView: View {
                         Text("Audio: \(receiver.audioPackets)")
                     }.font(.caption.monospacedDigit())
                     Text("Dropped packets: \(receiver.droppedPackets)").font(.caption)
+                    Text(receiver.diagnostics).font(.caption.monospacedDigit())
+                    Text("Processing time is local; it does not measure screen-to-screen delay or audio sync.").font(.caption).foregroundColor(.secondary)
                     if receiver.running {
                         HStack {
                             SystemBroadcastButton().frame(width: 52, height: 52)
@@ -57,16 +59,16 @@ struct MirrorLabView: View {
                             .buttonStyle(.bordered)
                     } else {
                         Button("Prepare preview") {
-                            guard !CarPlayBridge.shared.session.carConnected else { return }
+                            guard !CarPlayBridge.shared.session.carConnected || receiver.carSelected else { return }
                             CarPlayBridge.shared.session.stop()
                             receiver.start()
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(carConnected)
+                        .disabled(carConnected && !receiver.carSelected)
                     }
                     Text("Microphone samples are ignored. Captured video and audio are not saved.")
                         .font(.caption).foregroundColor(.secondary)
-                    Text("Cross-app capture, audio/video sync and background behavior still need a real iPhone check.")
+                    Text("Protected video may be blank. Audio sync, rotation and sustained performance are still experimental.")
                         .font(.caption).foregroundColor(.secondary)
                 }
                 .padding()
@@ -83,7 +85,7 @@ struct MirrorLabView: View {
         }
         .onReceive(connectionCheck) { _ in
             carConnected = CarPlayBridge.shared.session.carConnected
-            if carConnected && receiver.running { floating.stop(); receiver.stop() }
+            if carConnected && !receiver.carSelected && receiver.running { floating.stop(); receiver.stop() }
         }
     }
 }
@@ -99,7 +101,7 @@ private struct SystemBroadcastButton: UIViewRepresentable {
     func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
 }
 
-private struct MirrorPreview: UIViewRepresentable {
+struct MirrorPreview: UIViewRepresentable {
     let renderer: MirrorRenderer
     func makeUIView(context: Context) -> MirrorPreviewContainer {
         let view = MirrorPreviewContainer()
@@ -112,7 +114,7 @@ private struct MirrorPreview: UIViewRepresentable {
     }
 }
 
-private final class MirrorPreviewContainer: UIView {
+final class MirrorPreviewContainer: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.sublayers?.forEach { $0.frame = bounds }

@@ -2,6 +2,7 @@ import Foundation
 import Shared
 
 /// State for the car window, fed by the shared catalog, playback session, and cast receiver.
+@MainActor
 final class CarWindowModel: ObservableObject {
     enum Tab: String, CaseIterable { case channels = "Channels", favorites = "Favorites", recent = "Recent", videos = "Videos", cast = "Cast" }
 
@@ -38,6 +39,11 @@ final class CarWindowModel: ObservableObject {
             catalog.observeLocalVideos { [weak self] in self?.videos = $0 },
             CarPlayBridge.shared.playback.observe { [weak self] snapshot in
                 guard let self else { return }
+                #if DEBUG
+                if snapshot.state != "idle", MirrorReceiver.shared.carSelected {
+                    MirrorReceiver.shared.stop()
+                }
+                #endif
                 let castStarted = snapshot.isExternal && self.nowPlaying?.isExternal != true
                 self.nowPlaying = snapshot
                 // A cast from another app opens the player on its own.
@@ -72,6 +78,16 @@ final class CarWindowModel: ObservableObject {
         CarPlayBridge.shared.playLocalVideoFromCar(videoId: video.id)
         playerVisible = true
     }
+
+    #if DEBUG
+    func beginMirroring() {
+        CarPlayBridge.shared.session.stop()
+        // A URL cast and a screen broadcast must not compete for the same playback ownership.
+        MirrorReceiver.shared.selectCarOutput(true)
+        tab = .channels
+        playerVisible = false
+    }
+    #endif
 
     private func tabChanged(from old: Tab) {
         guard old != tab else { return }

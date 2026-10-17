@@ -82,4 +82,4 @@ PiP and audio synchronization observations remain pending; no production or vehi
 Physical follow-up: user affirmed the initial iPhone system-broadcast check (video counter increasing
 and visible screen preview). This is owner-reported initial capture evidence, not cross-app/PiP or
 audio synchronization evidence. Next asynchronous check asks to explicitly open floating preview,
-switch to Clock/Notes, and report live/black/frozen/missing output. That result is still pending.
+switch to Clock/Notes, and report live/black/frozen/missing output. The user subsequently reported “görünüyor”, confirming live other-app output in the floating preview. The user also answered “evet” to the Stop check: preview closed and the iOS red broadcast indicator cleared. These are owner-reported physical observations, not measured audio synchronization, orientation, performance or vehicle evidence.

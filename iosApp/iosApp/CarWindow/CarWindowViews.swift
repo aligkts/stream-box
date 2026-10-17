@@ -11,10 +11,28 @@ private enum CarStyle {
 struct CarRootView: View {
     @ObservedObject var model: CarWindowModel
     @ObservedObject var gate: CarGate
+    #if DEBUG
+    @ObservedObject private var mirror = MirrorReceiver.shared
+    #endif
 
     var body: some View {
         ZStack {
             CarStyle.background.ignoresSafeArea()
+            #if DEBUG
+            if mirror.carSelected {
+                CarMirrorView()
+            } else {
+                browserContent
+            }
+            #else
+            browserContent
+            #endif
+        }
+        .foregroundColor(.white)
+    }
+
+    private var browserContent: some View {
+        Group {
             if model.playerVisible {
                 CarPlayerView(model: model, gate: gate)
             } else {
@@ -29,7 +47,15 @@ struct CarRootView: View {
                         model.play($0, in: model.recents, source: "recent")
                     }
                     case .videos: CarVideoGrid(videos: model.videos) { model.play($0) }
-                    case .cast: CarCastView(status: model.castStatus)
+                    case .cast:
+                        VStack(spacing: 6) {
+                            CarCastView(status: model.castStatus)
+                            #if DEBUG
+                            Button("Screen mirroring · Debug") { model.beginMirroring() }
+                                .buttonStyle(.bordered)
+                                .padding(.bottom, 8)
+                            #endif
+                        }
                     }
                     if let playing = model.nowPlaying, playing.state != "idle" {
                         CarMiniBar(snapshot: playing) { model.playerVisible = true }
@@ -42,6 +68,45 @@ struct CarRootView: View {
         .foregroundColor(.white)
     }
 }
+
+#if DEBUG
+/// Separate CALayer from the phone/PiP preview, always muted and behind receiver eligibility.
+private struct CarMirrorView: View {
+    @ObservedObject private var receiver = MirrorReceiver.shared
+    var body: some View {
+        ZStack {
+            Color.black
+            if receiver.carOutputAllowed && receiver.running {
+                MirrorPreview(renderer: receiver.carRenderer)
+            }
+            VStack(spacing: 8) {
+                HStack {
+                    Button { receiver.stop() } label: {
+                        Label("Back", systemImage: "chevron.left").padding(8)
+                    }
+                    Spacer()
+                    Button("Stop") { receiver.stop() }.padding(8)
+                }
+                .font(.system(size: 14, weight: .semibold))
+                .background(Color.black.opacity(0.7))
+                Spacer()
+                if !receiver.carOutputAllowed {
+                    Text("Video is available when parked")
+                        .font(.system(size: 17, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                } else if !receiver.running || receiver.videoFrames == 0 {
+                    Text("On your iPhone, open Mirror lab, prepare the preview, then start screen broadcast.")
+                        .font(.system(size: 15)).multilineTextAlignment(.center)
+                }
+                Spacer()
+                Text(receiver.status).font(.system(size: 12)).padding(6)
+                    .background(Color.black.opacity(0.7))
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+#endif
 
 /// The user's own videos, with how far each was watched.
 private struct CarVideoGrid: View {

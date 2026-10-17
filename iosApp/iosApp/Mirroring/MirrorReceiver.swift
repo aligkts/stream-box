@@ -86,6 +86,8 @@ struct MirrorReceivePolicy {
 
 #if canImport(UIKit)
 import Combine
+import AVFoundation
+import UIKit
 import Network
 import os
 import Darwin
@@ -100,6 +102,20 @@ final class MirrorReceiver: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var audioEnabled = false
     let renderer = MirrorRenderer()
+    // Never shares a CALayer or audio output with the phone/PiP renderer.
+    let carRenderer = MirrorRenderer(allowsAudio: false)
+    @Published private(set) var carSelected = false
+    @Published private(set) var carOutputAllowed = false
+    @Published private(set) var diagnostics = "No samples"
+    private var carConnected = false
+    private var carSceneActive = false
+    private var carVideoAllowed = false
+    private var lifecycleObservers: [NSObjectProtocol] = []
+    private var lastDiagnostics: TimeInterval = 0
+    private var maximumConsumeMillis: Double = 0
+    private var discardFirstCarVideo = false
+    private var hasCarHost: Bool { carConnected && carSelected && carSceneActive }
+    private var canRenderInBackground: Bool { floatingPreviewActive || hasCarHost }
     var floatingPreviewActive = false
 
     private var session = UUID()
@@ -117,7 +133,63 @@ final class MirrorReceiver: ObservableObject {
     private var discardNextMedia = false
     private var recoveringForegroundClock = false
 
-    private init() {}
+    private init() {
+        lifecycleObservers = [
+            NotificationCenter.default.addObserver(forName: UIApplication.protectedDataWillBecomeUnavailableNotification,
+                object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stop() }
+            },
+            NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification,
+                object: nil, queue: .main) { [weak self] note in
+                guard let value = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      value == AVAudioSession.InterruptionType.began.rawValue else { return }
+                // The mirrored app playing sound is the normal case, not a reason to end capture:
+                // only silence our preview so the two never compete.
+                MainActor.assumeIsolated { self?.setAudioEnabled(false) }
+            }
+        ]
+    }
+
+    func setCarConnection(_ connected: Bool) {
+        let disconnected = carConnected && !connected
+        carConnected = connected
+        if !connected { carSceneActive = false; carVideoAllowed = false }
+        if disconnected { stop() }
+        updateCarEligibility()
+    }
+
+    func selectCarOutput(_ selected: Bool) {
+        guard !selected || carConnected else { return }
+        carSelected = selected
+        updateCarEligibility()
+    }
+
+    func setCarVideoAllowed(_ allowed: Bool) {
+        carVideoAllowed = allowed
+        updateCarEligibility()
+    }
+
+    func setCarSceneActive(_ active: Bool) {
+        carSceneActive = active
+        updateCarEligibility()
+    }
+
+    private func updateCarEligibility() {
+        let allowed = hasCarHost && carVideoAllowed
+        if carOutputAllowed != allowed {
+            carRenderer.flush()
+            discardFirstCarVideo = allowed
+            carOutputAllowed = allowed
+        }
+        if backgrounded && !canRenderInBackground {
+            renderer.flush(); carRenderer.flush(); lastVideo = nil
+        }
+    }
+
+    private func flushRenderers() {
+        renderer.flush()
+        carRenderer.flush()
+    }
 
     func start() {
         guard !running, !backgrounded else { return }
@@ -135,8 +207,10 @@ final class MirrorReceiver: ObservableObject {
         videoFrames = 0; audioPackets = 0; droppedPackets = 0
         discardNextMedia = false; recoveringForegroundClock = false
         audioEnabled = false
-        renderer.flush()
+        maximumConsumeMillis = 0
+        flushRenderers()
         renderer.setAudioEnabled(false)
+        Self.useMixingAudioSession(true)
         running = true
         status = "Starting preview"
         let host = MirrorHostTransport(endpoint: endpoint, token: token,
@@ -150,12 +224,12 @@ final class MirrorReceiver: ObservableObject {
                     self.lastVideo = nil
                     self.awaitingVideoSince = ProcessInfo.processInfo.systemUptime
                     self.stale = false; self.paused = false
-                    self.renderer.flush()
+                    self.flushRenderers()
                     self.status = "Authenticating broadcast"
                 case .disconnected(let id, let invalid):
                     guard self.client == id else { return }
                     self.client = nil
-                    self.renderer.flush()
+                    self.flushRenderers()
                     self.lastVideo = nil; self.awaitingVideoSince = nil
                     if invalid { self.droppedPackets += 1 }
                     if self.status != "Broadcast finished" {
@@ -179,8 +253,19 @@ final class MirrorReceiver: ObservableObject {
 
     func stop() {
         wanted = false
+        floatingPreviewActive = false
+        carSelected = false
+        updateCarEligibility()
         teardown()
         status = "Stopped"
+    }
+
+    /// While mirroring, our audio mixes with the captured app instead of interrupting it; afterwards
+    /// the app returns to its normal non-mixing playback session.
+    private static func useMixingAudioSession(_ mixing: Bool) {
+        try? AVAudioSession.sharedInstance().setCategory(
+            .playback, mode: .moviePlayback, options: mixing ? [.mixWithOthers] : []
+        )
     }
 
     func setAudioEnabled(_ enabled: Bool) {
@@ -191,8 +276,8 @@ final class MirrorReceiver: ObservableObject {
     func clearForBackground() {
         backgrounded = true
         transport?.setSuspended(true)
-        guard !floatingPreviewActive else { return }
-        renderer.flush()
+        guard !canRenderInBackground else { return }
+        flushRenderers()
         lastVideo = nil
         status = wanted ? "Preview suspended in background" : "Stopped"
     }
@@ -200,8 +285,8 @@ final class MirrorReceiver: ObservableObject {
     func resumeFromBackground() {
         guard backgrounded else { return }
         backgrounded = false
-        if !floatingPreviewActive {
-            renderer.flush()
+        if !canRenderInBackground {
+            flushRenderers()
             lastVideo = nil
             awaitingVideoSince = ProcessInfo.processInfo.systemUptime
             stale = false
@@ -222,16 +307,18 @@ final class MirrorReceiver: ObservableObject {
 
     private func teardown() {
         session = UUID()
+        if running { Self.useMixingAudioSession(false) }
         running = false
         timer?.invalidate(); timer = nil
         transport?.stop(); transport = nil
         client = nil; lastVideo = nil; awaitingVideoSince = nil
-        renderer.flush()
+        flushRenderers()
     }
 
     private func consume(_ packet: MirrorPacket, token: String) -> Bool {
         do {
             let now = ProcessInfo.processInfo.systemUptime
+            defer { maximumConsumeMillis = max(maximumConsumeMillis, (ProcessInfo.processInfo.systemUptime - now) * 1000) }
             let media = packet.header.kind == .video || packet.header.kind == .audio
             let action = try policy.consume(packet, token: token, now: now)
             if discardNextMedia && media {
@@ -240,32 +327,39 @@ final class MirrorReceiver: ObservableObject {
                 droppedPackets += 1
                 return true
             }
-            if backgrounded && !floatingPreviewActive && media {
+            if backgrounded && !canRenderInBackground && media {
                 droppedPackets += 1
                 return true
             }
             if recoveringForegroundClock && media {
                 // If the first post-suspension packet was old, a forward discontinuity must
                 // also reset the renderer before the next fresh packet re-anchors it.
-                if case .dropped = action { renderer.flush() }
+                if case .dropped = action { flushRenderers() }
                 else { recoveringForegroundClock = false }
             }
             switch action {
             case .dropped: droppedPackets += 1
             case .hello: status = "Waiting for video"
             case .paused:
-                paused = true; renderer.flush(); lastVideo = nil; awaitingVideoSince = nil
+                paused = true; flushRenderers(); lastVideo = nil; awaitingVideoSince = nil
                 status = "Broadcast paused"
             case .resumed:
-                paused = false; renderer.flush(); lastVideo = nil; awaitingVideoSince = now
+                paused = false; flushRenderers(); lastVideo = nil; awaitingVideoSince = now
                 stale = false; status = "Waiting for video"
             case .finished:
                 // Keep this one consumption alive long enough to ACK, then transport closes it.
-                renderer.flush(); lastVideo = nil; awaitingVideoSince = nil
+                flushRenderers(); lastVideo = nil; awaitingVideoSince = nil
                 status = "Broadcast finished"
             case .video:
-                if stale { renderer.flush() }
-                guard renderer.consume(packet) else { droppedPackets += 1; return true }
+                if stale { flushRenderers() }
+                let phoneAccepted = renderer.consume(packet)
+                var carAccepted = false
+                if carOutputAllowed {
+                    if discardFirstCarVideo { discardFirstCarVideo = false }
+                    else { carAccepted = carRenderer.consume(packet) }
+                }
+                // Phone/PiP backpressure or a clock reset must not starve the independent car layer.
+                guard phoneAccepted || carAccepted else { droppedPackets += 1; return true }
                 videoFrames += 1; lastVideo = now; stale = false
                 status = "Receiving preview"
             case .audio:
@@ -274,15 +368,28 @@ final class MirrorReceiver: ObservableObject {
             }
             return true
         } catch {
-            renderer.flush()
+            flushRenderers()
             status = "Rejected invalid broadcast"
             return false
         }
     }
 
     private func checkStaleVideo() {
-        guard running, !backgrounded || floatingPreviewActive else { return }
+        guard running, !backgrounded || canRenderInBackground else { return }
         let now = ProcessInfo.processInfo.systemUptime
+        if now - lastDiagnostics >= 1 {
+            lastDiagnostics = now
+            let size = renderer.videoDimensions
+            let thermal: String
+            switch ProcessInfo.processInfo.thermalState {
+            case .nominal: thermal = "nominal"
+            case .fair: thermal = "fair"
+            case .serious: thermal = "serious"
+            case .critical: thermal = "critical"
+            @unknown default: thermal = "unknown"
+            }
+            diagnostics = "\(Int(size.width))×\(Int(size.height)) · queued V\(renderer.queuedVideoCount)/A\(renderer.queuedAudioCount) · max processing \(String(format: "%.1f", maximumConsumeMillis)) ms · thermal \(thermal)"
+        }
         if now - endpointRefreshed >= 15 {
             endpointRefreshed = now
             transport?.refreshEndpoint()
@@ -291,7 +398,7 @@ final class MirrorReceiver: ObservableObject {
               let previous = lastVideo ?? awaitingVideoSince,
               ProcessInfo.processInfo.systemUptime - previous >= 1 else { return }
         stale = true
-        renderer.flush()
+        flushRenderers()
         status = "Waiting for video — preview cleared"
     }
 }

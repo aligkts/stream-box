@@ -25,6 +25,7 @@ final class MirrorFloatingPreview: NSObject, ObservableObject,
         controller.canStartPictureInPictureAutomaticallyFromInline = false
         self.controller = controller
         stateSubscription = MirrorReceiver.shared.$running.sink { [weak self] running in
+            if !running { self?.controller?.stopPictureInPicture() }
             self?.playbackState.setRunning(running)
             self?.controller?.invalidatePlaybackState()
         }

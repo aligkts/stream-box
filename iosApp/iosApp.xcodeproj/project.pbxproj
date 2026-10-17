@@ -11,6 +11,7 @@
 		058557D9273AAEEB004C7B11 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 058557D8273AAEEB004C7B11 /* Preview Assets.xcassets */; };
 		20DCA96C65FDB534F0C0E8FA /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E86B78834F6D099B917A6E37 /* SwiftUI.framework */; };
 		2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2152FB032600AC8F00CF470E /* iOSApp.swift */; };
+		2E61DBC8724654E72E468434 /* DlnaReceiverDemand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 623635BFBB5F1BE98288D684 /* DlnaReceiverDemand.swift */; };
 		3F4EA124467E70D5FC3EA347 /* MirrorFloatingPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A57C394DAF34D2A0C89A8440 /* MirrorFloatingPreview.swift */; };
 		6FE20CEB2D49C3E077E7F382 /* StreamBoxLiveActivityBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C34E51CC996A436F8CC7464 /* StreamBoxLiveActivityBundle.swift */; };
 		7555FF83242A565900829871 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7555FF82242A565900829871 /* ContentView.swift */; };
@@ -91,6 +92,7 @@
 		26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarPlaybackAttributes.swift; sourceTree = "<group>"; };
 		26E4A1E7A1906BA2199C37C3 /* MirrorWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorWire.swift; sourceTree = "<group>"; };
 		3B63054910C53339786D27F2 /* SampleHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
+		623635BFBB5F1BE98288D684 /* DlnaReceiverDemand.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DlnaReceiverDemand.swift; sourceTree = "<group>"; };
 		7555FF7B242A565900829871 /* StreamBox.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StreamBox.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7555FF82242A565900829871 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		7555FF8C242A565B00829871 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -304,6 +306,7 @@
 				C0A1001027A0000000CA0002 /* SsdpSocket.swift */,
 				C0A1001027A0000000CA0003 /* DlnaReceiver.swift */,
 				C0A1006027A0000000CA0001 /* LocalInterfaces.swift */,
+				623635BFBB5F1BE98288D684 /* DlnaReceiverDemand.swift */,
 			);
 			path = Dlna;
 			sourceTree = "<group>";
@@ -566,6 +569,7 @@
 				9CF7D2310ADD2790A041C053 /* MirrorLabView.swift in Sources */,
 				78518733076F821AF7FC09CD /* MirrorWire.swift in Sources */,
 				3F4EA124467E70D5FC3EA347 /* MirrorFloatingPreview.swift in Sources */,
+				2E61DBC8724654E72E468434 /* DlnaReceiverDemand.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

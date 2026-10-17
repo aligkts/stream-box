@@ -9,16 +9,24 @@ import ImageIO
 @MainActor
 final class MirrorRenderer {
     let displayLayer = AVSampleBufferDisplayLayer()
+    private(set) var hasVideo = false
+    private(set) var videoDimensions = CGSize.zero
+    /// Counts only media whose presentation interval has not elapsed; no samples are retained here.
+    var queuedVideoCount: Int { let t = CMTimeGetSeconds(synchronizer.currentTime()); return videoEnds.filter { $0 > t }.count }
+    var queuedAudioCount: Int { let t = CMTimeGetSeconds(synchronizer.currentTime()); return audioEnds.filter { $0 > t }.count }
     private let audioRenderer = AVSampleBufferAudioRenderer()
     private let synchronizer = AVSampleBufferRenderSynchronizer()
     private var origin: Int64?
     private var videoEnds: [Double] = []
     private var audioEnds: [Double] = []
+    private let allowsAudio: Bool
     private var audioEnabled = false
+    var audioOutputEnabled: Bool { audioEnabled }
     private let latency = 0.15
     private let maximumLead = 0.35
 
-    init() {
+    init(allowsAudio: Bool = true) {
+        self.allowsAudio = allowsAudio
         displayLayer.videoGravity = .resizeAspect
         audioRenderer.isMuted = true
         synchronizer.delaysRateChangeUntilHasSufficientMediaData = false
@@ -27,8 +35,8 @@ final class MirrorRenderer {
     }
 
     func setAudioEnabled(_ enabled: Bool) {
-        audioEnabled = enabled
-        audioRenderer.isMuted = !enabled
+        audioEnabled = enabled && allowsAudio
+        audioRenderer.isMuted = !audioEnabled
         // Discard any queued sound when changing the user's audio choice.
         audioRenderer.flush()
         audioEnds.removeAll(keepingCapacity: true)
@@ -39,6 +47,8 @@ final class MirrorRenderer {
         displayLayer.flushAndRemoveImage()
         audioRenderer.flush()
         origin = nil
+        hasVideo = false
+        videoDimensions = .zero
         videoEnds.removeAll(keepingCapacity: true)
         audioEnds.removeAll(keepingCapacity: true)
         audioRenderer.isMuted = !audioEnabled
@@ -79,6 +89,8 @@ final class MirrorRenderer {
         }
         if header.kind == .video {
             displayLayer.enqueue(sample)
+            hasVideo = true
+            videoDimensions = CGSize(width: header.width, height: header.height)
             videoEnds.append(seconds + 0.125)
         } else {
             audioRenderer.enqueue(sample)

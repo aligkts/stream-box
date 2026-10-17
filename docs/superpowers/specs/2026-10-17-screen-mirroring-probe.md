@@ -1,6 +1,6 @@
 # Screen mirroring experiment brief
 
-Status: Debug phone prototype implemented under `docs/superpowers/plans/2026-10-17-mirroring-phone-prototype.md`. Synthetic transport/render/lifecycle checks passed. Real user-started cross-app capture, PiP and audio synchronization remain physical-device gates; this is not production mirroring or car integration.
+Status: Debug phone prototype implemented under `docs/superpowers/plans/2026-10-17-mirroring-phone-prototype.md`. Synthetic transport/render/lifecycle checks passed. Owner confirmed real user-started cross-app capture, floating preview and explicit Stop on Ali iPhone. Audio synchronization, orientation and performance remain physical-device gates. The owner opened the remaining implementation, including a Debug car-window experiment, on 2026-10-17; this is not production mirroring.
 
 ## Question and boundary
 
@@ -24,3 +24,9 @@ For iOS 27+, separately evaluate ScreenCaptureKit and its system picker. First r
 ## Release decision
 
 A separate implementation plan follows only after selecting and proving the capture/transport boundary. The existing car renderer uses an undocumented scene role and a speed-based gate; adding capture does not establish official vehicle support or a parked signal. Public API references are recorded in docs/superpowers/specs/2026-10-16-mirroring-decoder-feasibility.md.
+
+## Follow-up opened by owner (2026-10-17)
+
+Extend the Debug experiment to the existing car window while retaining separate physical acceptance gates. A dedicated, permanently muted car renderer must never steal the phone/PiP layer. Select mirroring explicitly from Cast; start the system broadcast only on the phone. Ordinary playback and DLNA receiver ownership yield while mirroring is selected. Car visibility, connection and the existing location/interface video gate all must allow rendering; losing any condition flushes the image. No location heuristic is proof of parked state and this does not establish official CarPlay support. Disconnect, lock, interruption and explicit Stop clear both renderers and end the session. No automatic restart or remote touch control. Release excludes the experiment.
+
+Add content-free diagnostics (dimensions, bounded render backlog, receiver processing time and thermal state) and generated-sample checks for orientation and lifecycle behavior. These diagnostics do not measure end-to-end physical latency or acoustic A/V synchronization. Physical acceptance remains open until directly observed; do not automatically start phone recording.

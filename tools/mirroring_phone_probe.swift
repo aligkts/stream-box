@@ -88,7 +88,69 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
             if elapsed > 1.8 {
                 guard receiver.status.contains("cleared") else { finish("stale preview not cleared"); return }
                 rows.append(["case": "stale", "status": receiver.status])
-                handler?.broadcastFinished(); receiver.stop(); transition("stop")
+                // Reuse the same real sender after stale clearing for car output checks.
+                receiver.setCarConnection(true)
+                receiver.setCarSceneActive(true)
+                receiver.selectCarOutput(true)
+                receiver.setCarVideoAllowed(false)
+                handler?.broadcastResumed()
+                transition("carBlocked")
+            }
+        case "carBlocked", "carAllowed", "carReblocked", "carInactive", "carBackground", "carIndependent":
+            if now - lastSample >= 0.13 {
+                lastSample = now
+                if let video = videoSample(seconds: now - origin) { handler?.processSampleBuffer(video, with: .video) }
+            }
+            if elapsed > (phase == "carIndependent" ? 0.6 : 1) {
+                if phase == "carBlocked" {
+                    guard !receiver.carRenderer.hasVideo else { finish("blocked car retained video"); return }
+                    rows.append(["case": "carBlocked", "passed": true])
+                    receiver.setCarVideoAllowed(true); transition("carAllowed")
+                } else if phase == "carAllowed" {
+                    guard receiver.carRenderer.hasVideo else { finish("eligible car received no video"); return }
+                    rows.append(["case": "carAllowed", "passed": true])
+                    // Force a legitimate phone-only clock rejection. It must not starve the car.
+                    receiver.renderer.flush()
+                    let image = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 32)).image { c in
+                        UIColor.red.setFill(); c.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
+                    }
+                    let packet = MirrorPacket(header: MirrorHeader(kind: .video, ptsMicros: 1_000_000_000_000,
+                        width: image.cgImage!.width, height: image.cgImage!.height), payload: image.jpegData(compressionQuality: 0.7)!)
+                    guard receiver.renderer.consume(packet) else { finish("phone clock fixture failed"); return }
+                    receiver.setCarVideoAllowed(false); receiver.setCarVideoAllowed(true)
+                    transition("carIndependent")
+                } else if phase == "carIndependent" {
+                    guard receiver.carRenderer.hasVideo else { finish("phone renderer rejection starved car output"); return }
+                    rows.append(["case": "carIndependentOfPhoneClock", "passed": true])
+                    receiver.renderer.flush()
+                    receiver.setCarVideoAllowed(false)
+                    guard !receiver.carRenderer.hasVideo else { finish("gate block did not synchronously clear car"); return }
+                    transition("carReblocked")
+                } else if phase == "carReblocked" {
+                    guard !receiver.carRenderer.hasVideo else { finish("car accepted frames while blocked"); return }
+                    rows.append(["case": "carReblocked", "passed": true])
+                    receiver.setCarVideoAllowed(true)
+                    receiver.setCarSceneActive(false)
+                    transition("carInactive")
+                } else if phase == "carInactive" {
+                    guard !receiver.carRenderer.hasVideo else { finish("inactive scene retained car video"); return }
+                    rows.append(["case": "carInactive", "passed": true])
+                    receiver.setCarSceneActive(true)
+                    receiver.clearForBackground()
+                    transition("carBackground")
+                } else {
+                    guard receiver.carRenderer.hasVideo else { finish("phone background lost active car preview"); return }
+                    rows.append(["case": "carBackground", "passed": true])
+                    receiver.carRenderer.setAudioEnabled(true)
+                    guard !receiver.carRenderer.audioOutputEnabled else { finish("car renderer can emit duplicate captured audio"); return }
+                    rows.append(["case": "carPermanentlyMuted", "passed": true])
+                    guard receiver.renderer.queuedVideoCount <= 3, receiver.renderer.queuedAudioCount <= 12 else { finish("renderer backlog exceeded caps"); return }
+                    receiver.resumeFromBackground()
+                    receiver.setCarConnection(false)
+                    guard !receiver.running, !receiver.carSelected else { finish("disconnect retained broadcast"); return }
+                    rows.append(["case": "disconnectStops", "passed": true])
+                    handler?.broadcastFinished(); transition("stop")
+                }
             }
         case "stop":
             if elapsed > 0.5 {
@@ -113,6 +175,22 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
                 receiver.resumeFromBackground(); receiver.stop(); transition("finalStop")
             }
         case "finalStop":
+            if elapsed > 0.5 {
+                receiver.resumeFromBackground(); receiver.start()
+                NotificationCenter.default.post(name: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil)
+                guard !receiver.running else { finish("lock did not stop broadcast"); return }
+                rows.append(["case": "lockStops", "passed": true])
+                receiver.start()
+                receiver.setAudioEnabled(true)
+                NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil,
+                    userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+                guard receiver.running && !receiver.audioEnabled else { finish("source audio interruption ended capture instead of muting preview"); return }
+                rows.append(["case": "sourceAudioInterruptionKeepsCapture", "passed": true])
+                guard AVAudioSession.sharedInstance().categoryOptions.contains(.mixWithOthers) else { finish("mirror audio session competes with source app"); return }
+                rows.append(["case": "sourceAudioMixing", "passed": true])
+                transition("cleanup")
+            }
+        case "cleanup":
             if elapsed > 0.5 { finish() }
         default: break
         }
@@ -156,7 +234,7 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
     private func finish(_ failure: String? = nil) {
         timer?.invalidate(); timer = nil
         handler?.broadcastFinished(); receiver.stop()
-        var result: [String: Any] = ["runID": runID, "scope": "synthetic ReplayKit callback samples + real sender/TCP/decoder; not system broadcast, PiP or physical capture", "allPassed": failure == nil && rows.count == 7 && rows.allSatisfy { $0["passed"] as? Bool != false }, "results": rows, "states": states]
+        var result: [String: Any] = ["runID": runID, "scope": "synthetic ReplayKit callback samples + real sender/TCP/decoder; not system broadcast, PiP or physical capture", "allPassed": failure == nil && rows.count == 18 && rows.allSatisfy { $0["passed"] as? Bool != false }, "results": rows, "states": states]
         if let failure { result["failure"] = failure }
         if let data = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: docs.appendingPathComponent("results.json"), options: .atomic)

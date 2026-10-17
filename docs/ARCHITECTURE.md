@@ -227,8 +227,7 @@ and takes over.
 
 The Debug-only Mirror lab sheet prepares a phone preview and exposes Apple's
 `RPSystemBroadcastPickerView`, selecting `com.alicious.streambox.Broadcast`. The user starts the
-broadcast in system UI. Normal PlaybackSession is stopped before preparing; connecting CarPlay
-stops this phone experiment. There is no car mirroring renderer in this increment.
+broadcast in system UI. Normal PlaybackSession is stopped before preparing. Connecting CarPlay stops an existing phone-only experiment; the Debug car Cast screen now has an explicit Screen mirroring entry. Selecting it yields normal playback, suspends DLNA transport while retaining current screen requests, and asks the user to prepare/start the broadcast on the phone. Back/Stop reconciles DLNA against screens that are still open.
 
 The small ReplayKit upload extension contains no Kotlin framework. `MirrorWire.swift` is shared
 with the host: bounded JSON header (4 KiB) and binary payload (1 MiB) with incremental framing.
@@ -250,10 +249,23 @@ Pause, disconnect, stop and a one-second video gap flush image/audio. Background
 preview clears output and drops incoming samples; foregrounding re-anchors timing and discards the
 pending old media sample. The explicit sample-buffer PiP button can provide visible preview while
 using another app; it never auto-starts. PiP startup failure runs the same background-clear path.
-Actual cross-app capture, PiP lifecycle, orientation, routing, latency and thermal behavior need a
-user-started broadcast on an iPhone. Synthetic callbacks through the real sender/TCP/renderer passed;
-this is not proof of real ReplayKit capture. Protected and some AVPlayer content remain unsupported
+The owner confirmed a real iPhone system-started broadcast, live other-app PiP and explicit Stop on 2026-10-17. Generated callbacks through the real sender/TCP/renderer also passed; those generated results do not establish physical orientation, audible synchronization, routing, latency or thermal behavior. Protected and some AVPlayer content remain unsupported
 capture candidates, as documented in the feasibility spec.
+
+The Debug car preview uses a second, permanently muted `MirrorRenderer`, not the phone/PiP layer.
+Car connection, active car scene, explicit selection and CarGate must all permit video; any loss flushes
+and removes the car image synchronously. The first video after eligibility returns is discarded;
+frames are never retained for replay on unblock. Phone renderer backpressure cannot starve the car.
+Phone background reception is allowed only for explicit PiP or a selected active car scene. Lock's
+protected-data notification stops both outputs; an audio interruption (usually the mirrored app
+starting its own sound) only mutes the preview, and while mirroring the audio session mixes with
+other apps; disconnect stops the
+broadcast, and no session restarts itself. Actual lock notification delivery remains a device gate.
+The existing speed/interface heuristic is not a trustworthy parked signal or official support claim.
+The Debug lab shows dimensions, outstanding render intervals, maximum local receiver processing time
+and the host's thermal state; these are not end-to-end latency, acoustic A/V sync or extension memory
+measurements. Generated orientation checks cover EXIF rotations, colored corners and PCM timestamp/
+payload preservation; physical acceptance and vehicle output remain separately pending.
 
 Host App Group entitlements are separate Debug files. The extension is embedded only in Debug;
 the Release embed phase removes a stale Debug extension and keeps the existing Live Activity.

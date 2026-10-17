@@ -141,8 +141,11 @@ Research: `docs/superpowers/specs/2026-10-16-mirroring-decoder-feasibility.md`
 - [x] Manual VLC phone prototype: pinned MobileVLCKit 3.7.3 in Debug only, same session, native default/reset on car connection; HLS picture and default-player return seen on simulator; no VLC car/PiP/AirPlay claim or physical playback verification
 - [x] Debug VLC format validation (owned MP4/TS/MKV/HLS) and manual car-window renderer: simulator picture, gate hide/show, native return and phone remote verified; 219 shared tests; real-vehicle validation pending; corrupt-media timeout added in the off-car follow-up below
 - [x] Debug phone screen-mirroring prototype: user-started ReplayKit extension, bounded local video/app-audio transport, preview and explicit sample-buffer PiP; 7 synthetic integration cases passed, UI prepared/stopped on simulator, signed build installed on Ali iPhone; plan `docs/superpowers/plans/2026-10-17-mirroring-phone-prototype.md`
-- [x] Initial iPhone system broadcast: user reported video counter increases and screen preview appears (2026-10-17); no cross-app/PiP/audio-sync claim
-- [ ] Physical phone mirroring validation: actual system-started broadcast from another app, portrait/landscape, PiP/background/lock/cancel, audio/video timing and routing, memory/latency/thermal observations; no car integration yet
+- [x] Initial iPhone system broadcast: user reported video counter increases and screen preview appears (2026-10-17); cross-app/PiP follow-up recorded below; audio sync not yet verified
+- [x] Ali iPhone cross-app mirroring and Stop (user-reported 2026-10-17): another app appears live in the floating preview; Stop closes the preview and clears the iOS broadcast indicator
+- [x] Debug car-window mirroring implementation (2026-10-17): separate permanently muted renderer, existing gate and active-scene checks, explicit Cast entry, DLNA demand suspension/restoration, disconnect/lock/interrupt cleanup and content-free diagnostics; 17 generated integration cases, 10 orientation/PCM checks and 10 demand assertions passed; signed update installed on Ali iPhone
+- [ ] Physical vehicle mirroring acceptance: actual car-window presentation, video gate transitions and disconnect behavior; generated receiver tests do not prove vehicle output
+- [ ] Remaining physical phone mirroring validation: portrait/landscape, other PiP/background/lock/cancel transitions, audio/video timing and routing, memory/latency/thermal observations; Debug car integration tracked separately
 - [x] Screen mirroring experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`; Debug phone implementation tracked above; physical and release gates remain
 
 ### 8d — Off-car playback follow-up (opened 2026-10-17)

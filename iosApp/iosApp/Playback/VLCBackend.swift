@@ -1,22 +1,22 @@
-#if DEBUG
 import UIKit
 import Shared
 import MobileVLCKit
 
-/// Local Debug experiment, never linked or installed in Release builds.
-final class VLCProbeBackend: NSObject, VLCMediaPlayerDelegate {
-    private let player = VLCMediaPlayer(options: ["--quiet", "--no-stats"])
+/// Compatibility playback engine (MobileVLCKit). Never enables VLCLibrary.debugLogging:
+/// libVLC log lines carry media URLs, which may embed credentials.
+final class VLCBackend: NSObject, VLCMediaPlayerDelegate {
+    private let player = VLCMediaPlayer(options: ["--quiet", "--no-stats", "--verbose=-1"])
     let relay: IosCompatibilityPlayer
     private var released = false
     private var stopping = false
-    private var teardownRetention: VLCProbeBackend?
+    private var teardownRetention: VLCBackend?
     private var ticker: Timer?
     private let watchdog = CompatibilityWatchdog(timeoutMillis: 20_000)
     private static var nowMillis: Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 
     static func install() {
         IosCompatibilityPlayback.shared.createPlayer = {
-            VLCProbeBackend().relay
+            VLCBackend().relay
         }
     }
 
@@ -123,4 +123,3 @@ final class VLCProbeBackend: NSObject, VLCMediaPlayerDelegate {
         relay.duration = Int64(player.media?.length.intValue ?? -1)
     }
 }
-#endif

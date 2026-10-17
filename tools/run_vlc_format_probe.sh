@@ -6,6 +6,9 @@
 # network injects loopback HTTP stalls; use PROBE_TIMEOUT=300 for paced HLS startup.
 # PROBE_KIND=errors drives a bare AVPlayer into real failures (403/404/closed port/no-range/MKV)
 # and classifies the observed domains/codes with the shared Kotlin code table.
+# PROBE_KIND=logging loads a credentialed 404 URL through VLCBackend and fails if the app's console
+# or unified log mentions the credentials. PROBE_LEAK_CONTROL=1 turns on libVLC debug logging and
+# then passes only when the scan does find them (proves the scan can see libVLC output).
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,10 +30,10 @@ SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 ARCH="${PROBE_ARCH:-$(uname -m)}"
 SOURCES=("$ROOT/tools/vlc_format_probe.swift")
 EXTRA=()
-if [ "$PROBE_KIND" = timeout ] || [ "$PROBE_KIND" = network ]; then
+if [ "$PROBE_KIND" = timeout ] || [ "$PROBE_KIND" = network ] || [ "$PROBE_KIND" = logging ]; then
   SHARED_FRAMEWORK="${SHARED_FRAMEWORK:-$ROOT/shared/build/xcode-frameworks/Debug/iphonesimulator$(xcrun --sdk iphonesimulator --show-sdk-version)/Shared.framework}"
-  SOURCES=("$ROOT/tools/vlc_${PROBE_KIND}_probe.swift" "$ROOT/iosApp/iosApp/Playback/VLCProbeBackend.swift")
-  EXTRA=(-D DEBUG -F "$(dirname "$SHARED_FRAMEWORK")" -framework Shared -lsqlite3 -Xlinker -dead_strip)
+  SOURCES=("$ROOT/tools/vlc_${PROBE_KIND}_probe.swift" "$ROOT/iosApp/iosApp/Playback/VLCBackend.swift")
+  EXTRA=(-F "$(dirname "$SHARED_FRAMEWORK")" -framework Shared -lsqlite3 -Xlinker -dead_strip)
 elif [ "$PROBE_KIND" = errors ]; then
   SOURCES=("$ROOT/tools/native_error_probe.swift")
 fi
@@ -53,6 +56,7 @@ for name in ('owned.mp4', 'owned.ts', 'owned.mkv', 'owned.m3u8', 'corrupt.mp4'):
     if not (fixtures / name).is_file():
         raise SystemExit(f'Missing owned fixture: {name}')
 network_up = threading.Event(); network_up.set()
+logging_requests = [] # (path, carried Basic auth) only; never the header value
 errors_kind = os.environ["PROBE_KIND"] == "errors"
 def closed_port():
     with socket.socket() as probe_socket:
@@ -66,6 +70,8 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
             self.send_response(204); self.end_headers(); return
         super().do_GET()
     def log_message(self, *args):
+        if os.environ["PROBE_KIND"] == "logging":
+            logging_requests.append(dict(path=self.path, basicAuth=self.headers.get('Authorization', '').startswith('Basic ')))
         if os.environ["PROBE_KIND"] == "network": print("Fixture HTTP:", self.command, self.path, flush=True)
     def send_head(self):
         # MP4 with a tail moov atom needs seekable HTTP input (single byte ranges).
@@ -139,10 +145,48 @@ def classify_error_rows(result):
         row['kind'] = next((k for k in blocking if k in kinds), next((k for k in kinds if k in switchable), 'Unknown'))
         row['classifiedAsExpected'] = row['kind'] in row['expected']
     result['allPassed'] = result['allPassed'] and all(r.get('classifiedAsExpected') for r in result['results'])
-run_id = str(uuid.uuid4()); launched = False
+logging_kind = os.environ["PROBE_KIND"] == "logging"
+leak_control = logging_kind and os.environ.get("PROBE_LEAK_CONTROL") == "1"
+SECRETS = ('SB_SENTINEL_9F2C', 'probeuser')
+console_path = pathlib.Path(os.environ['BUILD']) / 'console.txt'
+def scan_logging(result):
+    # Console via --console-pty (stdout/stderr), plus the unified log for the probe process.
+    time.sleep(1)
+    console = console_path.read_text(errors='replace')
+    # Narrow to this run's process: --last 2m can still hold an earlier run (e.g. the leak control).
+    pid = re.search(rf'VLCLoggingProbe marker stdout {re.escape(run_id)} pid (\d+)', console)
+    if not pid: raise SystemExit('Logging probe pid not found in console capture')
+    shown = subprocess.run(['xcrun', 'simctl', 'spawn', udid, 'log', 'show', '--last', '2m', '--info', '--debug',
+                            '--predicate', f'process == "VLCFormatProbe" AND processID == {pid.group(1)}'], text=True, capture_output=True, timeout=120)
+    unified = shown.stdout + shown.stderr
+    checks = dict(
+        consoleCaptured=f'VLCLoggingProbe marker stdout {run_id}' in console,
+        unifiedLogCaptured=shown.returncode == 0 and f'VLCLoggingProbe marker nslog {run_id}' in unified,
+        pid=int(pid.group(1)), consoleBytes=len(console), unifiedLogBytes=len(unified),
+        consoleLeaks=[s for s in SECRETS if s in console], unifiedLogLeaks=[s for s in SECRETS if s in unified],
+        leakControl=leak_control,
+        requests=logging_requests[:10],
+    )
+    result['logScan'] = checks
+    reached = any(r['path'] == '/missing.ts' for r in logging_requests)
+    captured = reached and checks['consoleCaptured'] and checks['unifiedLogCaptured']
+    leaked = bool(checks['consoleLeaks'] or checks['unifiedLogLeaks'])
+    result['allPassed'] = result['allPassed'] and captured and (leaked if leak_control else not leaked)
+run_id = str(uuid.uuid4()); launched = False; console_proc = None
 try:
     sim('install', udid, str(pathlib.Path(os.environ['BUILD']) / 'VLCFormatProbe.app'))
-    sim('launch', '--terminate-running-process', udid, bundle, f'http://127.0.0.1:{server.server_port}', run_id)
+    if logging_kind:
+        args = [f'http://127.0.0.1:{server.server_port}', run_id] + (['control'] if leak_control else [])
+        console_file = console_path.open('w')
+        console_proc = subprocess.Popen(['xcrun', 'simctl', 'launch', '--console-pty', '--terminate-running-process', udid, bundle, *args],
+                                        stdin=subprocess.DEVNULL, stdout=console_file, stderr=subprocess.STDOUT)
+        launch_deadline = time.monotonic() + 30
+        while 'VLCLoggingProbe marker stdout' not in console_path.read_text(errors='replace'):
+            if console_proc.poll() is not None or time.monotonic() > launch_deadline:
+                raise SystemExit('Logging probe did not start')
+            time.sleep(0.1)
+    else:
+        sim('launch', '--terminate-running-process', udid, bundle, f'http://127.0.0.1:{server.server_port}', run_id)
     launched = True
     documents = pathlib.Path(sim('get_app_container', udid, bundle, 'data').stdout.strip()) / 'Documents'
     deadline = time.monotonic() + float(os.environ['PROBE_TIMEOUT']); captured = False
@@ -157,6 +201,7 @@ try:
             result = json.loads(result_file.read_text())
             if result.get('runID') == run_id:
                 if errors_kind: classify_error_rows(result)
+                if logging_kind: scan_logging(result)
                 pathlib.Path(os.environ['RESULT_PATH']).write_text(json.dumps(result, indent=2) + '\n')
                 print(json.dumps(result, indent=2), flush=True)
                 if not result['allPassed']: raise SystemExit(1)
@@ -168,6 +213,9 @@ try:
 finally:
     try:
         cleanup_probe(sim, udid, bundle, launched, network_up, server)
+        if console_proc is not None:
+            try: console_proc.wait(timeout=10)
+            except subprocess.TimeoutExpired: console_proc.kill()
     except Exception as error:
         result_path = pathlib.Path(os.environ['RESULT_PATH'])
         result = json.loads(result_path.read_text()) if result_path.exists() else dict(runID=run_id)

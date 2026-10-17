@@ -18,6 +18,9 @@ internal fun bindIosPip(player: IosStreamPlayer, layer: AVPlayerLayer) {
     }
 }
 
+/** The native layer PiP is bound to, if any. */
+internal fun boundIosPipLayer(): AVPlayerLayer? = playerLayer
+
 @OptIn(ExperimentalForeignApi::class)
 internal fun unbindIosPip(layer: AVPlayerLayer) {
     if (playerLayer === layer) {

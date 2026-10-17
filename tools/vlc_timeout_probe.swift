@@ -1,4 +1,4 @@
-// Simulator integration probe using the real Debug adapter and Kotlin relay/watchdog.
+// Simulator integration probe using the real VLCBackend adapter and Kotlin relay/watchdog.
 import UIKit
 import Shared
 
@@ -22,7 +22,7 @@ final class TimeoutProbe: UIResponder, UIApplicationDelegate {
         let args = ProcessInfo.processInfo.arguments
         guard args.count == 3, let url = URL(string: args[1]), url.scheme == "http", url.host == "127.0.0.1" else { return false }
         base = args[1]; runID = args[2]
-        VLCProbeBackend.install()
+        VLCBackend.install()
         let controller = UIViewController()
         controller.view.backgroundColor = .black
         canvas.frame = CGRect(x: 0, y: 120, width: 390, height: 220)
@@ -91,7 +91,7 @@ final class TimeoutProbe: UIResponder, UIApplicationDelegate {
     }
     private func finish(_ failure: String? = nil) {
         timer?.invalidate(); timer = nil
-        var result: [String: Any] = ["runID": runID, "scope": "real VLCProbeBackend + Kotlin relay/watchdog, simulator", "results": rows, "allPassed": failure == nil && rows.count == 5]
+        var result: [String: Any] = ["runID": runID, "scope": "real VLCBackend + Kotlin relay/watchdog, simulator", "results": rows, "allPassed": failure == nil && rows.count == 5]
         if let failure { result["failure"] = failure }
         if let data = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: docs.appendingPathComponent("results.json"), options: .atomic)

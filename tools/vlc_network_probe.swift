@@ -26,7 +26,7 @@ final class NetworkProbe: UIResponder, UIApplicationDelegate {
         base = args[1]; runID = args[2]
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
-        VLCProbeBackend.install()
+        VLCBackend.install()
         let controller = UIViewController(); controller.view.backgroundColor = .black
         label.frame = CGRect(x: 20, y: 150, width: 350, height: 180)
         label.textColor = .white; label.numberOfLines = 0; controller.view.addSubview(label)

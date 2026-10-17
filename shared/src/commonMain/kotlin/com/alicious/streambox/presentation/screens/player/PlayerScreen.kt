@@ -247,6 +247,14 @@ fun PlayerScreen(
                             style = MaterialTheme.typography.labelMedium,
                         )
                     }
+                    if (!remote) ui.compatibilityNotice?.let { notice ->
+                        Text(
+                            text = notice,
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 2,
+                        )
+                    }
                 }
                 if (ui.channel != null) IconButton(onClick = viewModel::openBackups) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Backup stream URLs", tint = Color.White)
@@ -285,7 +293,7 @@ fun PlayerScreen(
                         )
                     }
                 }
-                if (!remote && !ui.usingCompatibility) AirPlayButton()
+                if (ui.airPlayVisible) AirPlayButton()
                 if (!remote && ui.pipSupported) {
                     IconButton(onClick = viewModel::enterPip) {
                         Icon(
@@ -461,8 +469,8 @@ private fun statusLabel(status: PlayerStatus): String = when (status) {
 private fun CompatibilityButton(usingCompatibility: Boolean, onClick: () -> Unit) {
     TextButton(onClick = onClick) {
         Column {
-            Text(if (usingCompatibility) "Use default player" else "Try with VLC", color = StreamBoxColors.Teal)
-            if (usingCompatibility) Text("Experimental · VideoLAN / LGPL 2.1+", style = MaterialTheme.typography.labelSmall, color = Color.White)
+            Text(if (usingCompatibility) "Use default player" else "Try compatibility mode", color = StreamBoxColors.Teal)
+            if (usingCompatibility) Text("Powered by VLCKit (VideoLAN) · LGPL 2.1+ · see About", style = MaterialTheme.typography.labelSmall, color = Color.White)
         }
     }
 }

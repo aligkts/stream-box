@@ -49,6 +49,11 @@ actual fun StreamPlayerSurface(
     val backend = wrapper?.renderPlayer ?: player
     key(player, revision) {
         if (backend is IosCompatibilityPlayer) {
+            // The compatibility view cannot enter system PiP; drop any native layer still bound.
+            DisposableEffect(backend) {
+                boundIosPipLayer()?.let(::unbindIosPip)
+                onDispose { }
+            }
             UIKitView(
                 factory = { backend.videoView },
                 modifier = modifier,

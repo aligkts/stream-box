@@ -422,14 +422,14 @@ struct CarPlayerView: View {
                 Text(snapshot?.title ?? "").font(.system(size: 16, weight: .semibold)).lineLimit(1)
                 Spacer()
                 if snapshot?.compatibilityAvailable == true && snapshot?.channelId != nil {
-                    Button(snapshot?.usingCompatibility == true ? "Use default player" : "Try with VLC") {
+                    Button(snapshot?.usingCompatibility == true ? "Use default player" : "Try compatibility mode") {
                         if snapshot?.usingCompatibility == true { session.useNativePlayback() }
                         else { _ = session.tryCompatibilityPlayback() }
                         showControls()
                     }
                     .font(.system(size: 13, weight: .semibold))
                     .padding(8)
-                    .accessibilityLabel(snapshot?.usingCompatibility == true ? "Use default player" : "Try with VLC")
+                    .accessibilityLabel(snapshot?.usingCompatibility == true ? "Use default player" : "Try compatibility mode")
                 }
             }
             .background(LinearGradient(colors: [.black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))

@@ -101,6 +101,8 @@ data class PlayerUiState(
     val carMode: Boolean = false,
     val compatibilityAvailable: Boolean = false,
     val usingCompatibility: Boolean = false,
+    val airPlayVisible: Boolean = true,
+    val compatibilityNotice: String? = null,
     val backupEditorChannelId: String? = null,
     val backupText: String = "",
     val backupError: String? = null,
@@ -187,10 +189,10 @@ class PlayerViewModel(
                         backupEditorChannelId = null,
                         backupError = null,
                         friendlyError = null,
-                        pipSupported = isPictureInPictureSupported(),
                         controlsVisible = true,
                     )
                 }
+                syncEngineUi()
             }
         }
         viewModelScope.launch {
@@ -203,7 +205,7 @@ class PlayerViewModel(
                         controlsVisible = true,
                     )
                 }
-                PipSession.active = !_ui.value.usingCompatibility && !_ui.value.carMode && _ui.value.mode == PlayerMode.Local
+                syncEngineUi()
             }
         }
         viewModelScope.launch {
@@ -248,11 +250,14 @@ class PlayerViewModel(
 
     private fun syncEngineUi() {
         val compatible = session.usingCompatibilityEngine
-        _ui.update { it.copy(
-            compatibilityAvailable = session.current.value != null && session.compatibilityEngineAvailable,
-            usingCompatibility = compatible,
-            pipSupported = !compatible && isPictureInPictureSupported(),
-        ) }
+        _ui.update {
+            val next = it.copy(
+                compatibilityAvailable = session.current.value != null && session.compatibilityEngineAvailable,
+                usingCompatibility = compatible,
+            )
+            val chrome = engineChrome(compatible, isPictureInPictureSupported(), next.mode == PlayerMode.Remote)
+            next.copy(pipSupported = chrome.showPip, airPlayVisible = chrome.showAirPlay, compatibilityNotice = chrome.notice)
+        }
         PipSession.active = !compatible && !_ui.value.carMode && _ui.value.mode == PlayerMode.Local
     }
 
@@ -287,7 +292,7 @@ class PlayerViewModel(
     /** With a car connected, switches between the remote and watching on the phone. */
     fun setWatchOnPhone(value: Boolean) {
         _ui.update { it.copy(watchOnPhone = value && it.carConnected, controlsVisible = true) }
-        PipSession.active = !_ui.value.usingCompatibility && !_ui.value.carMode && _ui.value.mode == PlayerMode.Local
+        syncEngineUi()
     }
 
     fun setCarMode(enabled: Boolean) {

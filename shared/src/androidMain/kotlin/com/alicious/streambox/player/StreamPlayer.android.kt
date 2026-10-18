@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -24,6 +25,8 @@ actual class StreamPlayerFactory(
 internal class AndroidStreamPlayer(
     context: Context,
 ) : StreamPlayer {
+
+    private val appContext = context
 
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -55,7 +58,7 @@ internal class AndroidStreamPlayer(
         lastUserAgent = userAgent
         _state.value = PlaybackState.Buffering
 
-        val dataSourceFactory = DefaultHttpDataSource.Factory()
+        val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(20_000)
@@ -63,6 +66,8 @@ internal class AndroidStreamPlayer(
                 val ua = userAgent?.trim()?.takeIf { it.isNotEmpty() }
                 if (ua != null) setUserAgent(ua)
             }
+        // Handles file:// (My videos) as well as http(s); streams behave as before.
+        val dataSourceFactory = DefaultDataSource.Factory(appContext, httpFactory)
 
         val mediaItem = MediaItem.fromUri(url)
         val mediaSource = if (url.contains(".m3u8", ignoreCase = true)) {

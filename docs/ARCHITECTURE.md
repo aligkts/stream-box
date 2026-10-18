@@ -299,15 +299,14 @@ Mirror implementation files and UI are excluded from the host Release build.
 `DlnaReceiver` runs while at least one owner asks for it: the car's Cast tab (`.carTab`) or the
 phone Cast tab (`.phoneScreen`, through `CastReceiverControl`). The phone tab only asks while a car is
 connected, because casts play on the car screen and iOS suspends the app's sockets in the background
-without CarPlay. Android has no receiver and hides the tab.
+without CarPlay. Android has no receiver and hides the tab (P1.8 keeps it iOS-only).
 
 ### My videos (Phase 8d)
 
 `LocalVideoImporter` (Swift) opens Files (`UIDocumentPicker`, as copy) or Photos (`PHPicker`, no
 library permission) and copies each video into Application Support/Videos, excluded from backup;
 `LocalVideoBridge` registers it in `local_video` (schema v4) by file name, because the container path
-changes between installs. `LocalVideoFiles` (expect/actual) resolves names to file URLs; Android has
-none and hides the entry. `PlaybackSession.playLocalVideo` plays them as external media with a
+changes between installs. `LocalVideoFiles` (expect/actual) resolves names to file URLs. `PlaybackSession.playLocalVideo` plays them as external media with a
 `localVideoId`: no cast quota or cast analytics, resume from the saved spot once the item is ready
 (`resumeFrom` restarts nearly finished videos), and the position is saved every 5 s and whenever
 something else is loaded or playback stops. Home › My videos now opens the same native player on
@@ -317,6 +316,16 @@ restarts from zero rather than an older saved position, and Play at EOF rewinds.
 files stop the old media and show a safe import-again error. UI/bridge metadata reads do not lazily
 allocate a player and clear that error. Channel-only backup and VLC controls are hidden for videos.
 The car window has a Videos tab; the template Recent screen includes My videos.
+
+Android (P1.8): `MainActivity` registers `OpenMultipleDocuments` (Files) and `PickMultipleVisualMedia`
+(video only) launchers, so no media permission is needed. Results go to `LocalVideoAndroidBridge`,
+which hands them to the shared `LocalVideoImportRunner` (copy on the IO dispatcher, one item at a
+time, `ImportStatus` reported on the caller scope) and copies each video through a `.part` file into
+`filesDir/Videos/<uuid>.<ext>`, excluded from backup. `AndroidStreamPlayer` uses `DefaultDataSource`
+so ExoPlayer opens `file://` as well as HTTP. The picker and scan hooks are installed per owning
+Activity (`AndroidPlatformHooks.install`) and cleared in `onDestroy` only if that Activity is still the
+owner. QR scanning runs in `QrScanActivity` (CameraX + bundled ML Kit, no Play services needed);
+the result returns through `QrScanRelay` and is never logged. The Cast tab stays iOS-only.
 
 ### Live Activity (Phase 8d)
 

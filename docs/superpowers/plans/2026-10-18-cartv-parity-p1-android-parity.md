@@ -343,7 +343,7 @@ class QrScanActivity : ComponentActivity() { companion object { const val EXTRA_
 
 - [x] **Step 1: Verify the versions resolve before writing code**
   - Run: `./gradlew :androidApp:dependencies --configuration debugRuntimeClasspath | grep -E "androidx.camera|com.google.mlkit|code-scanner|play-services-mlkit"`.
-  - Expected: `androidx.camera:camera-camera2:1.4.2`, `camera-lifecycle:1.4.2`, `camera-view:1.4.2` and `com.google.mlkit:barcode-scanning:17.3.0`, with no `FAILED` or `->` downgrade/upgrade arrows. **No** `play-services-code-scanner` and **no** `play-services-mlkit-barcode-scanning`.
+  - Expected: `androidx.camera:camera-camera2:1.4.2`, `camera-lifecycle:1.4.2`, `camera-view:1.4.2` and `com.google.mlkit:barcode-scanning:17.3.0`, with no `FAILED` or `->` downgrade/upgrade arrows. **No** `play-services-code-scanner` and **no** `play-services-mlkit-barcode-scanning`. *Reality (controller ruling, accepted):* bundled `barcode-scanning:17.3.0` transitively pulls the Java-only client AAR `com.google.android.gms:play-services-mlkit-barcode-scanning` (no model, no native code; the bundled model loads from the APK), so that artifact does appear in the tree.
   - If a version fails to resolve, pick the newest stable that does, and record it in this plan and the commit.
 - [x] **Step 2: Implement** the files above.
 - [x] **Step 3: Build and alignment check**

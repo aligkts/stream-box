@@ -12,10 +12,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -68,6 +70,16 @@ class PlaybackSession internal constructor(
 
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
+
+    private val _busy = MutableStateFlow(false)
+    /**
+     * True from the moment a play request is made (before its job runs, so before the player's first
+     * request) until the session is idle again: [stop], or a request that loaded nothing.
+     */
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    /** Idle for background work such as the Xtream health check: nothing requested and nothing playing. */
+    val playbackIdle: Flow<Boolean> = combine(_busy, _state) { busy, state -> !busy && state == PlaybackState.Idle }
 
     private val _current = MutableStateFlow<Channel?>(null)
     val current: StateFlow<Channel?> = _current.asStateFlow()
@@ -177,10 +189,11 @@ class PlaybackSession internal constructor(
         recoveryArmed = false
         autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
         playbackRequested = true
+        _busy.value = true
         playJob?.cancel()
         playJob = scope.launch {
             stopBarrier?.await()
-            val channel = repository.getChannel(channelId) ?: return@launch
+            val channel = repository.getChannel(channelId) ?: return@launch settleIfNothingLoaded()
             val position = queue.indexOf(channelId)
             this@PlaybackSession.queue = if (position >= 0) queue else listOf(channelId)
             index = maxOf(position, 0)
@@ -197,6 +210,7 @@ class PlaybackSession internal constructor(
         resetCandidates()
         recoveryArmed = false
         playbackRequested = true
+        _busy.value = true
         playJob?.cancel()
         playJob = scope.launch {
             stopBarrier?.await()
@@ -227,6 +241,7 @@ class PlaybackSession internal constructor(
         resetCandidates()
         recoveryArmed = false
         playbackRequested = true
+        _busy.value = true
         playJob?.cancel()
         playJob = scope.launch {
             stopBarrier?.await()
@@ -354,6 +369,12 @@ class PlaybackSession internal constructor(
         _hasPrevious.value = false
         _hasNext.value = false
         _state.value = PlaybackState.Idle
+        _busy.value = false
+    }
+
+    /** A request that found nothing to play leaves the session idle when nothing else is loaded. */
+    private fun settleIfNothingLoaded() {
+        if (activePlayer == null && _current.value == null && _external.value == null) _busy.value = false
     }
 
     /**
@@ -368,10 +389,11 @@ class PlaybackSession internal constructor(
         resetCandidates()
         recoveryArmed = false
         playbackRequested = true
+        _busy.value = true
         playJob?.cancel()
         playJob = scope.launch {
             stopBarrier?.await()
-            val channel = repository.getChannel(target) ?: return@launch
+            val channel = repository.getChannel(target) ?: return@launch settleIfNothingLoaded()
             index = targetIndex
             start(channel)
         }

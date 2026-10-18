@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.fakes.FakeChannelHealthRepository
@@ -578,4 +579,48 @@ class PlaybackSessionTest {
         assertEquals(PlaybackState.Paused, session.state.value)
     }
 
+
+    private fun slowLookup() = object : PlaylistRepository by repository {
+        override suspend fun getChannel(id: String): Channel? {
+            delay(1_000)
+            return repository.getChannel(id)
+        }
+    }
+
+    @Test
+    fun play_leavesIdleBeforeAnyMediaIsSet() = runTest {
+        val session = session(slowLookup())
+        assertTrue(session.playbackIdle.first())
+        session.play("a", queue, PlaybackSurface.PHONE)
+        assertTrue(players.isEmpty() || player.mediaCalls.isEmpty())
+        assertFalse(session.playbackIdle.first())
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(1, player.mediaCalls.size)
+        assertFalse(session.playbackIdle.first())
+        session.stop()
+        assertTrue(session.playbackIdle.first())
+    }
+
+    @Test
+    fun playExternal_leavesIdleUntilStopped() = runTest {
+        val session = session()
+        session.play("a", queue, PlaybackSurface.PHONE)
+        session.stop()
+        assertTrue(session.playbackIdle.first())
+        session.playExternal("Movie", "https://cast.test/movie.m3u8")
+        assertFalse(session.playbackIdle.first())
+        session.stop()
+        assertTrue(session.playbackIdle.first())
+    }
+
+    @Test
+    fun playOfMissingChannel_withNothingLoaded_returnsToIdle() = runTest {
+        val session = session(slowLookup())
+        session.play("gone", queue, PlaybackSurface.PHONE)
+        assertFalse(session.playbackIdle.first())
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue(session.playbackIdle.first())
+    }
 }

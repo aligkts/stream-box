@@ -34,7 +34,6 @@ import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
 import com.alicious.streambox.player.PlaybackSession
-import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.StreamPlayerFactory
 import com.alicious.streambox.presentation.components.NowPlayingBarViewModel
 import com.alicious.streambox.presentation.screens.addsource.AddSourceTab
@@ -51,7 +50,6 @@ import com.alicious.streambox.presentation.screens.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.map
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.viewModel
@@ -91,7 +89,7 @@ fun appModule(
             settings = get(),
             probe = get(),
             optIn = get(),
-            playbackIdle = get<PlaybackSession>().state.map { it == PlaybackState.Idle },
+            playbackIdle = get<PlaybackSession>().playbackIdle,
         )
     }
     single {

@@ -188,6 +188,17 @@ class PlaybackSessionTest {
     }
 
     @Test
+    fun liveActivityPause_whileBuffering_pauses() = runTest {
+        val session = session()
+        session.play("a", queue, PlaybackSurface.CAR)
+        player.mutableState.value = PlaybackState.Buffering
+        session.setPlaying(false)
+        assertEquals(PlaybackState.Paused, session.state.value) // togglePlayPause() would have resumed here
+        session.setPlaying(true)
+        assertEquals(PlaybackState.Playing, session.state.value)
+    }
+
+    @Test
     fun mutedStateSurvivesChannelChange() = runTest {
         val session = session()
         session.play("a", queue, PlaybackSurface.PHONE)

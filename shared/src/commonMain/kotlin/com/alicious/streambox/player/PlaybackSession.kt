@@ -288,6 +288,11 @@ class PlaybackSession internal constructor(
         if (_state.value == PlaybackState.Playing) pause() else resume()
     }
 
+    /** Moves to the state the user asked for, not a toggle: a tap while buffering (shown as playing) pauses. */
+    fun setPlaying(playing: Boolean) {
+        if (playing) resume() else pause()
+    }
+
     fun pause() {
         playbackRequested = false
         activePlayer?.pause()

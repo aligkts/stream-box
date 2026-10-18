@@ -20,7 +20,11 @@ struct CarPlaybackLiveActivity: Widget {
                     Text(status(context.state)).font(.subheadline).foregroundColor(.secondary)
                 }
                 Spacer()
-                Image(systemName: "car.fill").foregroundColor(teal)
+                if #available(iOS 17.0, *) {
+                    controls(context.state)
+                } else {
+                    Image(systemName: "car.fill").foregroundColor(teal)
+                }
             }
             .padding(16)
             .activityBackgroundTint(Color.black.opacity(0.85))
@@ -29,6 +33,11 @@ struct CarPlaybackLiveActivity: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Image(systemName: icon(context.state.kind)).foregroundColor(teal)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if #available(iOS 17.0, *) {
+                        controls(context.state)
+                    }
                 }
                 DynamicIslandExpandedRegion(.center) {
                     Text(context.state.title).font(.headline).lineLimit(1)
@@ -44,6 +53,27 @@ struct CarPlaybackLiveActivity: Widget {
                 Image(systemName: "car.fill").foregroundColor(teal)
             }
         }
+    }
+
+    /// iOS 17+: buttons run in the app through `LiveActivityIntent`. iOS 16.2 stays display-only.
+    @available(iOS 17.0, *)
+    private func controls(_ state: CarPlaybackAttributes.ContentState) -> some View {
+        HStack(spacing: 8) {
+            Button(intent: PlayPauseIntent(shownPlaying: state.isPlaying)) {
+                Image(systemName: state.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 36, height: 36)
+            }
+            .accessibilityLabel(state.isPlaying ? "Pause" : "Play")
+            Button(intent: StopPlaybackIntent()) {
+                Image(systemName: "stop.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 36, height: 36)
+            }
+            .accessibilityLabel("Stop")
+        }
+        .buttonStyle(.plain)
+        .foregroundColor(teal)
     }
 
     private func icon(_ kind: String) -> String {

@@ -21,6 +21,8 @@
 		83FDDE907098A3A7A7094454 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 97D8F3723BFF2737EB699579 /* WidgetKit.framework */; };
 		91BF3EBF4A7075CF3F891299 /* CarPlaybackLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E204CDB1C867096F92029C52 /* CarPlaybackLiveActivity.swift */; };
 		93ABDA6F262AF3BEEE57D512 /* CarPlaybackAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */; };
+		C0A100A127A0000000CA0002 /* CarPlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A100A127A0000000CA0001 /* CarPlaybackIntents.swift */; };
+		C0A100A127A0000000CA0003 /* CarPlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A100A127A0000000CA0001 /* CarPlaybackIntents.swift */; };
 		981E22A309116FABF42E5F60 /* VLCBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = B90EDFCF79C5C176463762F8 /* VLCBackend.swift */; };
 		9BAF6D7C82933ED283B26EFB /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B63054910C53339786D27F2 /* SampleHandler.swift */; };
 		9CF7D2310ADD2790A041C053 /* MirrorLabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DE3C66A76E8C04B63D1C541 /* MirrorLabView.swift */; };
@@ -89,6 +91,7 @@
 		07AF49D4F59DF34DCAFF345C /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/ActivityKit.framework; sourceTree = DEVELOPER_DIR; };
 		1602138DD1F9D2DB743427A8 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		2152FB032600AC8F00CF470E /* iOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
+		C0A100A127A0000000CA0001 /* CarPlaybackIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarPlaybackIntents.swift; sourceTree = "<group>"; };
 		26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarPlaybackAttributes.swift; sourceTree = "<group>"; };
 		26E4A1E7A1906BA2199C37C3 /* MirrorWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorWire.swift; sourceTree = "<group>"; };
 		3B63054910C53339786D27F2 /* SampleHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
@@ -346,6 +349,7 @@
 			isa = PBXGroup;
 			children = (
 				26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */,
+				C0A100A127A0000000CA0001 /* CarPlaybackIntents.swift */,
 				A471F66149A3E409306ED8BD /* CarLiveActivity.swift */,
 			);
 			name = LiveActivity;
@@ -562,6 +566,7 @@
 				C0A1006127A0000000CA0001 /* LocalInterfaces.swift in Sources */,
 				7555FF83242A565900829871 /* ContentView.swift in Sources */,
 				93ABDA6F262AF3BEEE57D512 /* CarPlaybackAttributes.swift in Sources */,
+				C0A100A127A0000000CA0002 /* CarPlaybackIntents.swift in Sources */,
 				8131502ABF8267A22F9A2F3F /* CarLiveActivity.swift in Sources */,
 				981E22A309116FABF42E5F60 /* VLCBackend.swift in Sources */,
 				CD059FFABA0F240300CCB65F /* MirrorReceiver.swift in Sources */,
@@ -589,6 +594,7 @@
 				6FE20CEB2D49C3E077E7F382 /* StreamBoxLiveActivityBundle.swift in Sources */,
 				91BF3EBF4A7075CF3F891299 /* CarPlaybackLiveActivity.swift in Sources */,
 				F604FCF1F33AB38D7AFE0CC6 /* CarPlaybackAttributes.swift in Sources */,
+				C0A100A127A0000000CA0003 /* CarPlaybackIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

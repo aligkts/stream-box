@@ -16,6 +16,13 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // Dependencies must exist before anything can play, whichever scene launched the app.
         CarPlayBridge.shared.ensureStarted()
         NowPlayingCenter.shared.start()
+        // Live Activity buttons (iOS 17+) run in the app process and land here.
+        LiveActivityControl.handler = { command in
+            switch command {
+            case .setPlaying(let playing): CarPlayBridge.shared.liveActivitySetPlaying(playing: playing)
+            case .stop: CarPlayBridge.shared.liveActivityStop()
+            }
+        }
         // The phone Cast screen asks for the receiver through this hook; Android leaves it unset.
         DlnaReceiver.shared.addObserver { status in
             CastReceiverControl.shared.reportStatus(text: status)

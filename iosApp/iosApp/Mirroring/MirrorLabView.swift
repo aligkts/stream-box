@@ -100,24 +100,4 @@ private struct SystemBroadcastButton: UIViewRepresentable {
     }
     func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
 }
-
-struct MirrorPreview: UIViewRepresentable {
-    let renderer: MirrorRenderer
-    func makeUIView(context: Context) -> MirrorPreviewContainer {
-        let view = MirrorPreviewContainer()
-        view.layer.addSublayer(renderer.displayLayer)
-        return view
-    }
-    func updateUIView(_ uiView: MirrorPreviewContainer, context: Context) { uiView.setNeedsLayout() }
-    static func dismantleUIView(_ uiView: MirrorPreviewContainer, coordinator: ()) {
-        uiView.layer.sublayers?.forEach { $0.removeFromSuperlayer() }
-    }
-}
-
-final class MirrorPreviewContainer: UIView {
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        layer.sublayers?.forEach { $0.frame = bounds }
-    }
-}
 #endif

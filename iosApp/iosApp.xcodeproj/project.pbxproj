@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		058557BB273AAA24004C7B11 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 058557BA273AAA24004C7B11 /* Assets.xcassets */; };
 		058557D9273AAEEB004C7B11 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 058557D8273AAEEB004C7B11 /* Preview Assets.xcassets */; };
+		12E95FA15EE7B60708069BDB /* MirrorLayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDEE90FB49BD0EF92E349A1B /* MirrorLayerView.swift */; };
 		20DCA96C65FDB534F0C0E8FA /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E86B78834F6D099B917A6E37 /* SwiftUI.framework */; };
 		2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2152FB032600AC8F00CF470E /* iOSApp.swift */; };
 		2E61DBC8724654E72E468434 /* DlnaReceiverDemand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 623635BFBB5F1BE98288D684 /* DlnaReceiverDemand.swift */; };
@@ -21,8 +22,6 @@
 		83FDDE907098A3A7A7094454 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 97D8F3723BFF2737EB699579 /* WidgetKit.framework */; };
 		91BF3EBF4A7075CF3F891299 /* CarPlaybackLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E204CDB1C867096F92029C52 /* CarPlaybackLiveActivity.swift */; };
 		93ABDA6F262AF3BEEE57D512 /* CarPlaybackAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */; };
-		C0A100A127A0000000CA0002 /* CarPlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A100A127A0000000CA0001 /* CarPlaybackIntents.swift */; };
-		C0A100A127A0000000CA0003 /* CarPlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A100A127A0000000CA0001 /* CarPlaybackIntents.swift */; };
 		981E22A309116FABF42E5F60 /* VLCBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = B90EDFCF79C5C176463762F8 /* VLCBackend.swift */; };
 		9BAF6D7C82933ED283B26EFB /* SampleHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B63054910C53339786D27F2 /* SampleHandler.swift */; };
 		9CF7D2310ADD2790A041C053 /* MirrorLabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DE3C66A76E8C04B63D1C541 /* MirrorLabView.swift */; };
@@ -46,6 +45,8 @@
 		C0A1007127A0000000CA0004 /* CarWindowSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */; };
 		C0A1008127A0000000CA0001 /* LocalVideoImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1008027A0000000CA0001 /* LocalVideoImporter.swift */; };
 		C0A1008127A0000000CA0002 /* QrScannerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1008027A0000000CA0002 /* QrScannerController.swift */; };
+		C0A100A127A0000000CA0002 /* CarPlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A100A127A0000000CA0001 /* CarPlaybackIntents.swift */; };
+		C0A100A127A0000000CA0003 /* CarPlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A100A127A0000000CA0001 /* CarPlaybackIntents.swift */; };
 		C679EB545AFA33DC258ABB69 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 07AF49D4F59DF34DCAFF345C /* ActivityKit.framework */; };
 		CD059FFABA0F240300CCB65F /* MirrorReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC0C4016F18931EFF25A37F8 /* MirrorReceiver.swift */; };
 		CE4901B3A79E64AF6F1D943C /* MirrorWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26E4A1E7A1906BA2199C37C3 /* MirrorWire.swift */; };
@@ -91,7 +92,6 @@
 		07AF49D4F59DF34DCAFF345C /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/ActivityKit.framework; sourceTree = DEVELOPER_DIR; };
 		1602138DD1F9D2DB743427A8 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		2152FB032600AC8F00CF470E /* iOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
-		C0A100A127A0000000CA0001 /* CarPlaybackIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarPlaybackIntents.swift; sourceTree = "<group>"; };
 		26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarPlaybackAttributes.swift; sourceTree = "<group>"; };
 		26E4A1E7A1906BA2199C37C3 /* MirrorWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorWire.swift; sourceTree = "<group>"; };
 		3B63054910C53339786D27F2 /* SampleHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
@@ -131,6 +131,8 @@
 		C0A1007027A0000000CA0004 /* CarWindowSceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarWindowSceneDelegate.swift; sourceTree = "<group>"; };
 		C0A1008027A0000000CA0001 /* LocalVideoImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalVideoImporter.swift; sourceTree = "<group>"; };
 		C0A1008027A0000000CA0002 /* QrScannerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrScannerController.swift; sourceTree = "<group>"; };
+		C0A100A127A0000000CA0001 /* CarPlaybackIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarPlaybackIntents.swift; sourceTree = "<group>"; };
+		CDEE90FB49BD0EF92E349A1B /* MirrorLayerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorLayerView.swift; sourceTree = "<group>"; };
 		DC0C4016F18931EFF25A37F8 /* MirrorReceiver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorReceiver.swift; sourceTree = "<group>"; };
 		E204CDB1C867096F92029C52 /* CarPlaybackLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CarPlaybackLiveActivity.swift; sourceTree = "<group>"; };
 		E86B78834F6D099B917A6E37 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/SwiftUI.framework; sourceTree = DEVELOPER_DIR; };
@@ -200,6 +202,7 @@
 				F8B77E21388D626E8B1AB122 /* MirrorRenderer.swift */,
 				8DE3C66A76E8C04B63D1C541 /* MirrorLabView.swift */,
 				A57C394DAF34D2A0C89A8440 /* MirrorFloatingPreview.swift */,
+				CDEE90FB49BD0EF92E349A1B /* MirrorLayerView.swift */,
 			);
 			name = Mirroring;
 			path = Mirroring;
@@ -369,7 +372,7 @@
 				7555FF79242A565900829871 /* Resources */,
 				FDF2D97A7298736D4C539BF8 /* Embed Foundation Extensions */,
 				0087E79EE71C7B643E89F93A /* Embed VLC engine */,
-				5315EF68E7007BBE7995F802 /* Embed Debug mirroring prototype */,
+				5315EF68E7007BBE7995F802 /* Embed screen mirroring extension */,
 			);
 			buildRules = (
 			);
@@ -502,7 +505,7 @@
 			shellPath = /bin/sh;
 			shellScript = "bash \"$SRCROOT/../tools/embed_vlc.sh\"";
 		};
-		5315EF68E7007BBE7995F802 /* Embed Debug mirroring prototype */ = {
+		5315EF68E7007BBE7995F802 /* Embed screen mirroring extension */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -513,14 +516,14 @@
 			inputPaths = (
 				"$(BUILT_PRODUCTS_DIR)/StreamBoxBroadcast.appex",
 			);
-			name = "Embed Debug mirroring prototype";
+			name = "Embed screen mirroring extension";
 			outputFileListPaths = (
 			);
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\nmirror_destination=\"${TARGET_BUILD_DIR}/${PLUGINS_FOLDER_PATH}/StreamBoxBroadcast.appex\"\nif [ \"$CONFIGURATION\" != Debug ]; then\n  if [ -d \"$mirror_destination\" ]; then /bin/rm -rf \"$mirror_destination\"; fi\n  exit 0\nfi\nmkdir -p \"${TARGET_BUILD_DIR}/${PLUGINS_FOLDER_PATH}\"\n/usr/bin/ditto \"${BUILT_PRODUCTS_DIR}/StreamBoxBroadcast.appex\" \"$mirror_destination\"\n";
+			shellScript = "set -eu\nmirror_source=\"${BUILT_PRODUCTS_DIR}/StreamBoxBroadcast.appex\"\nmirror_destination=\"${TARGET_BUILD_DIR}/${PLUGINS_FOLDER_PATH}/StreamBoxBroadcast.appex\"\n/bin/rm -rf \"$mirror_destination\"\nif ! test -d \"$mirror_source\"; then\n  echo \"error: StreamBoxBroadcast.appex was not built at $mirror_source\" >&2\n  exit 1\nfi\nmkdir -p \"${TARGET_BUILD_DIR}/${PLUGINS_FOLDER_PATH}\"\n/usr/bin/ditto \"$mirror_source\" \"$mirror_destination\"\n";
 		};
 		F36B1CEB2AD83DDC00CB74D5 /* Compile Kotlin Framework */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -575,6 +578,7 @@
 				78518733076F821AF7FC09CD /* MirrorWire.swift in Sources */,
 				3F4EA124467E70D5FC3EA347 /* MirrorFloatingPreview.swift in Sources */,
 				2E61DBC8724654E72E468434 /* DlnaReceiverDemand.swift in Sources */,
+				12E95FA15EE7B60708069BDB /* MirrorLayerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -885,9 +889,6 @@
 				ENABLE_PREVIEWS = YES;
 				EXCLUDED_SOURCE_FILE_NAMES = (
 					"$(inherited)",
-					MirrorWire.swift,
-					MirrorReceiver.swift,
-					MirrorRenderer.swift,
 					MirrorLabView.swift,
 					MirrorFloatingPreview.swift,
 				);

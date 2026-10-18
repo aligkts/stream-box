@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 PHASE = subprocess.check_output([
-    'ruby', '-e', 'require "xcodeproj"; p=Xcodeproj::Project.open("iosApp/iosApp.xcodeproj"); t=p.targets.find{|x| x.name=="iosApp"}; puts t.shell_script_build_phases.find{|x| x.name=="Embed Debug mirroring prototype"}.shell_script'
+    'ruby', '-e', 'require "xcodeproj"; p=Xcodeproj::Project.open("iosApp/iosApp.xcodeproj"); t=p.targets.find{|x| x.name=="iosApp"}; puts t.shell_script_build_phases.find{|x| x.name=="Embed screen mirroring extension"}.shell_script'
 ], text=True)
 
 class MirrorPackagingTest(unittest.TestCase):
@@ -37,14 +37,16 @@ class MirrorPackagingTest(unittest.TestCase):
         self.assertEqual('broadcast test product', (target / 'marker').read_text())
         self.assertTrue((widget / 'marker').exists())
 
-    def test_release_removes_old_capture_but_preserves_widget(self):
+    def test_release_embeds_the_built_extension_and_keeps_widget(self):
         result, target, widget = self.run_phase('Release')
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertFalse(target.exists())
+        self.assertEqual('broadcast test product', (target / 'marker').read_text())
+        self.assertFalse((target / 'stale').exists())
         self.assertTrue((widget / 'marker').exists())
 
-    def test_missing_debug_extension_cannot_report_success(self):
-        result, _, _ = self.run_phase('Debug', missing=True)
-        self.assertNotEqual(0, result.returncode)
+    def test_missing_extension_fails_in_every_configuration(self):
+        for config in ('Debug', 'Release'):
+            result, _, _ = self.run_phase(config, missing=True)
+            self.assertNotEqual(0, result.returncode, config)
 
 if __name__ == '__main__': unittest.main()

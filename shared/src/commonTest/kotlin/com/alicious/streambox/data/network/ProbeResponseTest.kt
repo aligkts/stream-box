@@ -34,4 +34,24 @@ class ProbeResponseTest {
     @Test fun defaultProbeDerivesFromCheck() = runTest {
         assertEquals(ProbeOutcome.NotCheckable, StreamProbe { _, _ -> null }.probe("rtmp://x", null))
     }
+
+    @Test fun legacyCheckIgnoresLimitPhrases() {
+        assertEquals(true, legacyCheckResult(200, true, "#EXTM3U\n# connection limit max connections"))
+        assertEquals(true, legacyCheckResult(200, false, null))
+        assertEquals(true, legacyCheckResult(206, false, "max connections"))
+    }
+
+    @Test fun legacyCheckKeepsOldRules() {
+        assertEquals(false, legacyCheckResult(403, false, null))
+        assertEquals(false, legacyCheckResult(200, true, "<html>"))
+        assertEquals(false, legacyCheckResult(200, true, null))
+        assertEquals(true, legacyCheckResult(200, true, "\uFEFF #EXTM3U\n"))
+    }
+
+    @Test fun bodyReadCondition() {
+        assertEquals(true, shouldReadBody(500, "video/mp2t", false))
+        assertEquals(true, shouldReadBody(200, "text/plain", false))
+        assertEquals(true, shouldReadBody(200, null, true))
+        assertEquals(false, shouldReadBody(200, "video/mp2t", false))
+    }
 }

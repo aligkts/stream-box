@@ -146,12 +146,20 @@ and mute. When exhausted it exposes the error. Retry starts again with the prima
 reported errors, not to an arbitrary buffering timeout.
 
 After the manual list, `AutoBackupCandidates` appends up to 3 automatic candidates: other channels in
-the same playlist with the same normalized name (case, diacritics, HD/FHD/UHD/4K/SD and bracket
-suffixes folded). It skips the channel itself, hidden (failed health check) channels and URLs already
-in the list. They are ordinary candidates for `nextRecoveryStep`, so the engine-switch policy runs per
-candidate. An error from a candidate is held while later candidates remain and is exposed only when
-the list is exhausted. URLs are never logged or sent to analytics. A switch request invalidates old candidates
-before repository suspension; pause and the sleep timer suppress automatic fallback.
+the same playlist with the same normalized name. Case, diacritics and trailing HD/FHD/UHD/4K/SD are
+folded; a trailing (..) or [..] group is folded only when it is a quality or backup tag (HD, FHD, UHD,
+4K, SD, HEVC, H265, backup, yedek, alt, or a resolution like 1080p), so regional variants such as
+(FR) and (TR) stay apart. It skips the channel itself, hidden (failed health check) channels and URLs
+already in the list. They are ordinary candidates for `nextRecoveryStep`, so the engine-switch policy
+runs per candidate.
+
+The automatic candidates are looked up after the media is loaded. An error that has run out of
+candidates while that same-name lookup is still running is held and shown as Buffering; when the
+lookup finishes, playback advances to the first appended candidate, or the error is shown if none was
+added.
+
+URLs are never logged or sent to analytics. A switch request invalidates old candidates before
+repository suspension; pause and the sleep timer suppress automatic fallback.
 
 The phone player’s Car mode is a Compose audio control screen with large buttons and a landscape
 request. It attaches no video surface, disables phone PiP, and restores the prior orientation lock
@@ -317,8 +325,11 @@ While a car is connected, `CarLiveActivity` (iOS 16.2+) mirrors `CarPlayback` in
 Dynamic Island by the `StreamBoxLiveActivity` widget extension. It ends when playback goes idle or the
 car disconnects. On iOS 17+ the activity has play/pause and stop buttons, implemented as
 `LiveActivityIntent`s that call the shared `PlaybackSession` through a handler registered by the app.
-On iOS 16.2-16.x the activity stays display only (extension deployment target remains 16.2). Verified:
-unit tests and simulator builds; the button taps themselves and a physical iPhone were not.
+Stop ends every StreamBox activity immediately; play/pause with nothing loaded (a card left over from
+an earlier process) ends them too; and at launch, with no car scene connected, leftover cards are
+ended. On iOS 16.2-16.x the activity stays display only (extension deployment target remains 16.2).
+Verified: `setPlaying` is unit-tested; the intents, the stale-card handling and the UI are
+build-verified only. The button taps themselves and a physical iPhone were not tested.
 
 ### Channel health (Phase 8d)
 
@@ -327,10 +338,16 @@ unit tests and simulator builds; the button taps themselves and a physical iPhon
 4 at a time). M3U behaviour is unchanged. Xtream playlists are skipped by default because every
 probe counts against the account's connection limit; a per-playlist opt-in (`XtreamHealthOptIn`,
 switch on the channels screen) runs one probe at a time, only while nothing is playing, and cancels
-when playback starts. `StreamProbe.probe()` returns a `ProbeOutcome`; a `ConnectionLimit` outcome
-(HTTP 401/403/429/509, or a response body with connection-limit phrases such as "max connections")
-stops the pass without marking any channel. Unit-tested only; no real Xtream account was used. Results live in `channel_health` (schema v3) and are refreshed after 6 h; a
-channel that plays is marked available. Nothing is stored until some channel in the run answers,
+when playback starts. "Playing" begins the moment a play request is made (`PlaybackSession.busy`),
+before the player sends its first request.
+
+`StreamProbe.probe()` returns a `ProbeOutcome`; a `ConnectionLimit` outcome (HTTP 401/403/429/509, or
+a response body with connection-limit phrases such as "max connections") stops the pass without
+marking any channel. The probe logic is unit-tested; no real Xtream account was used, and
+cancel-on-playback with a 1-connection account is not verified.
+
+Results live in `channel_health` (schema v3) and are refreshed after 6 h; a channel that plays is
+marked available. Nothing is stored until some channel in the run answers,
 and a batch where nothing answers is only stored if an earlier good channel still answers, so an
 offline phone never hides everything. `ChannelHealthMonitor` starts runs (app start, car start,
 opening a playlist, refresh, switching the setting on). The channels screen and `CarCatalog` hide

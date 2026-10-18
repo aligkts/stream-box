@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.alicious.streambox.dlna.CastQuota
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.platform.CastReceiverControl
+import com.alicious.streambox.platform.ScreenMirrorControl
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -52,6 +53,18 @@ class CastViewModel(
         CastReceiverControl.status.map { quota.remainingFreeCasts() },
     ) { connected, raw, left -> castUiState(connected, raw, left) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CastUiState())
+
+    val mirrorPhase: StateFlow<ScreenMirrorPhase> = combine(
+        session.carConnectedState,
+        ScreenMirrorControl.status,
+    ) { connected, raw -> screenMirrorPhase(connected, raw) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScreenMirrorPhase.UNAVAILABLE)
+
+    val mirrorSupported: Boolean get() = ScreenMirrorControl.isSupported
+
+    fun stopMirroring() {
+        ScreenMirrorControl.stop?.invoke()
+    }
 
     fun startReceiver() {
         CastReceiverControl.start?.invoke()

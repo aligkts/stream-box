@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +39,21 @@ import com.alicious.streambox.dlna.CastQuota
 import com.alicious.streambox.presentation.theme.StreamBoxColors
 import com.alicious.streambox.resources.Res
 import com.alicious.streambox.resources.cast_apps_body
+import com.alicious.streambox.resources.guide_dlna
+import com.alicious.streambox.resources.guide_mirror
+import com.alicious.streambox.resources.guide_protected
+import com.alicious.streambox.resources.guides_title
+import com.alicious.streambox.resources.mirror_active_title
+import com.alicious.streambox.resources.mirror_blocked_title
+import com.alicious.streambox.resources.mirror_failed_title
+import com.alicious.streambox.resources.mirror_idle_title
+import com.alicious.streambox.resources.mirror_no_picture_title
+import com.alicious.streambox.resources.mirror_paused_title
+import com.alicious.streambox.resources.mirror_privacy_note
+import com.alicious.streambox.resources.mirror_protected_note
+import com.alicious.streambox.resources.mirror_stop
+import com.alicious.streambox.resources.mirror_title
+import com.alicious.streambox.resources.mirror_waiting_title
 import com.alicious.streambox.resources.cast_apps_title
 import com.alicious.streambox.resources.cast_failed_body
 import com.alicious.streambox.resources.cast_failed_title
@@ -63,6 +79,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun CastScreen(viewModel: CastViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val carConnected by viewModel.carConnected.collectAsStateWithLifecycle()
+    val mirrorPhase by viewModel.mirrorPhase.collectAsStateWithLifecycle()
 
     // Receive only while a car is connected and this screen is up.
     DisposableEffect(carConnected) {
@@ -106,7 +123,80 @@ fun CastScreen(viewModel: CastViewModel = koinViewModel()) {
         Body(stringResource(Res.string.cast_apps_body))
         Spacer(modifier = Modifier.height(10.dp))
         Body(stringResource(Res.string.cast_network_note))
+        if (viewModel.mirrorSupported) {
+            MirrorSection(mirrorPhase, onStop = viewModel::stopMirroring)
+        }
         Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun MirrorSection(phase: ScreenMirrorPhase, onStop: () -> Unit) {
+    Spacer(modifier = Modifier.height(24.dp))
+    SectionTitle(stringResource(Res.string.mirror_title))
+    val title = when (phase) {
+        ScreenMirrorPhase.UNAVAILABLE -> stringResource(Res.string.mirror_title)
+        ScreenMirrorPhase.IDLE -> stringResource(Res.string.mirror_idle_title)
+        ScreenMirrorPhase.WAITING -> stringResource(Res.string.mirror_waiting_title)
+        ScreenMirrorPhase.NO_PICTURE -> stringResource(Res.string.mirror_no_picture_title)
+        ScreenMirrorPhase.MIRRORING -> stringResource(Res.string.mirror_active_title)
+        ScreenMirrorPhase.BLOCKED -> stringResource(Res.string.mirror_blocked_title)
+        ScreenMirrorPhase.PAUSED -> stringResource(Res.string.mirror_paused_title)
+        ScreenMirrorPhase.FAILED -> stringResource(Res.string.mirror_failed_title)
+    }
+    val icon = when (phase) {
+        ScreenMirrorPhase.UNAVAILABLE -> Icons.Filled.DirectionsCar
+        ScreenMirrorPhase.FAILED -> Icons.Filled.ErrorOutline
+        ScreenMirrorPhase.MIRRORING, ScreenMirrorPhase.BLOCKED -> Icons.Filled.CastConnected
+        else -> Icons.Filled.Cast
+    }
+    StatusRow(
+        icon = icon,
+        title = title,
+        body = mirrorPhaseBody(phase)?.let { stringResource(it) },
+        active = phase == ScreenMirrorPhase.MIRRORING,
+    )
+    if (phase == ScreenMirrorPhase.IDLE || phase == ScreenMirrorPhase.WAITING) {
+        Spacer(modifier = Modifier.height(10.dp))
+        ScreenBroadcastButton()
+    }
+    when (phase) {
+        ScreenMirrorPhase.WAITING, ScreenMirrorPhase.NO_PICTURE, ScreenMirrorPhase.MIRRORING,
+        ScreenMirrorPhase.BLOCKED, ScreenMirrorPhase.PAUSED -> TextButton(onClick = onStop) {
+            Text(stringResource(Res.string.mirror_stop), color = StreamBoxColors.Teal)
+        }
+        else -> Unit
+    }
+    Spacer(modifier = Modifier.height(10.dp))
+    Body(stringResource(Res.string.mirror_privacy_note))
+    Spacer(modifier = Modifier.height(6.dp))
+    Body(stringResource(Res.string.mirror_protected_note))
+
+    Spacer(modifier = Modifier.height(20.dp))
+    SectionTitle(stringResource(Res.string.guides_title))
+    senderAppGuides.forEach { guide ->
+        val method = when (guide.method) {
+            GuideMethod.MIRROR -> stringResource(Res.string.guide_mirror)
+            GuideMethod.DLNA_CAST -> stringResource(Res.string.guide_dlna)
+            GuideMethod.PROTECTED -> stringResource(Res.string.guide_protected)
+        }
+        Row(
+            modifier = Modifier.padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = guide.app,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = StreamBoxColors.Text,
+            )
+            Text(
+                text = method,
+                style = MaterialTheme.typography.bodyMedium,
+                color = StreamBoxColors.Sub,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

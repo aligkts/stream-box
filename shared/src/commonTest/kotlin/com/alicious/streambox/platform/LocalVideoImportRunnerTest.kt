@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LocalVideoImportRunnerTest {
@@ -37,6 +38,20 @@ class LocalVideoImportRunnerTest {
         assertEquals("u1.webm", localVideoFileName("u1", "clip", "webm"))
         assertEquals("u1.mp4", localVideoFileName("u1", "x.mp4/evil", "../x"))
         assertFalse(localVideoFileName("u1", "a/b.c/d", null).contains('/'))
+    }
+
+    @Test fun pickedTitleFallsBackToDateForBareNumbers() {
+        val date = "2026-10-18 09:05"
+        // The Photo Picker reports the media id ("20") as the display name.
+        assertEquals("Video 2026-10-18 09:05", pickedVideoTitle("20", date))
+        assertEquals("Video 2026-10-18 09:05", pickedVideoTitle("20.mp4", date))
+        assertEquals("Video 2026-10-18 09:05", pickedVideoTitle(null, date))
+        assertEquals("Video 2026-10-18 09:05", pickedVideoTitle("  ", date))
+        assertEquals("Video 2026-10-18 09:05", pickedVideoTitle(".mp4", date))
+        assertEquals("Holiday", pickedVideoTitle("Holiday.MP4", date))
+        assertEquals("VID_20261018", pickedVideoTitle("VID_20261018.mp4", date))
+        assertEquals("20 seconds", pickedVideoTitle("20 seconds.mov", date))
+        assertTrue(isPlaceholderVideoName("0042.mkv")); assertFalse(isPlaceholderVideoName("clip1"))
     }
 
     @Test fun emptySelection_reportsIdleAndAddsNothing() = runTest {

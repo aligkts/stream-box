@@ -3,6 +3,7 @@ package com.alicious.streambox.platform
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import com.alicious.streambox.domain.model.LocalVideo
@@ -15,6 +16,9 @@ import kotlinx.coroutines.ensureActive
 import org.koin.mp.KoinPlatform
 import java.io.File
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 object LocalVideoAndroidBridge {
@@ -78,13 +82,34 @@ object LocalVideoAndroidBridge {
             }
             currentCoroutineContext().ensureActive()
             if (!part.renameTo(final)) throw IOException("Rename failed")
-            return ImportedVideo(localVideoTitle(displayName), fileName, durationMillis(final), final.length())
+            val title = if (isPlaceholderVideoName(displayName)) {
+                pickedVideoTitle(displayName, dateLabel(capturedAtMillis(context, uri)))
+            } else {
+                localVideoTitle(displayName)
+            }
+            return ImportedVideo(title, fileName, durationMillis(final), final.length())
         } catch (t: Throwable) {
             part.delete()
             final.delete()
             throw t
         }
     }
+
+    /** DATE_TAKEN (ms), else DATE_ADDED (s), else now. Each column is optional: not every provider has it. */
+    private fun capturedAtMillis(context: Context, uri: Uri): Long {
+        fun column(name: String): Long? = runCatching {
+            context.contentResolver.query(uri, arrayOf(name), null, null, null)?.use { c ->
+                val idx = c.getColumnIndex(name)
+                if (c.moveToFirst() && idx >= 0 && !c.isNull(idx)) c.getLong(idx) else null
+            }
+        }.getOrNull()?.takeIf { it > 0 }
+        return column(MediaStore.MediaColumns.DATE_TAKEN)
+            ?: column(MediaStore.MediaColumns.DATE_ADDED)?.let { it * 1000 }
+            ?: System.currentTimeMillis()
+    }
+
+    private fun dateLabel(millis: Long): String =
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(millis))
 
     private fun durationMillis(file: File): Long {
         val retriever = MediaMetadataRetriever()

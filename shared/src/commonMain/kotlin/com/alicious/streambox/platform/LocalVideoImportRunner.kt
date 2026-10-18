@@ -84,3 +84,17 @@ class LocalVideoImportRunner(
         }
     }
 }
+
+/**
+ * True when a picked file has no real name: blank, or only digits once the extension is dropped
+ * (the Android Photo Picker reports the media id, such as "20", as the display name).
+ */
+fun isPlaceholderVideoName(displayName: String?): Boolean {
+    val name = displayName?.trim().orEmpty()
+    val stripped = (if (extensionOf(name) != null) name.substringBeforeLast('.') else name).trim()
+    return stripped.all { it in '0'..'9' }
+}
+
+/** [localVideoTitle], except a placeholder name becomes "Video <dateLabel>" (dateLabel is yyyy-MM-dd HH:mm). */
+fun pickedVideoTitle(displayName: String?, dateLabel: String): String =
+    if (isPlaceholderVideoName(displayName)) "Video $dateLabel" else localVideoTitle(displayName)

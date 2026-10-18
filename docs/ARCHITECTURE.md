@@ -306,8 +306,8 @@ without CarPlay. Android has no receiver and hides the tab (P1.8 keeps it iOS-on
 `LocalVideoImporter` (Swift) opens Files (`UIDocumentPicker`, as copy) or Photos (`PHPicker`, no
 library permission) and copies each video into Application Support/Videos, excluded from backup;
 `LocalVideoBridge` registers it in `local_video` (schema v4) by file name, because the container path
-changes between installs. `LocalVideoFiles` (expect/actual) resolves names to file URLs. `PlaybackSession.playLocalVideo` plays them as external media with a
-`localVideoId`: no cast quota or cast analytics, resume from the saved spot once the item is ready
+changes between installs. `LocalVideoFiles` (expect/actual) resolves names to file URLs.
+`PlaybackSession.playLocalVideo` plays them as external media with a `localVideoId`: no cast quota or cast analytics, resume from the saved spot once the item is ready
 (`resumeFrom` restarts nearly finished videos), and the position is saved every 5 s and whenever
 something else is loaded or playback stops. Home › My videos now opens the same native player on
 the phone without a car, with title, finite-duration progress/seek and mini-player navigation. A
@@ -321,11 +321,15 @@ Android (P1.8): `MainActivity` registers `OpenMultipleDocuments` (Files) and `Pi
 (video only) launchers, so no media permission is needed. Results go to `LocalVideoAndroidBridge`,
 which hands them to the shared `LocalVideoImportRunner` (copy on the IO dispatcher, one item at a
 time, `ImportStatus` reported on the caller scope) and copies each video through a `.part` file into
-`filesDir/Videos/<uuid>.<ext>`, excluded from backup. `AndroidStreamPlayer` uses `DefaultDataSource`
-so ExoPlayer opens `file://` as well as HTTP. The picker and scan hooks are installed per owning
+`filesDir/Videos/<uuid>.<ext>`, excluded from backup. A Photo Picker item whose display name is only
+digits (the media id) is titled "Video <date taken>" (`pickedVideoTitle`). `AndroidStreamPlayer` uses
+`DefaultDataSource` so ExoPlayer opens `file://` as well as HTTP; because that source also reads
+`content://` and `asset://`, `streamSchemeErrorKind` limits channels and casts to http(s) and allows
+`file://` only for a file directly inside `filesDir/Videos`. The picker and scan hooks are installed per owning
 Activity (`AndroidPlatformHooks.install`) and cleared in `onDestroy` only if that Activity is still the
-owner. QR scanning runs in `QrScanActivity` (CameraX + bundled ML Kit, no Play services needed);
-the result returns through `QrScanRelay` and is never logged. The Cast tab stays iOS-only.
+owner. QR scanning runs in `QrScanActivity` (CameraX + bundled ML Kit; no Play services runtime
+dependency by design; not verified on a device without Play services). It shows "Camera unavailable"
+when no camera can be bound and re-checks a denied permission on resume. The result returns through `QrScanRelay` and is never logged. The Cast tab stays iOS-only.
 
 ### Live Activity (Phase 8d)
 

@@ -135,4 +135,15 @@ class LocalVideoPlaybackTest {
         } finally { kotlinx.coroutines.Dispatchers.resetMain() }
     }
 
+
+    @Test
+    fun endedLocalVideo_playRestartsFromZero() = runTest {
+        val session = session()
+        session.playLocalVideo("v1", PlaybackSurface.PHONE)
+        player.play(); runCurrent()
+        player.duration = 600_000; player.position = 600_000; player.end(); runCurrent()
+        assertTrue(session.isLocalVideoFinished())
+        session.resume()
+        assertEquals(0L, player.seeks.last())
+    }
 }

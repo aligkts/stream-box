@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Where imported videos are stored. Only iOS keeps them (they are for the car screen). */
+/** Where imported videos are stored. */
 expect object LocalVideoFiles {
     val isSupported: Boolean
 
@@ -17,7 +17,7 @@ expect object LocalVideoFiles {
 enum class ImportStatus { IDLE, IMPORTING, FAILED }
 
 /**
- * Lets the phone Videos screen open the system pickers. The iOS app assigns [pickFromFiles] and
+ * Lets the phone Videos screen open the system pickers. The platform app assigns [pickFromFiles] and
  * [pickFromPhotos]; the copy into app storage happens there and reports back through [report].
  */
 object LocalVideoImport {

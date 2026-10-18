@@ -43,6 +43,8 @@ class FakeStreamPlayer : StreamPlayer {
 
     var position = 0L
     val seeks = mutableListOf<Long>()
+    var duration: Long? = null
+    override fun durationMillis(): Long? = duration
     override fun positionMillis(): Long = position
     override fun seekTo(millis: Long) { seeks += millis; position = millis }
     override fun release() {
@@ -54,6 +56,8 @@ class FakeStreamPlayer : StreamPlayer {
     override var pictureInPictureActive = false
 
     /** Reports a classified playback failure, as a native or compatibility backend would. */
+    fun end() { mutableState.value = PlaybackState.Ended }
+
     fun fail(kind: PlaybackErrorKind) { mutableState.value = PlaybackState.Error("x", kind) }
 }
 

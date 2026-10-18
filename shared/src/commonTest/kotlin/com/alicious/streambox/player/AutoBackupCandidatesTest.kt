@@ -18,6 +18,21 @@ class AutoBackupCandidatesTest {
         assertEquals("hdtv", normalizedChannelName("HDTV")) // token, not substring
     }
 
+    @Test fun foldsOnlyQualityOrBackupBracketGroups() {
+        assertEquals("trt 1", normalizedChannelName("TRT 1 (HD)"))
+        assertEquals("trt 1", normalizedChannelName("TRT 1 [1080p]"))
+        assertEquals("trt 1", normalizedChannelName("TRT 1 (720P) [Yedek]"))
+        assertEquals("trt 1", normalizedChannelName("TRT 1 [h265] (alt)"))
+        assertEquals("bein sports 1 (fr)", normalizedChannelName("beIN Sports 1 (FR) HD"))
+        assertEquals("fox (2)", normalizedChannelName("Fox (2)"))
+    }
+
+    @Test fun regionalVariants_doNotBackEachOtherUp() {
+        val c = ch("a", "beIN Sports 1 (FR)")
+        val list = listOf(c, ch("b", "beIN Sports 1 (TR)"), ch("d", "beIN Sports 1 (FR) [FHD]"))
+        assertEquals(listOf(url("d")), autoBackupCandidates(c, list, emptySet(), setOf(c.streamUrl)))
+    }
+
     @Test fun emptyNormalizedName_hasNoCandidates() {
         val c = ch("a", "HD"); val other = ch("b", "[4K]")
         assertEquals(emptyList(), autoBackupCandidates(c, listOf(c, other), emptySet(), setOf(c.streamUrl)))
@@ -25,8 +40,8 @@ class AutoBackupCandidatesTest {
 
     @Test fun picksSamePlaylistSameNameAtMostThreeInOrder() {
         val c = ch("a", "Fox HD")
-        val list = listOf(c, ch("b", "FOX"), ch("x", "Fox", playlistId = "p2"), ch("d", "Fox SD"), ch("e", "fox (2)"), ch("f", "Fox FHD"), ch("g", "Fox News"))
-        assertEquals(listOf(url("b"), url("d"), url("e")), autoBackupCandidates(c, list, emptySet(), setOf(c.streamUrl)))
+        val list = listOf(c, ch("b", "FOX"), ch("x", "Fox", playlistId = "p2"), ch("d", "Fox SD"), ch("e", "fox (2)"), ch("f", "Fox FHD"), ch("g", "Fox News"), ch("h", "Fox (HD)"))
+        assertEquals(listOf(url("b"), url("d"), url("f")), autoBackupCandidates(c, list, emptySet(), setOf(c.streamUrl)))
     }
 
     @Test fun skipsHiddenChannels() {

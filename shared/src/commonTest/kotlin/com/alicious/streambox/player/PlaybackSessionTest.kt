@@ -6,6 +6,12 @@ import com.alicious.streambox.domain.model.Playlist
 import com.alicious.streambox.domain.model.SourceType
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import com.alicious.streambox.domain.repository.ChannelHealthRepository
+import com.alicious.streambox.fakes.FakeChannelHealthRepository
 import com.alicious.streambox.fakes.FakePlaylistRepository
 import com.alicious.streambox.fakes.FakeSettingsRepository
 import com.alicious.streambox.fakes.FakeStreamPlayer
@@ -38,23 +44,40 @@ class PlaybackSessionTest {
         channels = listOf(
             channel("a"), channel("b"), channel("c"),
             channel("z", playlistId = "p2"),
+            channel("a2", name = "A HD"), channel("a3", name = "a"),
+            channel("zz", name = "A", playlistId = "p2"),
         ),
     )
     private val settings = FakeSettingsRepository(defaultUserAgent = "SettingsUA")
     private val analytics = RecordingAnalytics()
     private val queue = listOf("a", "b", "c")
 
-    private fun channel(id: String, playlistId: String = "p1") = Channel(
-        id = id, playlistId = playlistId, name = id, streamUrl = "https://example.test/$id.m3u8",
+    private val health = FakeChannelHealthRepository()
+
+    private fun channel(id: String, playlistId: String = "p1", name: String = id) = Channel(
+        id = id, playlistId = playlistId, name = name, streamUrl = "https://example.test/$id.m3u8",
     )
 
-    private fun TestScope.session(source: PlaylistRepository = repository) = PlaybackSession(
-        createPlayer = { FakeStreamPlayer().also { players += it } },
+    private fun TestScope.testScope() = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+
+    private fun TestScope.session(
+        source: PlaylistRepository = repository,
+        health: ChannelHealthRepository? = null,
+        createPlayer: () -> StreamPlayer = { FakeStreamPlayer().also { players += it } },
+    ) = PlaybackSession(
+        createPlayer = createPlayer,
         repository = source,
         settingsRepository = settings,
         analytics = analytics,
-        scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+        scope = testScope(),
+        health = health,
     )
+
+    /** Observing channels waits for [gate]: the automatic-candidate lookup is still pending until it opens. */
+    private fun gated(gate: CompletableDeferred<Unit>) = object : PlaylistRepository by repository {
+        override fun observeChannels(playlistId: String, categoryId: String?, query: String?): Flow<List<Channel>> =
+            flow { gate.await(); emitAll(repository.observeChannels(playlistId, categoryId, query)) }
+    }
 
     private val player get() = players.last()
 
@@ -157,8 +180,8 @@ class PlaybackSessionTest {
     @Test
     fun playError_isTrackedOnceAndNeverCarriesUrl() = runTest {
         val session = session()
-        session.play("a", queue, PlaybackSurface.PHONE)
-        player.mutableState.value = PlaybackState.Error("boom https://example.test/a.m3u8")
+        session.play("b", queue, PlaybackSurface.PHONE)
+        player.mutableState.value = PlaybackState.Error("boom https://example.test/b.m3u8")
         val failed = analytics.events.filter { it.first == AnalyticsEvents.CHANNEL_PLAY_FAILED }
         assertEquals(1, failed.size)
         assertTrue(analytics.events.none { (_, params) -> params.values.any { "example.test" in it } })
@@ -303,19 +326,19 @@ class PlaybackSessionTest {
     }
     @Test
     fun failedChannel_triesSavedBackupWithoutChangingChannel() = runTest {
-        settings.setValue("channel_backup_urls:a", "https://backup.test/one.m3u8\nhttps://backup.test/two.m3u8")
+        settings.setValue("channel_backup_urls:b", "https://backup.test/one.m3u8\nhttps://backup.test/two.m3u8")
         val session = session()
-        session.play("a", queue, PlaybackSurface.PHONE)
+        session.play("b", queue, PlaybackSurface.PHONE)
         player.mutableState.value = PlaybackState.Error("unavailable")
         assertEquals("https://backup.test/one.m3u8", player.mediaCalls.last().first)
-        assertEquals("a", session.current.value?.id)
+        assertEquals("b", session.current.value?.id)
         player.mutableState.value = PlaybackState.Error("unavailable")
         assertEquals("https://backup.test/two.m3u8", player.mediaCalls.last().first)
         player.mutableState.value = PlaybackState.Error("unavailable")
         assertEquals(3, player.mediaCalls.size)
         assertTrue(session.state.value is PlaybackState.Error)
         session.retry()
-        assertEquals("https://example.test/a.m3u8", player.mediaCalls.last().first)
+        assertEquals("https://example.test/b.m3u8", player.mediaCalls.last().first)
     }
 
     @Test
@@ -405,6 +428,143 @@ class PlaybackSessionTest {
         player.mutableState.value = PlaybackState.Error("failure")
         assertEquals("https://backup.test/one.m3u8", player.mediaCalls.last().first)
         assertTrue(player.isMuted())
+    }
+
+    @Test
+    fun afterManualBackups_triesSameNameChannelsInSamePlaylistOnly() = runTest {
+        settings.setValue("channel_backup_urls:a", "https://backup.test/one.m3u8")
+        val session = session()
+        session.play("a", queue, PlaybackSurface.PHONE)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals("https://backup.test/one.m3u8", player.mediaCalls.last().first)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals("https://example.test/a2.m3u8", player.mediaCalls.last().first)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals("https://example.test/a3.m3u8", player.mediaCalls.last().first)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals(4, player.mediaCalls.size) // never zz (p2)
+        assertTrue(session.state.value is PlaybackState.Error)
+        assertEquals("a", session.current.value?.id)
+        assertEquals(1, analytics.events.count { it.first == AnalyticsEvents.CHANNEL_PLAY_FAILED })
+        assertTrue(analytics.events.none { (_, params) -> params.values.any { "example.test" in it || "backup.test" in it } })
+    }
+
+    @Test
+    fun hiddenSameNameChannel_isSkipped() = runTest {
+        health.record(mapOf("a2" to false), 0)
+        val session = session(health = health)
+        session.play("a", queue, PlaybackSurface.PHONE)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals("https://example.test/a3.m3u8", player.mediaCalls.last().first)
+    }
+
+    @Test
+    fun fastErrorBeforeLookup_stillTriesAutomaticCandidate() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val session = session(source = gated(gate))
+        session.play("a", queue, PlaybackSurface.PHONE)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals(PlaybackState.Buffering, session.state.value)
+        assertEquals(1, player.mediaCalls.size)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals("https://example.test/a2.m3u8", player.mediaCalls.last().first)
+        assertEquals("a", session.current.value?.id)
+    }
+
+    @Test
+    fun heldError_withNoAutomaticCandidate_isShownAndTrackedOnce() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val session = session(source = gated(gate))
+        session.play("b", queue, PlaybackSurface.PHONE)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertEquals(PlaybackState.Buffering, session.state.value)
+        assertTrue(analytics.events.none { it.first == AnalyticsEvents.CHANNEL_PLAY_FAILED })
+        gate.complete(Unit)
+        runCurrent()
+        assertTrue(session.state.value is PlaybackState.Error)
+        assertEquals(1, player.mediaCalls.size)
+        assertEquals(1, analytics.events.count { it.first == AnalyticsEvents.CHANNEL_PLAY_FAILED })
+    }
+
+    @Test
+    fun codecErrorOnAutomaticCandidate_triesCompatibilityOnceThenNext() = runTest {
+        val natives = mutableListOf<FakeStreamPlayer>()
+        val compats = mutableListOf<FakeStreamPlayer>()
+        val wrapper = SwitchingStreamPlayer(
+            { FakeStreamPlayer().also { natives += it } },
+            { FakeStreamPlayer().also { compats += it } },
+            testScope(),
+        )
+        val session = session(createPlayer = { wrapper })
+        session.play("a", queue, PlaybackSurface.PHONE)
+        repeat(10) {
+            val current = if (wrapper.usingCompatibilityEngine) compats.last() else natives.last()
+            if (session.state.value !is PlaybackState.Error) current.fail(PlaybackErrorKind.Codec)
+        }
+        assertEquals(
+            listOf("a", "a", "a2", "a2", "a3", "a3").map { "https://example.test/$it.m3u8" },
+            natives.zip(compats).flatMap { (n, c) -> n.mediaCalls + c.mediaCalls }.map { it.first },
+        )
+        assertTrue(session.state.value is PlaybackState.Error)
+        assertEquals(3, analytics.events.count { it.first == AnalyticsEvents.PLAYBACK_ENGINE_AUTO_SWITCHED })
+        assertEquals(1, analytics.events.count { it.first == AnalyticsEvents.CHANNEL_PLAY_FAILED })
+    }
+
+    @Test
+    fun channelChangeDuringLookup_doesNotAppendOldCandidates() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val session = session(source = gated(gate))
+        session.play("a", queue, PlaybackSurface.PHONE)
+        session.next()
+        gate.complete(Unit)
+        runCurrent()
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        assertTrue(session.state.value is PlaybackState.Error)
+        assertEquals("b", session.current.value?.id)
+        assertTrue(player.mediaCalls.none { "a2" in it.first || "a3" in it.first })
+    }
+
+    @Test
+    fun heldErrorThenChannelChange_neverStartsOldAutomaticCandidate() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val session = session(source = gated(gate))
+        session.play("a", queue, PlaybackSurface.PHONE)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        session.next()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals("b", session.current.value?.id)
+        assertEquals("https://example.test/b.m3u8", player.mediaCalls.last().first)
+        assertTrue(player.mediaCalls.none { "a2" in it.first || "a3" in it.first })
+    }
+
+    @Test
+    fun stopWhileErrorHeld_staysIdle() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val session = session(source = gated(gate))
+        session.play("a", queue, PlaybackSurface.PHONE)
+        val first = player
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        session.stop()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(PlaybackState.Idle, session.state.value)
+        assertEquals(1, first.mediaCalls.size)
+        assertTrue(analytics.events.none { it.first == AnalyticsEvents.CHANNEL_PLAY_FAILED })
+    }
+
+    @Test
+    fun pauseWhileErrorHeld_doesNotStartAutomaticCandidate() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val session = session(source = gated(gate))
+        session.play("a", queue, PlaybackSurface.PHONE)
+        player.mutableState.value = PlaybackState.Error("unavailable")
+        session.pause()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, player.mediaCalls.size)
+        assertEquals(PlaybackState.Paused, session.state.value)
     }
 
 }

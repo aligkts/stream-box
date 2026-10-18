@@ -3,9 +3,11 @@ package com.alicious.streambox.player
 import com.alicious.streambox.analytics.Analytics
 import com.alicious.streambox.analytics.AnalyticsEvents
 import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -13,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -46,6 +49,8 @@ class PlaybackSession internal constructor(
     /** Resolves a stored video file name to a playable URL; null when the file is gone. */
     private val localVideoUrl: (String) -> String? = { null },
     private val positionSaveIntervalMillis: Long = 5_000,
+    /** Skips same-name channels whose last health check failed; null skips nothing. */
+    private val health: ChannelHealthRepository? = null,
 ) {
     constructor(
         playerFactory: StreamPlayerFactory,
@@ -55,7 +60,11 @@ class PlaybackSession internal constructor(
         scope: CoroutineScope,
         localVideos: LocalVideoRepository,
         localVideoUrl: (String) -> String?,
-    ) : this({ playerFactory.create() }, repository, settingsRepository, analytics, scope, localVideos, localVideoUrl)
+        health: ChannelHealthRepository,
+    ) : this(
+        { playerFactory.create() }, repository, settingsRepository, analytics, scope, localVideos, localVideoUrl,
+        health = health,
+    )
 
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -100,6 +109,12 @@ class PlaybackSession internal constructor(
     private val backupStreams = BackupStreams(settingsRepository)
     private var streamCandidates = emptyList<String>()
     private var candidateIndex = 0
+    /** Bumped whenever [streamCandidates] is reset, so a late automatic-candidate lookup cannot append to newer media. */
+    private var candidateGeneration = 0
+    /** True from a channel start until its automatic same-name candidates are appended. */
+    private var autoLookupPending = false
+    /** An error that ran out of candidates while [autoLookupPending]: resolved when the lookup finishes. */
+    private var heldError: PlaybackState.Error? = null
     /** The candidate on which the compatibility engine was already tried automatically. */
     private var autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
     /** False from a new play request until its media is handed to the player: errors of the old media are only shown. */
@@ -158,7 +173,7 @@ class PlaybackSession internal constructor(
         }
 
     fun play(channelId: String, queue: List<String>, surface: PlaybackSurface) {
-        streamCandidates = emptyList()
+        resetCandidates()
         recoveryArmed = false
         autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
         playbackRequested = true
@@ -179,14 +194,14 @@ class PlaybackSession internal constructor(
      * not added to recently watched. [onFirstPlaying] fires once, when it actually starts.
      */
     fun playExternal(title: String?, url: String, onFirstPlaying: () -> Unit = {}) {
-        streamCandidates = emptyList()
+        resetCandidates()
         recoveryArmed = false
         playbackRequested = true
         playJob?.cancel()
         playJob = scope.launch {
             stopBarrier?.await()
             leaveLocalVideo()
-            streamCandidates = emptyList()
+            resetCandidates()
             candidateIndex = 0
             autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
             queue = emptyList()
@@ -209,7 +224,7 @@ class PlaybackSession internal constructor(
 
     /** Plays one of the user's own videos, resuming where it was left. */
     fun playLocalVideo(id: String, surface: PlaybackSurface) {
-        streamCandidates = emptyList()
+        resetCandidates()
         recoveryArmed = false
         playbackRequested = true
         playJob?.cancel()
@@ -225,7 +240,7 @@ class PlaybackSession internal constructor(
                 return@launch
             }
             leaveLocalVideo()
-            streamCandidates = emptyList()
+            resetCandidates()
             candidateIndex = 0
             autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
             queue = emptyList()
@@ -310,7 +325,7 @@ class PlaybackSession internal constructor(
     fun stop() {
         playbackRequested = false
         setSleepTimer(null)
-        streamCandidates = emptyList()
+        resetCandidates()
         recoveryArmed = false
         val leaving = localVideoProgress()
         positionJob?.cancel()
@@ -345,7 +360,7 @@ class PlaybackSession internal constructor(
     private fun step(delta: Int) {
         val target = queue.getOrNull(index + delta) ?: return
         val targetIndex = index + delta
-        streamCandidates = emptyList()
+        resetCandidates()
         recoveryArmed = false
         playbackRequested = true
         playJob?.cancel()
@@ -358,7 +373,7 @@ class PlaybackSession internal constructor(
     }
 
     private suspend fun start(channel: Channel) {
-        streamCandidates = emptyList()
+        resetCandidates()
         leaveLocalVideo()
         resetTracking()
         _external.value = null
@@ -377,13 +392,62 @@ class PlaybackSession internal constructor(
         autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
         streamUserAgent = playlistUa ?: settingsUa
         recoveryArmed = true
+        // Armed before setMedia: an error reported synchronously on load must wait for the lookup too.
+        autoLookupPending = true
+        val generation = candidateGeneration
         active.setMedia(url = streamCandidates.first(), userAgent = streamUserAgent)
         if (keepMuted) active.setMuted(true)
         if (!playbackRequested) active.pause()
+        appendAutomaticCandidates(channel, generation)
+    }
+
+    /**
+     * After the media is loaded (no added start latency): same-name channels of the playlist go after the
+     * manual backups. Runs inside the play job, so a new play request or stop cancels it.
+     */
+    private suspend fun appendAutomaticCandidates(channel: Channel, generation: Int) {
+        val automatic = try {
+            val playlistChannels = repository.observeChannels(channel.playlistId).first()
+            val unavailable = health?.observeUnavailableIds()?.first().orEmpty()
+            autoBackupCandidates(channel, playlistChannels, unavailable, excludeUrls = streamCandidates.toSet())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList() // the lookup is best effort: manual backups still apply
+        }
+        if (generation != candidateGeneration || _current.value?.id != channel.id || !recoveryArmed) return
+        streamCandidates = streamCandidates + automatic
+        autoLookupPending = false
+        val held = heldError ?: return
+        heldError = null
+        val active = activePlayer ?: return
+        if (playbackRequested && candidateIndex + 1 < streamCandidates.size) startNextCandidate(active)
+        else show(held)
+    }
+
+    private fun resetCandidates() {
+        streamCandidates = emptyList()
+        candidateGeneration++
+        autoLookupPending = false
+        heldError = null
+    }
+
+    private fun startNextCandidate(active: StreamPlayer) {
+        candidateIndex++
+        _state.value = PlaybackState.Buffering
+        val muted = active.isMuted()
+        active.setMedia(streamCandidates[candidateIndex], streamUserAgent)
+        if (muted) active.setMuted(true)
     }
 
     private fun onPlayerState(state: PlaybackState) {
         if (state is PlaybackState.Error && recover(state)) return
+        // The player moved on (paused, recovered, released) while an error waited for the lookup.
+        heldError = null
+        show(state)
+    }
+
+    private fun show(state: PlaybackState) {
         _state.value = state
         if (_external.value != null) {
             onExternalState(state)
@@ -461,12 +525,17 @@ class PlaybackSession internal constructor(
             }
             step = nextRecoveryStep(input.copy(compatibilityAvailable = false))
         }
-        if (step != RecoveryStep.NextCandidate) return false
-        candidateIndex++
-        _state.value = PlaybackState.Buffering
-        val muted = active.isMuted()
-        active.setMedia(streamCandidates[candidateIndex], streamUserAgent)
-        if (muted) active.setMuted(true)
+        if (step != RecoveryStep.NextCandidate) {
+            // Out of candidates only because the same-name lookup has not finished: wait for it.
+            val waitsForLookup = media == RecoveryMedia.Channel && autoLookupPending &&
+                nextRecoveryStep(input.copy(compatibilityAvailable = false, candidateCount = candidateIndex + 2)) ==
+                RecoveryStep.NextCandidate
+            if (!waitsForLookup) return false
+            heldError = error
+            _state.value = PlaybackState.Buffering
+            return true
+        }
+        startNextCandidate(active)
         return true
     }
 

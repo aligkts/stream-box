@@ -16,7 +16,9 @@ export SDKROOT="$SDK"
 xcrun --sdk iphonesimulator swiftc -D DEBUG -swift-version 5 -parse-as-library -sdk "$SDK" -target arm64-apple-ios15.3-simulator \
   "$ROOT/iosApp/MirroringShared/MirrorWire.swift" "$ROOT/iosApp/StreamBoxBroadcast/SampleHandler.swift" \
   "$ROOT/iosApp/iosApp/Mirroring/MirrorReceiver.swift" "$ROOT/iosApp/iosApp/Mirroring/MirrorRenderer.swift" \
-  "$ROOT/iosApp/iosApp/Mirroring/MirrorFloatingPreview.swift" "$ROOT/tools/mirroring_phone_probe.swift" -module-cache-path "$BUILD/module-cache" -o "$APP/MirrorPhoneProbe"
+  "$ROOT/iosApp/iosApp/Mirroring/MirrorFloatingPreview.swift" "$ROOT/iosApp/iosApp/Mirroring/MirrorStatus.swift" \
+  "$ROOT/iosApp/iosApp/Mirroring/MirrorSession.swift" "$ROOT/iosApp/iosApp/Dlna/DlnaReceiverDemand.swift" \
+  "$ROOT/tools/mirroring_phone_probe.swift" -module-cache-path "$BUILD/module-cache" -o "$APP/MirrorPhoneProbe"
 python3 - <<'PYINFO'
 import os, plistlib
 from pathlib import Path

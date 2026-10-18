@@ -9,7 +9,6 @@ import UIKit
 struct MirrorLabView: View {
     @ObservedObject private var receiver = MirrorReceiver.shared
     @StateObject private var floating = MirrorFloatingPreview()
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @State private var carConnected = CarPlayBridge.shared.session.carConnected
     private let connectionCheck = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -77,12 +76,9 @@ struct MirrorLabView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("Done") { dismiss() } } }
         }
-        .onAppear { floating.configure() }
+        // App lifecycle (background clearing, foreground resume) comes from MirrorSession.
+        .onAppear { _ = MirrorSession.shared; floating.configure() }
         .onDisappear { floating.stop(); receiver.stop() }
-        .onChange(of: scenePhase) { phase in
-            if phase == .active { receiver.resumeFromBackground() }
-            else { receiver.clearForBackground() }
-        }
         .onReceive(connectionCheck) { _ in
             carConnected = CarPlayBridge.shared.session.carConnected
             if carConnected && !receiver.carSelected && receiver.running { floating.stop(); receiver.stop() }

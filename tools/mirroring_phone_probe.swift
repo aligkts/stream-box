@@ -23,6 +23,9 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
     private var rows: [[String: Any]] = []
     private let runID = CommandLine.arguments.dropFirst().first ?? UUID().uuidString
     private let receiver = MirrorReceiver.shared
+    private var session: MirrorSession { MirrorSession.shared }
+    private var demand = DlnaReceiverDemand()
+    private var demandSubscription: AnyCancellable?
     private var docs: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -188,6 +191,53 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
                 rows.append(["case": "sourceAudioInterruptionKeepsCapture", "passed": true])
                 guard AVAudioSession.sharedInstance().categoryOptions.contains(.mixWithOthers) else { finish("mirror audio session competes with source app"); return }
                 rows.append(["case": "sourceAudioMixing", "passed": true])
+                // Production session: the car is connected and the lab left captured audio on.
+                receiver.stop()
+                receiver.setCarConnection(true); receiver.setCarSceneActive(true); receiver.setCarVideoAllowed(true)
+                demand.owners = [.phoneScreen]
+                demandSubscription = receiver.$carSelected.sink { [weak self] in self?.demand.suspended = $0 }
+                receiver.start(); receiver.setAudioEnabled(true)
+                session.prepareForCar()
+                guard receiver.running, receiver.carSelected, !receiver.audioEnabled, !demand.shouldRun else { finish("prepareForCar did not take car ownership muted"); return }
+                transition("sessionListener")
+            }
+        case "sessionListener":
+            if receiver.status == "Waiting for broadcast", let endpoint = MirrorGroup.endpointURL(), FileManager.default.fileExists(atPath: endpoint.path) {
+                guard session.status == .waiting else { finish("armed session not waiting: \(session.status.rawValue)"); return }
+                handler = SampleHandler()
+                handler?.broadcastStarted(withSetupInfo: nil)
+                transition("sessionMedia")
+            } else if elapsed > 8 { finish("production session did not publish endpoint: \(receiver.status)") }
+        case "sessionMedia":
+            if now - lastSample >= 0.13 {
+                lastSample = now
+                if let video = videoSample(seconds: now - origin) { handler?.processSampleBuffer(video, with: .video) }
+            }
+            if let audio = audioSample(seconds: now - origin) { handler?.processSampleBuffer(audio, with: .audioApp) }
+            if receiver.carRenderer.hasVideo, session.status == .mirroring, elapsed > 1 {
+                for type in [AVAudioSession.InterruptionType.began, .ended] {
+                    NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil,
+                        userInfo: [AVAudioSessionInterruptionTypeKey: type.rawValue])
+                }
+                guard !receiver.audioEnabled, !receiver.renderer.audioOutputEnabled, !receiver.carRenderer.audioOutputEnabled else { finish("production session can play captured audio"); return }
+                rows.append(["case": "productionNeverPlaysCapturedAudio", "passed": true, "status": session.status.rawValue])
+                guard !demand.shouldRun else { finish("mirroring did not suspend DLNA"); return }
+                receiver.setCarConnection(false)
+                guard !receiver.running, !receiver.carRenderer.hasVideo, demand.shouldRun, session.status == .unavailable else { finish("car disconnect kept mirroring or lost DLNA demand"); return }
+                rows.append(["case": "disconnectStopsAndRestoresDlna", "passed": true])
+                handler?.broadcastFinished(); handler = nil
+                receiver.setCarConnection(true)
+                session.setArmingTimeoutForProbe(1)
+                session.prepareForCar()
+                guard receiver.running, receiver.carSelected else { finish("second prepareForCar did not arm"); return }
+                transition("arming")
+            } else if elapsed > 10 { finish("production session did not mirror to car: \(session.status.rawValue)") }
+        case "arming":
+            if elapsed > 1.5 {
+                guard !receiver.running, !receiver.carSelected, session.status == .idle else { finish("arming timeout kept ownership: \(session.status.rawValue)"); return }
+                rows.append(["case": "armingTimeoutReleases", "passed": true])
+                session.setArmingTimeoutForProbe(MirrorSession.armingTimeout)
+                receiver.setCarConnection(false)
                 transition("cleanup")
             }
         case "cleanup":
@@ -234,7 +284,7 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
     private func finish(_ failure: String? = nil) {
         timer?.invalidate(); timer = nil
         handler?.broadcastFinished(); receiver.stop()
-        var result: [String: Any] = ["runID": runID, "scope": "synthetic ReplayKit callback samples + real sender/TCP/decoder; not system broadcast, PiP or physical capture", "allPassed": failure == nil && rows.count == 18 && rows.allSatisfy { $0["passed"] as? Bool != false }, "results": rows, "states": states]
+        var result: [String: Any] = ["runID": runID, "scope": "synthetic ReplayKit callback samples + real sender/TCP/decoder; not system broadcast, PiP or physical capture", "allPassed": failure == nil && rows.count == 21 && rows.allSatisfy { $0["passed"] as? Bool != false }, "results": rows, "states": states]
         if let failure { result["failure"] = failure }
         if let data = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: docs.appendingPathComponent("results.json"), options: .atomic)

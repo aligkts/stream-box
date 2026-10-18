@@ -107,7 +107,13 @@ final class MirrorReceiver: ObservableObject {
     @Published private(set) var carSelected = false
     @Published private(set) var carOutputAllowed = false
     @Published private(set) var diagnostics = "No samples"
-    private var carConnected = false
+    /// Content-free state for `MirrorSession`: an authenticated broadcast is attached, and video
+    /// frames are currently being accepted (cleared by every flush, including stale clearing).
+    @Published private(set) var hasClient = false
+    @Published private(set) var hasVideo = false
+    @Published private(set) var paused = false
+    @Published private(set) var failed = false
+    @Published private(set) var carConnected = false
     private var carSceneActive = false
     private var carVideoAllowed = false
     private var lifecycleObservers: [NSObjectProtocol] = []
@@ -126,7 +132,6 @@ final class MirrorReceiver: ObservableObject {
     private var lastVideo: TimeInterval?
     private var awaitingVideoSince: TimeInterval?
     private var stale = false
-    private var paused = false
     private var backgrounded = false
     private var wanted = false
     private var endpointRefreshed: TimeInterval = 0
@@ -182,13 +187,14 @@ final class MirrorReceiver: ObservableObject {
             carOutputAllowed = allowed
         }
         if backgrounded && !canRenderInBackground {
-            renderer.flush(); carRenderer.flush(); lastVideo = nil
+            renderer.flush(); carRenderer.flush(); lastVideo = nil; hasVideo = false
         }
     }
 
     private func flushRenderers() {
         renderer.flush()
         carRenderer.flush()
+        hasVideo = false
     }
 
     func start() {
@@ -196,14 +202,16 @@ final class MirrorReceiver: ObservableObject {
         wanted = true
         guard MirrorGroup.directory() != nil, let endpoint = MirrorGroup.endpointURL() else {
             status = "Error: mirroring App Group is unavailable"
+            failed = true
             wanted = false
             return
         }
+        failed = false
         session = UUID()
         let epoch = session
         let token = UUID().uuidString
         policy = MirrorReceivePolicy()
-        client = nil; lastVideo = nil; awaitingVideoSince = nil; stale = false; paused = false
+        client = nil; hasClient = false; lastVideo = nil; awaitingVideoSince = nil; stale = false; paused = false
         videoFrames = 0; audioPackets = 0; droppedPackets = 0
         discardNextMedia = false; recoveringForegroundClock = false
         audioEnabled = false
@@ -220,6 +228,7 @@ final class MirrorReceiver: ObservableObject {
                 case .ready: self.status = "Waiting for broadcast"
                 case .connected(let id):
                     self.client = id
+                    self.hasClient = false
                     self.policy = MirrorReceivePolicy()
                     self.lastVideo = nil
                     self.awaitingVideoSince = ProcessInfo.processInfo.systemUptime
@@ -229,6 +238,7 @@ final class MirrorReceiver: ObservableObject {
                 case .disconnected(let id, let invalid):
                     guard self.client == id else { return }
                     self.client = nil
+                    self.hasClient = false
                     self.flushRenderers()
                     self.lastVideo = nil; self.awaitingVideoSince = nil
                     if invalid { self.droppedPackets += 1 }
@@ -238,6 +248,7 @@ final class MirrorReceiver: ObservableObject {
                 case .failed:
                     self.teardown()
                     self.wanted = false
+                    self.failed = true
                     self.status = "Error: could not start mirroring receiver"
                 }
             }, consume: { [weak self] packet, id in
@@ -257,6 +268,7 @@ final class MirrorReceiver: ObservableObject {
         carSelected = false
         updateCarEligibility()
         teardown()
+        failed = false
         status = "Stopped"
     }
 
@@ -311,7 +323,7 @@ final class MirrorReceiver: ObservableObject {
         running = false
         timer?.invalidate(); timer = nil
         transport?.stop(); transport = nil
-        client = nil; lastVideo = nil; awaitingVideoSince = nil
+        client = nil; hasClient = false; lastVideo = nil; awaitingVideoSince = nil
         flushRenderers()
     }
 
@@ -339,7 +351,7 @@ final class MirrorReceiver: ObservableObject {
             }
             switch action {
             case .dropped: droppedPackets += 1
-            case .hello: status = "Waiting for video"
+            case .hello: hasClient = true; status = "Waiting for video"
             case .paused:
                 paused = true; flushRenderers(); lastVideo = nil; awaitingVideoSince = nil
                 status = "Broadcast paused"
@@ -360,7 +372,7 @@ final class MirrorReceiver: ObservableObject {
                 }
                 // Phone/PiP backpressure or a clock reset must not starve the independent car layer.
                 guard phoneAccepted || carAccepted else { droppedPackets += 1; return true }
-                videoFrames += 1; lastVideo = now; stale = false
+                videoFrames += 1; lastVideo = now; stale = false; hasVideo = true
                 status = "Receiving preview"
             case .audio:
                 guard !stale, !paused, lastVideo != nil else { droppedPackets += 1; return true }

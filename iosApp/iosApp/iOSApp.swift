@@ -39,6 +39,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         }
         CastReceiverControl.shared.start = { DlnaReceiver.shared.start(for: .phoneScreen) }
         CastReceiverControl.shared.stop = { DlnaReceiver.shared.stop(for: .phoneScreen) }
+        // Installs the screen-mirroring app lifecycle observers in every configuration.
+        _ = MirrorSession.shared
         LocalVideoImporter.shared.install()
         QrScannerController.install()
         orientationObserver = NotificationCenter.default.addObserver(

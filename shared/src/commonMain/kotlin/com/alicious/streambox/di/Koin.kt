@@ -26,6 +26,7 @@ import com.alicious.streambox.domain.m3u.ImportM3uPlaylistUseCase
 import com.alicious.streambox.domain.playlist.ChannelHealthChecker
 import com.alicious.streambox.domain.playlist.ChannelHealthMonitor
 import com.alicious.streambox.domain.playlist.RefreshAllPlaylistsUseCase
+import com.alicious.streambox.domain.playlist.XtreamHealthOptIn
 import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.platform.LocalVideoFiles
@@ -33,6 +34,7 @@ import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
 import com.alicious.streambox.player.PlaybackSession
+import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.StreamPlayerFactory
 import com.alicious.streambox.presentation.components.NowPlayingBarViewModel
 import com.alicious.streambox.presentation.screens.addsource.AddSourceTab
@@ -49,6 +51,7 @@ import com.alicious.streambox.presentation.screens.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.viewModel
@@ -80,7 +83,17 @@ fun appModule(
     single<ChannelHealthRepository> { SqlDelightChannelHealthRepository(get()) }
     single<LocalVideoRepository> { SqlDelightLocalVideoRepository(get()) }
     single<StreamProbe> { HttpStreamProbe(get()) }
-    single { ChannelHealthChecker(playlists = get(), health = get(), settings = get(), probe = get()) }
+    single { XtreamHealthOptIn(get()) }
+    single {
+        ChannelHealthChecker(
+            playlists = get(),
+            health = get(),
+            settings = get(),
+            probe = get(),
+            optIn = get(),
+            playbackIdle = get<PlaybackSession>().state.map { it == PlaybackState.Idle },
+        )
+    }
     single {
         ChannelHealthMonitor(
             checker = get(),

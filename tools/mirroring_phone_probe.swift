@@ -237,6 +237,35 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
                 guard !receiver.running, !receiver.carSelected, session.status == .idle else { finish("arming timeout kept ownership: \(session.status.rawValue)"); return }
                 rows.append(["case": "armingTimeoutReleases", "passed": true])
                 session.setArmingTimeoutForProbe(MirrorSession.armingTimeout)
+                session.prepareForCar()
+                transition("rearmListener")
+            }
+        case "rearmListener":
+            if receiver.status == "Waiting for broadcast", let endpoint = MirrorGroup.endpointURL(), FileManager.default.fileExists(atPath: endpoint.path) {
+                handler = SampleHandler()
+                handler?.broadcastStarted(withSetupInfo: nil)
+                transition("rearmMedia")
+            } else if elapsed > 8 { finish("re-arm session did not publish endpoint: \(receiver.status)") }
+        case "rearmMedia":
+            if now - lastSample >= 0.13 {
+                lastSample = now
+                if let video = videoSample(seconds: now - origin) { handler?.processSampleBuffer(video, with: .video) }
+            }
+            if receiver.hasClient, receiver.hasVideo, receiver.carSelected {
+                // An authenticated broadcast ends (e.g. stopped from Control Center) while the car waits.
+                session.setArmingTimeoutForProbe(1)
+                handler?.broadcastFinished(); handler = nil
+                transition("rearm")
+            } else if elapsed > 10 { finish("re-arm broadcast did not authenticate: \(session.status.rawValue)") }
+        case "rearm":
+            if elapsed > 1.8 {
+                guard !receiver.running, !receiver.carSelected, session.status == .idle, demand.shouldRun else { finish("client loss did not re-arm and release: \(session.status.rawValue)"); return }
+                rows.append(["case": "clientLossRearmsAndReleases", "passed": true])
+                session.setArmingTimeoutForProbe(MirrorSession.armingTimeout)
+                receiver.failNextStartForProbe = true
+                session.prepareForCar()
+                guard !receiver.running, !receiver.carSelected, demand.shouldRun, session.status == .failed else { finish("failed start kept car ownership: \(session.status.rawValue) selected=\(receiver.carSelected)"); return }
+                rows.append(["case": "failedStartReleasesCar", "passed": true])
                 receiver.setCarConnection(false)
                 transition("cleanup")
             }
@@ -284,7 +313,7 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
     private func finish(_ failure: String? = nil) {
         timer?.invalidate(); timer = nil
         handler?.broadcastFinished(); receiver.stop()
-        var result: [String: Any] = ["runID": runID, "scope": "synthetic ReplayKit callback samples + real sender/TCP/decoder; not system broadcast, PiP or physical capture", "allPassed": failure == nil && rows.count == 21 && rows.allSatisfy { $0["passed"] as? Bool != false }, "results": rows, "states": states]
+        var result: [String: Any] = ["runID": runID, "scope": "synthetic ReplayKit callback samples + real sender/TCP/decoder; not system broadcast, PiP or physical capture", "allPassed": failure == nil && rows.count == 23 && rows.allSatisfy { $0["passed"] as? Bool != false }, "results": rows, "states": states]
         if let failure { result["failure"] = failure }
         if let data = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: docs.appendingPathComponent("results.json"), options: .atomic)

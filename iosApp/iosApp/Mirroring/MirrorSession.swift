@@ -69,7 +69,8 @@ final class MirrorSession: ObservableObject {
         receiver.selectCarOutput(true)
         receiver.start()
         receiver.setAudioEnabled(false)
-        guard receiver.running else { return }
+        // A failed start must not keep the car (and DLNA suspension); `failed` stays reported.
+        guard receiver.running else { receiver.selectCarOutput(false); return }
         if !receiver.hasClient { arm() }
     }
 
@@ -103,6 +104,14 @@ final class MirrorSession: ObservableObject {
     private func update(_ next: Inputs) {
         let previous = inputs
         inputs = next
+        if next.failed && !previous.failed {
+            // Transport failure after start. Deferred: publishing from inside this sink re-enters
+            // the receiver's publishers.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.inputs.failed, self.receiver.carSelected else { return }
+                self.receiver.selectCarOutput(false)
+            }
+        }
         if next.hasClient || !next.running { cancelArming() }
         // A finished or dropped broadcast re-arms, so the car is not left waiting indefinitely.
         if previous.hasClient && !next.hasClient && next.running && receiver.carSelected { arm() }
@@ -127,7 +136,7 @@ final class MirrorSession: ObservableObject {
         let next = MirrorStatus.derive(
             carConnected: inputs.carConnected, running: inputs.running, failed: inputs.failed,
             hasClient: inputs.hasClient, paused: inputs.paused && inputs.hasClient,
-            receivedVideo: inputs.hasVideo || !pictureOverdue, carOutputAllowed: inputs.carOutputAllowed)
+            hasVideo: inputs.hasVideo, pictureOverdue: pictureOverdue, carOutputAllowed: inputs.carOutputAllowed)
         guard next != status else { return }
         status = next
         onStatus?(next)

@@ -123,6 +123,10 @@ final class MirrorReceiver: ObservableObject {
     private var hasCarHost: Bool { carConnected && carSelected && carSceneActive }
     private var canRenderInBackground: Bool { floatingPreviewActive || hasCarHost }
     var floatingPreviewActive = false
+    #if DEBUG
+    /// Probe-only: the next `start()` fails as if the mirroring App Group were unavailable.
+    var failNextStartForProbe = false
+    #endif
 
     private var session = UUID()
     private var client: UUID?
@@ -200,7 +204,11 @@ final class MirrorReceiver: ObservableObject {
     func start() {
         guard !running, !backgrounded else { return }
         wanted = true
-        guard MirrorGroup.directory() != nil, let endpoint = MirrorGroup.endpointURL() else {
+        var forcedFailure = false
+        #if DEBUG
+        forcedFailure = failNextStartForProbe; failNextStartForProbe = false
+        #endif
+        guard !forcedFailure, MirrorGroup.directory() != nil, let endpoint = MirrorGroup.endpointURL() else {
             status = "Error: mirroring App Group is unavailable"
             failed = true
             wanted = false

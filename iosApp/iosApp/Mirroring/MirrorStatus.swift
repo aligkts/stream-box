@@ -16,4 +16,13 @@ enum MirrorStatus: String {
         if !carOutputAllowed { return .blocked }
         return .mirroring
     }
+
+    /// Session mapping of the picture timing: an authenticated broadcast without a decoded frame
+    /// reads `waiting` until `pictureOverdue` (5 s), then `noPicture`.
+    static func derive(carConnected: Bool, running: Bool, failed: Bool, hasClient: Bool, paused: Bool,
+                       hasVideo: Bool, pictureOverdue: Bool, carOutputAllowed: Bool) -> MirrorStatus {
+        derive(carConnected: carConnected, running: running, failed: failed,
+               hasClient: hasClient && (hasVideo || pictureOverdue), paused: paused,
+               receivedVideo: hasVideo, carOutputAllowed: carOutputAllowed)
+    }
 }

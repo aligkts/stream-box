@@ -69,7 +69,8 @@ class ScanQrCode : ActivityResultContract<Unit, String?>() {
  * The scanned text often carries Xtream credentials, so it is never logged or shown.
  */
 class QrScanActivity : ComponentActivity() {
-    private enum class CameraAccess { Pending, Granted, Denied }
+    /** Unavailable: permission is granted but no camera could be opened (no camera, in use, or bind failed). */
+    private enum class CameraAccess { Pending, Granted, Denied, Unavailable }
 
     private var access by mutableStateOf(CameraAccess.Pending)
     private val delivered = AtomicBoolean(false)
@@ -88,13 +89,13 @@ class QrScanActivity : ComponentActivity() {
             PackageManager.PERMISSION_GRANTED
         val restored = savedInstanceState?.getString(KEY_ACCESS)?.let(CameraAccess::valueOf)
         access = when {
-            hasPermission -> CameraAccess.Granted
-            restored != null && restored != CameraAccess.Granted -> restored
+            hasPermission -> CameraAccess.Granted // also retries a camera that was unavailable before
+            restored == CameraAccess.Denied || restored == CameraAccess.Pending -> restored
             else -> CameraAccess.Pending
         }
         // A request still pending across recreation is redelivered to the new registry, so ask only once
         // (and again only if access was revoked after it had been granted).
-        if (access == CameraAccess.Pending && (savedInstanceState == null || restored == CameraAccess.Granted)) {
+        if (access == CameraAccess.Pending && restored != CameraAccess.Pending) {
             requestCamera.launch(Manifest.permission.CAMERA)
         }
         // The screen is always dark, so keep light system bar icons whatever the app theme is.
@@ -103,6 +104,16 @@ class QrScanActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         setContent { ScanScreen() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The user may have allowed the camera in Settings while this screen was in the background.
+        if (access == CameraAccess.Denied &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        ) {
+            access = CameraAccess.Granted
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -130,6 +141,7 @@ class QrScanActivity : ComponentActivity() {
                 when (access) {
                     CameraAccess.Granted -> BasicText(stringResource(R.string.qr_scan_hint), style = textStyle)
                     CameraAccess.Denied -> BasicText(stringResource(R.string.qr_camera_denied), style = textStyle)
+                    CameraAccess.Unavailable -> BasicText(stringResource(R.string.qr_camera_unavailable), style = textStyle)
                     CameraAccess.Pending -> Unit
                 }
                 Spacer(Modifier.height(16.dp))
@@ -150,7 +162,11 @@ class QrScanActivity : ComponentActivity() {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             if (isFinishing || isDestroyed) return@addListener
-            val provider = runCatching { providerFuture.get() }.getOrNull() ?: return@addListener
+            val provider = runCatching { providerFuture.get() }.getOrNull()
+            if (provider == null) {
+                cameraUnavailable()
+                return@addListener
+            }
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
             val analysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -158,12 +174,23 @@ class QrScanActivity : ComponentActivity() {
                 .also { it.setAnalyzer(analysisExecutor, ::analyze) }
             // Some devices (tablets, Chromebooks) only have a front camera.
             val hasBack = runCatching { provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false)
+            val hasFront = runCatching { provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) }.getOrDefault(false)
+            if (!hasBack && !hasFront) {
+                cameraUnavailable()
+                return@addListener
+            }
             val selector = if (hasBack) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
-            runCatching {
+            val bound = runCatching {
                 provider.unbindAll()
                 provider.bindToLifecycle(this, selector, preview, analysis)
             }
+            if (bound.isFailure) cameraUnavailable()
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    /** Replaces the black preview with a "Camera unavailable" message; Close stays. */
+    private fun cameraUnavailable() {
+        if (access == CameraAccess.Granted) access = CameraAccess.Unavailable
     }
 
     @OptIn(ExperimentalGetImage::class)

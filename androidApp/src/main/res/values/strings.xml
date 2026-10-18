@@ -2,5 +2,6 @@
     <string name="app_name">StreamBox</string>
     <string name="qr_scan_hint">Point the camera at the QR code</string>
     <string name="qr_camera_denied">Camera access is off. Allow it in Settings to scan QR codes.</string>
+    <string name="qr_camera_unavailable">Camera unavailable</string>
     <string name="qr_close">Close</string>
 </resources>

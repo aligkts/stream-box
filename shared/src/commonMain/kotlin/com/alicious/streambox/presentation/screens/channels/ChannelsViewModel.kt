@@ -7,6 +7,8 @@ import com.alicious.streambox.analytics.AnalyticsEvents
 import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.Playlist
+import com.alicious.streambox.domain.model.SourceType
+import com.alicious.streambox.domain.playlist.XtreamHealthOptIn
 import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
@@ -30,7 +32,14 @@ data class ChannelsUiState(
     /** Channels in the current selection that failed the background check and are hidden. */
     val hiddenCount: Int = 0,
     val showingHidden: Boolean = false,
+    /** Non-null only for Xtream playlists while hiding is on: the per-playlist opt-in switch. */
+    val xtreamHealth: XtreamHealthToggle? = null,
 )
+
+data class XtreamHealthToggle(val enabled: Boolean)
+
+internal fun xtreamHealthToggle(playlist: Playlist?, hideUnavailable: Boolean, enabled: Boolean): XtreamHealthToggle? =
+    if (playlist?.sourceType == SourceType.XTREAM && hideUnavailable) XtreamHealthToggle(enabled) else null
 
 /** What the hide filter needs: channels that failed the check, and whether to hide them now. */
 internal data class HealthFilter(val unavailable: Set<String>, val hide: Boolean) {
@@ -56,10 +65,13 @@ class ChannelsViewModel(
     private val analytics: Analytics,
     health: ChannelHealthRepository,
     settings: SettingsRepository,
-    requestHealthCheck: () -> Unit,
+    private val xtreamHealth: XtreamHealthOptIn,
+    private val requestHealthCheck: () -> Unit,
 ) : ViewModel() {
 
     private val showHidden = MutableStateFlow(false)
+
+    private val xtreamEnabled = MutableStateFlow(false)
 
     private val query = MutableStateFlow("")
     private val selectedCategoryId = MutableStateFlow<String?>(null)
@@ -93,7 +105,7 @@ class ChannelsViewModel(
         settings.observeHideUnavailable(),
     ) { unavailable, hide -> unavailable to hide }
 
-    val state: StateFlow<ChannelsUiState> = combine(raw, filter, showHidden) { raw, (unavailable, hide), showing ->
+    val state: StateFlow<ChannelsUiState> = combine(raw, filter, showHidden, xtreamEnabled) { raw, (unavailable, hide), showing, xtreamOn ->
         val filter = HealthFilter(unavailable, hide = hide && !showing)
         val counts = mutableMapOf<String, Int>()
         for (channel in filter.visible(raw.all)) {
@@ -110,6 +122,7 @@ class ChannelsViewModel(
             categoryCounts = counts,
             hiddenCount = if (hide) HealthFilter(unavailable, hide = true).hiddenIn(raw.channels) else 0,
             showingHidden = showing,
+            xtreamHealth = xtreamHealthToggle(raw.playlist, hide, xtreamOn),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -118,7 +131,16 @@ class ChannelsViewModel(
     )
 
     init {
+        viewModelScope.launch { xtreamEnabled.value = xtreamHealth.isEnabled(playlistId) }
         requestHealthCheck()
+    }
+
+    fun setXtreamHealth(enabled: Boolean) {
+        xtreamEnabled.value = enabled
+        viewModelScope.launch {
+            xtreamHealth.setEnabled(playlistId, enabled)
+            if (enabled) requestHealthCheck()
+        }
     }
 
     fun toggleShowHidden() {

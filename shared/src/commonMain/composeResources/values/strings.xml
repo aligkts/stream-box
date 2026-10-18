@@ -123,8 +123,10 @@
     <string name="channels_hidden_show">Show</string>
     <string name="channels_hidden_showing">Showing channels that didn't respond</string>
     <string name="channels_hidden_hide">Hide</string>
+    <string name="channels_xtream_health">Check channels in the background</string>
+    <string name="channels_xtream_health_body">Uses one connection at a time, only while nothing is playing, and stops if the provider reports a connection limit.</string>
     <string name="settings_hide_unavailable">Hide channels that don't respond</string>
-    <string name="settings_hide_unavailable_body">Checks M3U channels in the background every few hours. Xtream channels are not checked.</string>
+    <string name="settings_hide_unavailable_body">Checks channels in the background every few hours. Xtream playlists are checked only if you turn it on in that playlist.</string>
     <string name="now_playing_cast">Cast</string>
     <string name="now_playing_play">Play</string>
     <string name="now_playing_pause">Pause</string>

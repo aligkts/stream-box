@@ -26,6 +26,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,6 +50,8 @@ import com.alicious.streambox.resources.channels_hidden
 import com.alicious.streambox.resources.channels_hidden_hide
 import com.alicious.streambox.resources.channels_hidden_show
 import com.alicious.streambox.resources.channels_hidden_showing
+import com.alicious.streambox.resources.channels_xtream_health
+import com.alicious.streambox.resources.channels_xtream_health_body
 import com.alicious.streambox.resources.search
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -101,6 +105,10 @@ fun ChannelsScreen(
             shape = RoundedCornerShape(12.dp),
         )
 
+        state.xtreamHealth?.let { toggle ->
+            XtreamHealthRow(enabled = toggle.enabled, onChange = viewModel::setXtreamHealth)
+        }
+
         if (state.categories.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
             LazyRow(
@@ -151,6 +159,41 @@ fun ChannelsScreen(
         }
 
         NowPlayingBar(onOpenChannel = onPlayChannel, onOpenLocalVideo = onOpenLocalVideo)
+    }
+}
+
+@Composable
+private fun XtreamHealthRow(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(Res.string.channels_xtream_health),
+                style = MaterialTheme.typography.bodyMedium,
+                color = StreamBoxColors.Text,
+            )
+            Text(
+                text = stringResource(Res.string.channels_xtream_health_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = StreamBoxColors.Muted,
+            )
+        }
+        Switch(
+            checked = enabled,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = StreamBoxColors.Bg,
+                checkedTrackColor = StreamBoxColors.Teal,
+                uncheckedThumbColor = StreamBoxColors.Text,
+                uncheckedTrackColor = StreamBoxColors.Surface4,
+                uncheckedBorderColor = StreamBoxColors.Line2,
+            ),
+        )
     }
 }
 

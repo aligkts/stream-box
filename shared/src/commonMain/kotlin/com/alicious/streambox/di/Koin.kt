@@ -155,6 +155,7 @@ fun appModule(
             analytics = get(),
             health = get(),
             settings = get(),
+            xtreamHealth = get(),
             requestHealthCheck = get<ChannelHealthMonitor>()::requestCheck,
         )
     }

@@ -79,6 +79,13 @@ final class MirrorSession: ObservableObject {
         receiver.stop()
     }
 
+    /// Ordinary playback (a channel, video or URL cast) started: it owns the car, so mirroring to
+    /// the car stops. A receiver the car does not own is left alone.
+    func ordinaryPlaybackStarted() {
+        guard receiver.carSelected else { return }
+        stop()
+    }
+
     func sceneDidBecomeActive() { receiver.resumeFromBackground() }
     func sceneDidEnterBackground() { receiver.clearForBackground() }
 

@@ -15,6 +15,7 @@ enum class ScreenMirrorPhase { UNAVAILABLE, IDLE, WAITING, NO_PICTURE, MIRRORING
 /** Maps the mirroring session's raw status (see `ScreenMirrorControl.status`) to what the screen shows. */
 internal fun screenMirrorPhase(carConnected: Boolean, raw: String): ScreenMirrorPhase = when {
     !carConnected -> ScreenMirrorPhase.UNAVAILABLE
+    raw == "unavailable" -> ScreenMirrorPhase.UNAVAILABLE
     raw == "waiting" -> ScreenMirrorPhase.WAITING
     raw == "noPicture" -> ScreenMirrorPhase.NO_PICTURE
     raw == "mirroring" -> ScreenMirrorPhase.MIRRORING

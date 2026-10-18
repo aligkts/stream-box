@@ -266,9 +266,37 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
                 session.prepareForCar()
                 guard !receiver.running, !receiver.carSelected, demand.shouldRun, session.status == .failed else { finish("failed start kept car ownership: \(session.status.rawValue) selected=\(receiver.carSelected)"); return }
                 rows.append(["case": "failedStartReleasesCar", "passed": true])
+                // The earlier disconnect cleared the scene and gate; a parked, active car again.
+                receiver.setCarSceneActive(true); receiver.setCarVideoAllowed(true)
+                session.prepareForCar()
+                guard receiver.running, receiver.carSelected else { finish("prepareForCar after failed start did not arm"); return }
+                transition("playbackListener")
+            }
+        case "playbackListener":
+            if receiver.status == "Waiting for broadcast", let endpoint = MirrorGroup.endpointURL(), FileManager.default.fileExists(atPath: endpoint.path) {
+                handler = SampleHandler()
+                handler?.broadcastStarted(withSetupInfo: nil)
+                transition("playbackMedia")
+            } else if elapsed > 8 { finish("playback case did not publish endpoint: \(receiver.status)") }
+        case "playbackMedia":
+            if now - lastSample >= 0.13 {
+                lastSample = now
+                if let video = videoSample(seconds: now - origin) { handler?.processSampleBuffer(video, with: .video) }
+            }
+            if receiver.carRenderer.hasVideo, session.status == .mirroring {
+                // The car model's playback observer path: ordinary playback takes the car back.
+                session.ordinaryPlaybackStarted()
+                guard !receiver.running, !receiver.carSelected, !receiver.carRenderer.hasVideo, demand.shouldRun else { finish("ordinary playback kept mirroring on the car"); return }
+                handler?.broadcastFinished(); handler = nil
+                // Without car ownership (phone-only lab receiver) playback leaves the receiver alone.
+                receiver.start()
+                session.ordinaryPlaybackStarted()
+                guard receiver.running else { finish("ordinary playback stopped a receiver the car did not own"); return }
+                receiver.stop()
+                rows.append(["case": "playbackStartStopsMirroring", "passed": true])
                 receiver.setCarConnection(false)
                 transition("cleanup")
-            }
+            } else if elapsed > 10 { finish("playback case did not mirror to car: \(session.status.rawValue)") }
         case "cleanup":
             if elapsed > 0.5 { finish() }
         default: break
@@ -313,7 +341,7 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
     private func finish(_ failure: String? = nil) {
         timer?.invalidate(); timer = nil
         handler?.broadcastFinished(); receiver.stop()
-        var result: [String: Any] = ["runID": runID, "scope": "synthetic ReplayKit callback samples + real sender/TCP/decoder; not system broadcast, PiP or physical capture", "allPassed": failure == nil && rows.count == 23 && rows.allSatisfy { $0["passed"] as? Bool != false }, "results": rows, "states": states]
+        var result: [String: Any] = ["runID": runID, "scope": "synthetic ReplayKit callback samples + real sender/TCP/decoder; not system broadcast, PiP or physical capture", "allPassed": failure == nil && rows.count == 24 && rows.allSatisfy { $0["passed"] as? Bool != false }, "results": rows, "states": states]
         if let failure { result["failure"] = failure }
         if let data = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: docs.appendingPathComponent("results.json"), options: .atomic)

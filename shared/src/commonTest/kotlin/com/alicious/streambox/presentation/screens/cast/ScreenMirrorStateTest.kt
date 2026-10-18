@@ -10,6 +10,9 @@ class ScreenMirrorStateTest {
     @Test fun noCarIsUnavailableWhateverTheStatus() =
         assertEquals(ScreenMirrorPhase.UNAVAILABLE, screenMirrorPhase(false, "mirroring"))
 
+    @Test fun unavailableStatusWithCarIsUnavailable() =
+        assertEquals(ScreenMirrorPhase.UNAVAILABLE, screenMirrorPhase(true, "unavailable"))
+
     @Test fun mapsEveryRawStatus() {
         assertEquals(ScreenMirrorPhase.IDLE, screenMirrorPhase(true, "idle"))
         assertEquals(ScreenMirrorPhase.WAITING, screenMirrorPhase(true, "waiting"))

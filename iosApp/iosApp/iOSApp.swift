@@ -39,8 +39,13 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         }
         CastReceiverControl.shared.start = { DlnaReceiver.shared.start(for: .phoneScreen) }
         CastReceiverControl.shared.stop = { DlnaReceiver.shared.stop(for: .phoneScreen) }
-        // Installs the screen-mirroring app lifecycle observers in every configuration.
-        _ = MirrorSession.shared
+        // Screen mirroring to the car: the Cast screen reads `ScreenMirrorControl.isSupported` once
+        // when it is composed, so these hooks are installed here, before any Compose UI exists.
+        // Creating the session also installs its app lifecycle observers. Status is content-free.
+        MirrorSession.shared.onStatus = { ScreenMirrorControl.shared.reportStatus(text: $0.rawValue) }
+        ScreenMirrorControl.shared.reportStatus(text: MirrorSession.shared.status.rawValue)
+        ScreenMirrorControl.shared.stop = { MirrorSession.shared.stop() }
+        IosScreenMirrorViews.shared.makeBroadcastButton = { MirrorBroadcastButton() }
         LocalVideoImporter.shared.install()
         QrScannerController.install()
         orientationObserver = NotificationCenter.default.addObserver(

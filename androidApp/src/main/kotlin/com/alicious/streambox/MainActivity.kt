@@ -5,16 +5,35 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import androidx.activity.ComponentActivity
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.alicious.streambox.platform.LocalVideoAndroidBridge
 import com.alicious.streambox.player.AndroidActivityHolder
 import com.alicious.streambox.player.PipSession
 import java.lang.ref.WeakReference
 
 class MainActivity : ComponentActivity() {
+    // Registered as property initializers so they exist before STARTED; results go to the process-scoped bridge.
+    private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
+        LocalVideoAndroidBridge.import(applicationContext, it)
+    }
+    private val pickPhotos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) {
+        LocalVideoAndroidBridge.import(applicationContext, it)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AndroidActivityHolder.activityRef = WeakReference(this)
+        AndroidPlatformHooks.install(
+            owner = this,
+            pickFromFiles = { pickFiles.launch(arrayOf("video/*")) },
+            pickFromPhotos = {
+                pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            },
+            scan = null,
+        )
         enableEdgeToEdge()
         setContent {
             App()
@@ -45,6 +64,7 @@ class MainActivity : ComponentActivity() {
         if (AndroidActivityHolder.current() === this) {
             AndroidActivityHolder.activityRef = null
         }
+        AndroidPlatformHooks.clear(this)
         super.onDestroy()
     }
 }

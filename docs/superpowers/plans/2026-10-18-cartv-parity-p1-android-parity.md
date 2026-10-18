@@ -282,8 +282,8 @@ internal val qrScanRelay = QrScanRelay()   // process-scoped; used in Task 4
 - `onDestroy`: `AndroidPlatformHooks.clear(this)` next to the existing `AndroidActivityHolder` cleanup.
 - A dismissed picker returns an empty list, which the runner reports as `IDLE`.
 
-- [ ] **Step 1: Build:** `./gradlew :androidApp:assembleDebug` → `BUILD SUCCESSFUL`.
-- [ ] **Step 2: Emulator check (`Medium_Phone_API_36.1`, commands in Global Constraints).** Record pass/fail for each item:
+- [x] **Step 1: Build:** `./gradlew :androidApp:assembleDebug` → `BUILD SUCCESSFUL`.
+- [x] **Step 2: Emulator check (`Medium_Phone_API_36.1`, commands in Global Constraints).** Record pass/fail for each item:
   1. Home shows the My videos entry, and Videos shows "From Files" and "From Photos".
   2. From Files: pick a pushed `/sdcard/Movies/*.mp4`. The "Copying video…" note shows, then the row appears with title = file name without extension and a non-zero duration. `run-as … ls -l files/Videos` shows exactly one `<uuid>.mp4` and no `.part`.
   3. From Photos: pick a Camera-recorded clip. A second row appears.
@@ -294,7 +294,7 @@ internal val qrScanRelay = QrScanRelay()   // process-scoped; used in Task 4
   8. While a picker is open, `$ADB shell cmd uimode night yes` (recreates the Activity), then pick. The import still completes once (one new row). Reset with `night no`.
   9. Delete a row. The file disappears from `files/Videos`.
   10. No Cast tab appears anywhere on Android.
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```
 feat(android): open Files and Photos pickers for My videos (P1.8)

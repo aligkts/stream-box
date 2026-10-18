@@ -127,4 +127,9 @@ class PlaybackErrorClassifierTest {
     @Test fun errorDefaultsToUnknownKind() {
         assertEquals(PlaybackErrorKind.Unknown, PlaybackState.Error("x").kind)
     }
+
+    @Test fun streamsUseHttpOnlyDataSourceAndOnlyOwnVideosUseLocalFiles() {
+        assertEquals(StreamDataSourceKind.HttpOnly, streamDataSourceKind(isLocalVideo = false))
+        assertEquals(StreamDataSourceKind.LocalFile, streamDataSourceKind(isLocalVideo = true))
+    }
 }

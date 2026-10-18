@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -61,10 +62,12 @@ internal class AndroidStreamPlayer(
         lastUserAgent = userAgent
         _state.value = PlaybackState.Buffering
 
-        // DefaultDataSource below also opens file://, content:// and asset://, so channels and casts are
-        // limited to http(s); file:// only plays one of the user's own videos in filesDir/Videos.
+        // Channels and casts are limited to http(s); file:// only plays one of the user's own videos in
+        // filesDir/Videos. http(s) playlists can no longer pull file:/content:/asset: segment or key URIs,
+        // because DefaultHttpDataSource refuses non-HTTP schemes.
         refused = false
-        streamSchemeErrorKind(url, isLocalVideo = isLocalVideoFileUrl(url))?.let { kind ->
+        val isLocal = isLocalVideoFileUrl(url)
+        streamSchemeErrorKind(url, isLocalVideo = isLocal)?.let { kind ->
             refused = true
             exoPlayer.stop()
             exoPlayer.clearMediaItems()
@@ -83,8 +86,11 @@ internal class AndroidStreamPlayer(
                 val ua = userAgent?.trim()?.takeIf { it.isNotEmpty() }
                 if (ua != null) setUserAgent(ua)
             }
-        // Handles file:// (My videos) as well as http(s); streams behave as before.
-        val dataSourceFactory = DefaultDataSource.Factory(appContext, httpFactory)
+        // DefaultDataSource (file://, content://, asset://) only for the user's own videos.
+        val dataSourceFactory: DataSource.Factory = when (streamDataSourceKind(isLocal)) {
+            StreamDataSourceKind.HttpOnly -> httpFactory
+            StreamDataSourceKind.LocalFile -> DefaultDataSource.Factory(appContext, httpFactory)
+        }
 
         val mediaItem = MediaItem.fromUri(url)
         val mediaSource = if (url.contains(".m3u8", ignoreCase = true)) {

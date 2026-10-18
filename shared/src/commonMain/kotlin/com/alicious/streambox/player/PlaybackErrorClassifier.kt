@@ -105,3 +105,9 @@ fun streamSchemeErrorKind(url: String, isLocalVideo: Boolean): PlaybackErrorKind
         else -> PlaybackErrorKind.Transport
     }
 }
+
+/** Which Android data source a stream gets: http(s) only, or one that can also read the user's own video files. */
+enum class StreamDataSourceKind { HttpOnly, LocalFile }
+
+fun streamDataSourceKind(isLocalVideo: Boolean): StreamDataSourceKind =
+    if (isLocalVideo) StreamDataSourceKind.LocalFile else StreamDataSourceKind.HttpOnly

@@ -341,21 +341,21 @@ class QrScanActivity : ComponentActivity() { companion object { const val EXTRA_
   - The first non-blank `rawValue`, guarded by an `AtomicBoolean`, does `setResult(RESULT_OK, Intent().putExtra(EXTRA_TEXT, it))` and `finish()`. Back or Close leads to `RESULT_CANCELED`.
   - Never log or toast the value.
 
-- [ ] **Step 1: Verify the versions resolve before writing code**
+- [x] **Step 1: Verify the versions resolve before writing code**
   - Run: `./gradlew :androidApp:dependencies --configuration debugRuntimeClasspath | grep -E "androidx.camera|com.google.mlkit|code-scanner|play-services-mlkit"`.
   - Expected: `androidx.camera:camera-camera2:1.4.2`, `camera-lifecycle:1.4.2`, `camera-view:1.4.2` and `com.google.mlkit:barcode-scanning:17.3.0`, with no `FAILED` or `->` downgrade/upgrade arrows. **No** `play-services-code-scanner` and **no** `play-services-mlkit-barcode-scanning`.
   - If a version fails to resolve, pick the newest stable that does, and record it in this plan and the commit.
-- [ ] **Step 2: Implement** the files above.
-- [ ] **Step 3: Build and alignment check**
+- [x] **Step 2: Implement** the files above.
+- [x] **Step 3: Build and alignment check**
   - `./gradlew :androidApp:assembleDebug` → `BUILD SUCCESSFUL`.
   - `~/Library/Android/sdk/build-tools/36.1.0/zipalign -c -P 16 -v 4 androidApp/build/outputs/apk/debug/androidApp-debug.apk | grep -E "lib/arm64-v8a/.*\.so|Verification"` → every `.so` reports OK and `Verification successful`. If not, apply the 16 KB fallback from Decisions and re-run.
   - `git diff HEAD --stat` plus `grep -nE "Log\.|println" androidApp/src/main/kotlin/com/alicious/streambox/*.kt` → no output.
-- [ ] **Step 4: Emulator check**
+- [x] **Step 4: Emulator check**
   1. On `Medium_Phone_API_36.1`: Add source › M3U shows the scan icon. Tapping it shows the camera permission prompt. "Don't allow" shows the denied text, and Close returns with the field unchanged.
   2. Allow, then Back. The field is unchanged.
   3. Decode: generate a QR PNG of `http://example.test/list.m3u` on the Mac with a CoreImage Swift script in the scratchpad (`CIFilter(name: "CIQRCodeGenerator")`). Set it as the virtual-scene wall poster (Emulator › Extended controls › Camera › Virtual scene images › Wall), walk the scene camera to the wall, and confirm the field fills with exactly that text. This needs the emulator GUI. If it cannot be done headlessly, record "QR decode not verified on emulator" and leave it for P1.9.
   4. On `Pixel_10_Pro` (16 KB pages): open the scanner, check that the preview shows and there is no crash, and check `$ADB logcat -d | grep -iE "UnsatisfiedLinkError|barhopper"` → no output.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```
 feat(android): scan the M3U URL from a QR code with CameraX and ML Kit (P1.8)

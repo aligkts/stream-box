@@ -1,6 +1,7 @@
 package com.alicious.streambox
 
 import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
@@ -22,6 +23,7 @@ class MainActivity : ComponentActivity() {
     private val pickPhotos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) {
         LocalVideoAndroidBridge.import(applicationContext, it)
     }
+    private val scanQr = registerForActivityResult(ScanQrCode()) { qrScanRelay.deliver(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,7 +34,14 @@ class MainActivity : ComponentActivity() {
             pickFromPhotos = {
                 pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
             },
-            scan = null,
+            scan = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+                { onResult ->
+                    qrScanRelay.begin(onResult)
+                    scanQr.launch(Unit)
+                }
+            } else {
+                null
+            },
         )
         enableEdgeToEdge()
         setContent {
@@ -48,7 +57,7 @@ class MainActivity : ComponentActivity() {
     private fun maybeEnterPip() {
         if (!PipSession.active || !PipSession.autoEnabled) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
             return
         }
         if (isInPictureInPictureMode) return

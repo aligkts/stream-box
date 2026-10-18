@@ -19,9 +19,19 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // Live Activity buttons (iOS 17+) run in the app process and land here.
         LiveActivityControl.handler = { command in
             switch command {
-            case .setPlaying(let playing): CarPlayBridge.shared.liveActivitySetPlaying(playing: playing)
-            case .stop: CarPlayBridge.shared.liveActivityStop()
+            case .setPlaying(let playing):
+                // Nothing loaded: the card is stale (e.g. left from an earlier process), so it goes away.
+                if !CarPlayBridge.shared.liveActivitySetPlaying(playing: playing) {
+                    if #available(iOS 16.2, *) { CarLiveActivity.shared.endAll() }
+                }
+            case .stop:
+                CarPlayBridge.shared.liveActivityStop()
+                if #available(iOS 16.2, *) { CarLiveActivity.shared.endAll() }
             }
+        }
+        // Scenes connect after launch returns: check on the next main-queue turn.
+        if #available(iOS 16.2, *) {
+            DispatchQueue.main.async { CarLiveActivity.shared.endLeftoversIfNoCar() }
         }
         // The phone Cast screen asks for the receiver through this hook; Android leaves it unset.
         DlnaReceiver.shared.addObserver { status in

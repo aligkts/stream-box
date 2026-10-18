@@ -1,5 +1,7 @@
 import ActivityKit
+import CarPlay
 import Foundation
+import UIKit
 import Shared
 
 /// Keeps a Live Activity up while something plays on the car, so the passenger can switch apps
@@ -43,6 +45,23 @@ final class CarLiveActivity {
         } else if ActivityAuthorizationInfo().areActivitiesEnabled {
             activity = try? Activity.request(attributes: CarPlaybackAttributes(), content: content, pushType: nil)
         }
+    }
+
+    /// Ends every StreamBox Live Activity at once, including cards left over from an earlier process,
+    /// whose buttons would otherwise do nothing.
+    func endAll() {
+        end()
+        for leftover in Activity<CarPlaybackAttributes>.activities {
+            Task { await leftover.end(nil, dismissalPolicy: .immediate) }
+        }
+    }
+
+    /// At launch: with no car scene connected nothing can drive a card, so any leftover is ended.
+    func endLeftoversIfNoCar() {
+        let carConnected = UIApplication.shared.connectedScenes.contains { scene in
+            scene.session.role == CarWindowSceneDelegate.role || scene is CPTemplateApplicationScene
+        }
+        if !carConnected { endAll() }
     }
 
     private func end() {

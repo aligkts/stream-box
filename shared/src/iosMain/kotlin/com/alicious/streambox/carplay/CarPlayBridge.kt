@@ -116,9 +116,14 @@ object CarPlayBridge {
         return (wrapper.renderPlayer as? IosCompatibilityPlayer)?.videoView
     }
 
-    /** Live Activity play/pause button (iOS 17+): [playing] is the state the user asked for. Main thread. */
-    fun liveActivitySetPlaying(playing: Boolean) {
+    /**
+     * Live Activity play/pause button (iOS 17+): [playing] is the state the user asked for. Main thread.
+     * False when nothing is loaded (for example a card left over from an earlier process), so the caller ends it.
+     */
+    fun liveActivitySetPlaying(playing: Boolean): Boolean {
+        if (session.activePlayerOrNull == null) return false
         session.setPlaying(playing)
+        return true
     }
 
     /** Live Activity stop button (iOS 17+). Main thread. */

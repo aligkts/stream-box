@@ -88,3 +88,20 @@ fun preflightErrorKind(url: String): PlaybackErrorKind? {
     if (scheme.isEmpty()) return PlaybackErrorKind.Missing
     return if (scheme in nativeSchemes) null else PlaybackErrorKind.Transport
 }
+
+private val remoteSchemes = setOf("http", "https")
+
+/**
+ * Preflight for engines that can also open local content (Android's DefaultDataSource reads file://,
+ * content:// and asset://). Channels and casts get http(s) only, so a playlist entry can never open a
+ * local or app-private file; file:// is allowed only for one of the user's own videos.
+ */
+fun streamSchemeErrorKind(url: String, isLocalVideo: Boolean): PlaybackErrorKind? {
+    preflightErrorKind(url)?.let { return it }
+    val scheme = url.trim().substringBefore("://").lowercase()
+    return when {
+        scheme in remoteSchemes -> null
+        isLocalVideo && scheme == "file" -> null
+        else -> PlaybackErrorKind.Transport
+    }
+}

@@ -107,6 +107,23 @@ class PlaybackErrorClassifierTest {
         assertNull(preflightErrorKind("file:///v.mkv"))
     }
 
+    @Test fun localSchemesOnlyForOwnVideos() {
+        // Channels and casts: only http(s); a playlist must never open local or app-private files.
+        assertNull(streamSchemeErrorKind("https://media.test/a.m3u8", isLocalVideo = false))
+        assertNull(streamSchemeErrorKind("HTTP://media.test/a.ts", isLocalVideo = false))
+        assertEquals(PlaybackErrorKind.Transport, streamSchemeErrorKind("file:///data/data/x/db", isLocalVideo = false))
+        assertEquals(PlaybackErrorKind.Transport, streamSchemeErrorKind("FILE:///sdcard/a.mp4", isLocalVideo = false))
+        assertEquals(PlaybackErrorKind.Transport, streamSchemeErrorKind("content://media/external/video/1", isLocalVideo = false))
+        assertEquals(PlaybackErrorKind.Transport, streamSchemeErrorKind("asset:///a.mp4", isLocalVideo = false))
+        assertEquals(PlaybackErrorKind.Transport, streamSchemeErrorKind("rtsp://cam.test/live", isLocalVideo = false))
+        assertEquals(PlaybackErrorKind.Missing, streamSchemeErrorKind("file:/no-slashes", isLocalVideo = false))
+        assertEquals(PlaybackErrorKind.Missing, streamSchemeErrorKind(" ", isLocalVideo = true))
+        // My videos: file:// is allowed, other local schemes still are not.
+        assertNull(streamSchemeErrorKind("file:///data/user/0/app/files/Videos/a.mp4", isLocalVideo = true))
+        assertEquals(PlaybackErrorKind.Transport, streamSchemeErrorKind("content://media/external/video/1", isLocalVideo = true))
+        assertEquals(PlaybackErrorKind.Transport, streamSchemeErrorKind("asset:///a.mp4", isLocalVideo = true))
+    }
+
     @Test fun errorDefaultsToUnknownKind() {
         assertEquals(PlaybackErrorKind.Unknown, PlaybackState.Error("x").kind)
     }

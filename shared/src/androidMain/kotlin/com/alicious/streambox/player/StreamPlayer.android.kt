@@ -11,6 +11,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.alicious.streambox.platform.isLocalVideoFileUrl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,8 @@ internal class AndroidStreamPlayer(
 
     private var lastUrl: String? = null
     private var lastUserAgent: String? = null
+    /** Set while the current URL was refused before loading, so the stopped player cannot overwrite the error. */
+    private var refused = false
 
     val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).build().also { player ->
         player.addListener(
@@ -57,6 +60,20 @@ internal class AndroidStreamPlayer(
         lastUrl = url
         lastUserAgent = userAgent
         _state.value = PlaybackState.Buffering
+
+        // DefaultDataSource below also opens file://, content:// and asset://, so channels and casts are
+        // limited to http(s); file:// only plays one of the user's own videos in filesDir/Videos.
+        refused = false
+        streamSchemeErrorKind(url, isLocalVideo = isLocalVideoFileUrl(url))?.let { kind ->
+            refused = true
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
+            _state.value = PlaybackState.Error(
+                if (kind == PlaybackErrorKind.Missing) "Invalid stream URL" else "Unsupported stream type",
+                kind,
+            )
+            return
+        }
 
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
@@ -121,6 +138,7 @@ internal class AndroidStreamPlayer(
     }
 
     private fun updateState(player: ExoPlayer) {
+        if (refused) return
         _state.value = when {
             player.playerError != null ->
                 PlaybackState.Error(player.playerError?.message)

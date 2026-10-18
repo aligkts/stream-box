@@ -143,7 +143,14 @@ Empty text clears the list; invalid input leaves stored values intact. Nothing i
 playlist URL remains unchanged; saving applies on the next Play or Retry. On a native player Error,
 `PlaybackSession` tries each distinct backup once, keeping channel ID, metadata, queue, user agent
 and mute. When exhausted it exposes the error. Retry starts again with the primary. This reacts to
-reported errors, not to an arbitrary buffering timeout. A switch request invalidates old candidates
+reported errors, not to an arbitrary buffering timeout.
+
+After the manual list, `AutoBackupCandidates` appends up to 3 automatic candidates: other channels in
+the same playlist with the same normalized name (case, diacritics, HD/FHD/UHD/4K/SD and bracket
+suffixes folded). It skips the channel itself, hidden (failed health check) channels and URLs already
+in the list. They are ordinary candidates for `nextRecoveryStep`, so the engine-switch policy runs per
+candidate. An error from a candidate is held while later candidates remain and is exposed only when
+the list is exhausted. URLs are never logged or sent to analytics. A switch request invalidates old candidates
 before repository suspension; pause and the sleep timer suppress automatic fallback.
 
 The phone player’s Car mode is a Compose audio control screen with large buttons and a landscape
@@ -308,14 +315,21 @@ The car window has a Videos tab; the template Recent screen includes My videos.
 While a car is connected, `CarLiveActivity` (iOS 16.2+) mirrors `CarPlayback` into a Live Activity
 (`CarPlaybackAttributes`: title, kind channel/cast/video, playing) shown on the Lock Screen and in the
 Dynamic Island by the `StreamBoxLiveActivity` widget extension. It ends when playback goes idle or the
-car disconnects. Display only; no buttons.
+car disconnects. On iOS 17+ the activity has play/pause and stop buttons, implemented as
+`LiveActivityIntent`s that call the shared `PlaybackSession` through a handler registered by the app.
+On iOS 16.2-16.x the activity stays display only (extension deployment target remains 16.2). Verified:
+unit tests and simulator builds; the button taps themselves and a physical iPhone were not.
 
 ### Channel health (Phase 8d)
 
 `ChannelHealthChecker` (commonMain) probes M3U channels in the background through `StreamProbe`
 (HLS manifest must start with `#EXTM3U`; other streams need a 2xx to a ranged GET; 8 s timeout,
-4 at a time). Xtream playlists are skipped because every probe counts against the account's
-connection limit. Results live in `channel_health` (schema v3) and are refreshed after 6 h; a
+4 at a time). M3U behaviour is unchanged. Xtream playlists are skipped by default because every
+probe counts against the account's connection limit; a per-playlist opt-in (`XtreamHealthOptIn`,
+switch on the channels screen) runs one probe at a time, only while nothing is playing, and cancels
+when playback starts. `StreamProbe.probe()` returns a `ProbeOutcome`; a `ConnectionLimit` outcome
+(HTTP 401/403/429/509, or a response body with connection-limit phrases such as "max connections")
+stops the pass without marking any channel. Unit-tested only; no real Xtream account was used. Results live in `channel_health` (schema v3) and are refreshed after 6 h; a
 channel that plays is marked available. Nothing is stored until some channel in the run answers,
 and a batch where nothing answers is only stored if an earlier good channel still answers, so an
 offline phone never hides everything. `ChannelHealthMonitor` starts runs (app start, car start,

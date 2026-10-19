@@ -18,6 +18,8 @@ sealed interface PlaybackState {
 }
 
 private val fixedRenderRevision = MutableStateFlow(0).asStateFlow()
+private val noSubtitleTracks = MutableStateFlow(emptyList<SubtitleTrack>()).asStateFlow()
+private val noSubtitleSelection = MutableStateFlow<String?>(null).asStateFlow()
 
 interface StreamPlayer {
     /** Changes when the underlying video renderer is replaced, independently of playback status. */
@@ -39,6 +41,15 @@ interface StreamPlayer {
     fun durationMillis(): Long? = null
 
     fun seekTo(millis: Long) = Unit
+
+    /** Embedded subtitle tracks of the loaded media (never the external file); empty while unknown. */
+    val subtitleTracks: StateFlow<List<SubtitleTrack>> get() = noSubtitleTracks
+
+    /** The selected embedded track id, or null when embedded subtitles are off. */
+    val selectedSubtitleId: StateFlow<String?> get() = noSubtitleSelection
+
+    /** Selects an embedded track by id; null turns embedded subtitles off. */
+    fun selectSubtitle(id: String?) = Unit
 
     /** True while video is routed to an external screen (AirPlay video); the compatibility engine cannot follow it. */
     val externalVideoRouteActive: Boolean get() = false

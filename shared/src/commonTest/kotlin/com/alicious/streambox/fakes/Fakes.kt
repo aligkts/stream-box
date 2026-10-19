@@ -12,6 +12,7 @@ import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.player.PlaybackErrorKind
 import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.StreamPlayer
+import com.alicious.streambox.player.SubtitleTrack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +51,16 @@ class FakeStreamPlayer : StreamPlayer {
     override fun release() {
         released = true
         mutableState.value = PlaybackState.Idle
+    }
+
+    val subtitleTracksFlow = MutableStateFlow<List<SubtitleTrack>>(emptyList())
+    val selectedSubtitleFlow = MutableStateFlow<String?>(null)
+    val subtitleSelections = mutableListOf<String?>()
+    override val subtitleTracks: StateFlow<List<SubtitleTrack>> get() = subtitleTracksFlow
+    override val selectedSubtitleId: StateFlow<String?> get() = selectedSubtitleFlow
+    override fun selectSubtitle(id: String?) {
+        subtitleSelections += id
+        selectedSubtitleFlow.value = id
     }
 
     override var externalVideoRouteActive = false

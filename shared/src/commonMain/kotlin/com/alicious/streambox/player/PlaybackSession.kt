@@ -7,6 +7,8 @@ import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
+import com.alicious.streambox.subtitles.SubtitleCues
+import com.alicious.streambox.subtitles.parseSubtitles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +55,8 @@ class PlaybackSession internal constructor(
     private val positionSaveIntervalMillis: Long = 5_000,
     /** Skips same-name channels whose last health check failed; null skips nothing. */
     private val health: ChannelHealthRepository? = null,
+    /** Reads a stored subtitle file (by file name) as text; null when it is gone or unreadable. */
+    private val localSubtitleText: (String) -> String? = { null },
 ) {
     constructor(
         playerFactory: StreamPlayerFactory,
@@ -63,9 +67,10 @@ class PlaybackSession internal constructor(
         localVideos: LocalVideoRepository,
         localVideoUrl: (String) -> String?,
         health: ChannelHealthRepository,
+        localSubtitleText: (String) -> String? = { null },
     ) : this(
         { playerFactory.create() }, repository, settingsRepository, analytics, scope, localVideos, localVideoUrl,
-        health = health,
+        health = health, localSubtitleText = localSubtitleText,
     )
 
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
@@ -176,15 +181,40 @@ class PlaybackSession internal constructor(
     private var savedLocalPositionMillis = 0L
     private var positionJob: Job? = null
 
+    private val _subtitleTracks = MutableStateFlow<List<SubtitleTrack>>(emptyList())
+    /** The engine's embedded tracks, then the external file (when one is loaded). */
+    val subtitleTracks: StateFlow<List<SubtitleTrack>> = _subtitleTracks.asStateFlow()
+    private val _selectedSubtitleId = MutableStateFlow<String?>(null)
+    /** The selected track id ([EXTERNAL_SUBTITLE_ID] for the file); null is Off. */
+    val selectedSubtitleId: StateFlow<String?> = _selectedSubtitleId.asStateFlow()
+    private val _subtitleCue = MutableStateFlow<String?>(null)
+    /** The external file's text at the current position, for the overlay; null when nothing shows. */
+    val subtitleCue: StateFlow<String?> = _subtitleCue.asStateFlow()
+    /** The user's choice for the current media; null follows the engine default. Survives engine, backup and Retry. */
+    private var subtitleIntent: SubtitleIntent? = null
+    private var externalCues: SubtitleCues? = null
+    /** Bumped on every subtitle reset, so a late [reloadExternalSubtitles] cannot apply to newer media. */
+    private var subtitleGeneration = 0
+    private var subtitleJob: Job? = null
+    private var cueJob: Job? = null
+
     /** Created on first use and re-created after [stop], because releasing a player is final. */
     val player: StreamPlayer
         get() = activePlayer ?: createPlayer().also { created ->
             activePlayer = created
             stateJob = scope.launch { created.state.collect(::onPlayerState) }
             renderJob = scope.launch { created.renderRevision.collect { _renderRevision.value++ } }
+            subtitleJob = scope.launch {
+                launch { created.subtitleTracks.collect { syncSubtitles() } }
+                created.selectedSubtitleId.collect { syncSubtitles() }
+            }
         }
 
-    fun play(channelId: String, queue: List<String>, surface: PlaybackSurface) {
+    fun play(channelId: String, queue: List<String>, surface: PlaybackSurface) = playChannel(channelId, queue, surface, keepSubtitles = false)
+
+    /** [keepSubtitles] is for Retry: the same media keeps the user's subtitle choice. */
+    private fun playChannel(channelId: String, queue: List<String>, surface: PlaybackSurface, keepSubtitles: Boolean) {
+        if (!keepSubtitles) resetSubtitles()
         resetCandidates()
         recoveryArmed = false
         autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
@@ -207,6 +237,7 @@ class PlaybackSession internal constructor(
      * not added to recently watched. [onFirstPlaying] fires once, when it actually starts.
      */
     fun playExternal(title: String?, url: String, onFirstPlaying: () -> Unit = {}) {
+        resetSubtitles()
         resetCandidates()
         recoveryArmed = false
         playbackRequested = true
@@ -215,6 +246,7 @@ class PlaybackSession internal constructor(
         playJob = scope.launch {
             stopBarrier?.await()
             leaveLocalVideo()
+            resetSubtitles() // a reload may have finished for the old video while this request waited
             resetCandidates()
             candidateIndex = 0
             autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
@@ -238,6 +270,7 @@ class PlaybackSession internal constructor(
 
     /** Plays one of the user's own videos, resuming where it was left. */
     fun playLocalVideo(id: String, surface: PlaybackSurface) {
+        resetSubtitles()
         resetCandidates()
         recoveryArmed = false
         playbackRequested = true
@@ -255,6 +288,7 @@ class PlaybackSession internal constructor(
                 return@launch
             }
             leaveLocalVideo()
+            resetSubtitles() // a reload may have finished for the old video while this request waited
             resetCandidates()
             candidateIndex = 0
             autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
@@ -270,6 +304,8 @@ class PlaybackSession internal constructor(
             pendingSeekMillis = if (restartFromBeginning) 0 else resumeFrom(video.positionMillis, video.durationMillis)
             savedLocalPositionMillis = pendingSeekMillis
             val active = player
+            // Before the media loads, so the engine's default embedded track is turned off from the start.
+            loadExternalSubtitles(video.subtitleFileName)
             val keepMuted = active.isMuted()
             recoveryArmed = true
             active.setMedia(url = url, userAgent = null)
@@ -334,7 +370,7 @@ class PlaybackSession internal constructor(
         val active = activePlayer ?: return
         val channel = _current.value
         if (channel != null) {
-            play(channel.id, queue, surface)
+            playChannel(channel.id, queue, surface, keepSubtitles = true)
         } else {
             resetTracking()
             autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
@@ -354,12 +390,14 @@ class PlaybackSession internal constructor(
         playJob?.cancel()
         stateJob?.cancel()
         renderJob?.cancel()
+        subtitleJob?.cancel()
         activePlayer?.let { leavingPlayer ->
             val barrier = CompletableDeferred<Unit>()
             stopBarrier = barrier
             leavingPlayer.releaseWhenStopped { barrier.complete(Unit) }
         }
         activePlayer = null
+        resetSubtitles()
         _renderRevision.value++
         queue = emptyList()
         index = -1
@@ -386,6 +424,7 @@ class PlaybackSession internal constructor(
     private fun step(delta: Int) {
         val target = queue.getOrNull(index + delta) ?: return
         val targetIndex = index + delta
+        resetSubtitles()
         resetCandidates()
         recoveryArmed = false
         playbackRequested = true
@@ -400,6 +439,8 @@ class PlaybackSession internal constructor(
     }
 
     private suspend fun start(channel: Channel) {
+        // Coming from a video: a reload may have finished for it while this request waited. Retry keeps the choice.
+        if (_external.value != null) resetSubtitles()
         resetCandidates()
         leaveLocalVideo()
         resetTracking()
@@ -618,6 +659,98 @@ class PlaybackSession internal constructor(
         savedLocalPositionMillis = 0
     }
 
+    /**
+     * Chooses a subtitle track: null is Off, [EXTERNAL_SUBTITLE_ID] the user's file, otherwise an embedded
+     * track of [subtitleTracks]. Unknown ids are ignored. While the engine switches, the choice is applied
+     * when the new engine reports its tracks.
+     */
+    fun selectSubtitle(id: String?) {
+        val active = activePlayer ?: return
+        subtitleIntent = when (id) {
+            null -> SubtitleIntent.Off
+            EXTERNAL_SUBTITLE_ID -> if (externalCues != null) SubtitleIntent.External else return
+            else -> active.subtitleTracks.value.firstOrNull { it.id == id }
+                ?.let { SubtitleIntent.Embedded(it.label, it.language) } ?: return
+        }
+        active.selectSubtitle(if (id == EXTERNAL_SUBTITLE_ID) null else id)
+        publishSubtitles()
+        updateCue()
+    }
+
+    /** Re-reads the subtitle file of the loaded video after the user added or removed one. */
+    fun reloadExternalSubtitles(videoId: String) {
+        if (_external.value?.localVideoId != videoId) return
+        val generation = subtitleGeneration
+        scope.launch {
+            val video = localVideos?.get(videoId)
+            if (generation != subtitleGeneration || _external.value?.localVideoId != videoId) return@launch
+            if (video?.subtitleFileName != null && loadExternalSubtitles(video.subtitleFileName)) return@launch
+            externalCues = null
+            cueJob?.cancel()
+            cueJob = null
+            if (subtitleIntent == SubtitleIntent.External) subtitleIntent = SubtitleIntent.Off
+            syncSubtitles()
+            updateCue()
+        }
+    }
+
+    /** Loads and selects the stored file; false (and nothing changed) when there is none or it has no cues. */
+    private fun loadExternalSubtitles(fileName: String?): Boolean {
+        val cues = fileName?.let(localSubtitleText)?.let(::parseSubtitles)?.takeIf { it.size > 0 } ?: return false
+        externalCues = cues
+        subtitleIntent = SubtitleIntent.External
+        syncSubtitles()
+        cueJob?.cancel()
+        cueJob = scope.launch {
+            while (true) {
+                updateCue()
+                delay(CUE_INTERVAL_MILLIS)
+            }
+        }
+        return true
+    }
+
+    /** New media follows the engine default again. */
+    private fun resetSubtitles() {
+        subtitleGeneration++
+        subtitleIntent = null
+        externalCues = null
+        cueJob?.cancel()
+        cueJob = null
+        _subtitleCue.value = null
+        publishSubtitles()
+    }
+
+    /** Makes the engine follow the intent, then republishes what it reports. */
+    private fun syncSubtitles() {
+        val active = activePlayer
+        if (active != null) {
+            reconcileSubtitle(subtitleIntent, active.subtitleTracks.value, active.selectedSubtitleId.value)
+                ?.let { active.selectSubtitle(it.id) }
+        }
+        publishSubtitles()
+    }
+
+    private fun publishSubtitles() {
+        val active = activePlayer
+        val embedded = active?.subtitleTracks?.value.orEmpty()
+        _subtitleTracks.value = if (externalCues != null) embedded + EXTERNAL_SUBTITLE_TRACK else embedded
+        _selectedSubtitleId.value = when {
+            active == null -> null
+            subtitleIntent == SubtitleIntent.External -> EXTERNAL_SUBTITLE_ID
+            else -> active.selectedSubtitleId.value
+        }
+    }
+
+    private fun updateCue() {
+        val cues = externalCues
+        _subtitleCue.value = when {
+            cues == null || subtitleIntent != SubtitleIntent.External -> null
+            pendingSeekMillis > 0 -> null // before the resume seek the engine still reports the start
+            else -> cues.textAt(activePlayer?.positionMillis() ?: 0)
+        }
+    }
+
     private fun resetTracking() {
         successTracked = false
         failureTracked = false
@@ -628,5 +761,7 @@ class PlaybackSession internal constructor(
 
     private companion object {
         const val NO_AUTO_COMPATIBILITY = -1
+        const val CUE_INTERVAL_MILLIS = 200L
+        val EXTERNAL_SUBTITLE_TRACK = SubtitleTrack(EXTERNAL_SUBTITLE_ID, "Subtitle file", null, isExternal = true)
     }
 }

@@ -9,4 +9,6 @@ data class LocalVideo(
     val positionMillis: Long,
     val sizeBytes: Long,
     val addedAt: Long,
+    /** The user's subtitle file stored next to the video in app storage, if any. */
+    val subtitleFileName: String? = null,
 )

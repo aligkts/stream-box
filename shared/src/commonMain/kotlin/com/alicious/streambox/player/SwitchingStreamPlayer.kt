@@ -18,6 +18,10 @@ class SwitchingStreamPlayer internal constructor(
     override val state = _state.asStateFlow()
     private val _renderRevision = MutableStateFlow(0)
     override val renderRevision: StateFlow<Int> = _renderRevision.asStateFlow()
+    private val _subtitleTracks = MutableStateFlow<List<SubtitleTrack>>(emptyList())
+    override val subtitleTracks: StateFlow<List<SubtitleTrack>> = _subtitleTracks.asStateFlow()
+    private val _selectedSubtitleId = MutableStateFlow<String?>(null)
+    override val selectedSubtitleId: StateFlow<String?> = _selectedSubtitleId.asStateFlow()
     var renderPlayer: StreamPlayer = nativeFactory()
         private set
     override val compatibilityEngineAvailable get() = compatibilityFactory != null
@@ -39,7 +43,11 @@ class SwitchingStreamPlayer internal constructor(
 
     private fun observeBackend() {
         val backend = renderPlayer
-        val job = scope.launch(start = CoroutineStart.LAZY) { backend.state.collect { _state.value = it } }
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            launch { backend.subtitleTracks.collect { _subtitleTracks.value = it } }
+            launch { backend.selectedSubtitleId.collect { _selectedSubtitleId.value = it } }
+            backend.state.collect { _state.value = it }
+        }
         subscription = job
         job.start()
     }
@@ -71,7 +79,14 @@ class SwitchingStreamPlayer internal constructor(
         if (stopping) return
         stopping = true
         subscription?.cancel()
+        clearSubtitles()
         renderPlayer.releaseWhenStopped(::backendStopped)
+    }
+
+    /** The leaving engine's tracks and ids mean nothing to its replacement. */
+    private fun clearSubtitles() {
+        _subtitleTracks.value = emptyList()
+        _selectedSubtitleId.value = null
     }
 
     private fun backendStopped() {
@@ -106,6 +121,7 @@ class SwitchingStreamPlayer internal constructor(
     override val externalVideoRouteActive get() = !stopping && renderPlayer.externalVideoRouteActive
     override val pictureInPictureActive get() = !stopping && renderPlayer.pictureInPictureActive
     override fun seekTo(millis: Long) { if (!stopping && !released) renderPlayer.seekTo(millis) }
+    override fun selectSubtitle(id: String?) { if (!stopping && !released) renderPlayer.selectSubtitle(id) }
     override fun retry() { lastUrl?.let { setMedia(it, lastUserAgent) } }
     override fun release() = releaseWhenStopped {}
     override fun releaseWhenStopped(onStopped: () -> Unit) {
@@ -114,6 +130,7 @@ class SwitchingStreamPlayer internal constructor(
         if (released) return
         released = true; lastUrl = null; lastUserAgent = null
         subscription?.cancel()
+        clearSubtitles()
         _state.value = PlaybackState.Idle
         if (!stopping) { stopping = true; renderPlayer.releaseWhenStopped(::backendStopped) }
     }

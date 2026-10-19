@@ -72,6 +72,8 @@ class SwitchingStreamPlayerTest {
         var completion: (() -> Unit)? = null
         override fun releaseWhenStopped(onStopped: () -> Unit) { completion = onStopped }
         fun finishStop() { backend.release(); completion?.invoke(); completion = null }
+        val selections = mutableListOf<String?>()
+        override fun selectSubtitle(id: String?) { selections += id }
     }
 
     @Test fun nativeWaitsForCompatibilityStopAndNewestRequestWins() = runTest {
@@ -113,5 +115,46 @@ class SwitchingStreamPlayerTest {
         assertTrue(wrapper.pictureInPictureActive)
         native.externalVideoRouteActive = true
         assertTrue(wrapper.externalVideoRouteActive)
+    }
+
+    @Test fun subtitleTracksFollowTheActiveBackend() = runTest {
+        val native = FakeStreamPlayer()
+        val compat = FakeStreamPlayer()
+        val wrapper = SwitchingStreamPlayer({ native }, { compat }, CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
+        wrapper.setMedia("https://media.test/a", null)
+        val n = SubtitleTrack("av:0", "English", "en")
+        native.subtitleTracksFlow.value = listOf(n)
+        native.selectedSubtitleFlow.value = "av:0"
+        assertEquals(listOf(n), wrapper.subtitleTracks.value)
+        assertEquals("av:0", wrapper.selectedSubtitleId.value)
+        wrapper.useCompatibilityEngine()
+        assertEquals(emptyList(), wrapper.subtitleTracks.value)
+        assertNull(wrapper.selectedSubtitleId.value)
+        native.subtitleTracksFlow.value = listOf(n, n.copy(id = "av:1"))
+        assertEquals(emptyList(), wrapper.subtitleTracks.value) // the old engine is no longer observed
+        val c = SubtitleTrack("c", "English", "en")
+        compat.subtitleTracksFlow.value = listOf(c)
+        compat.selectedSubtitleFlow.value = "c"
+        assertEquals(listOf(c), wrapper.subtitleTracks.value)
+        assertEquals("c", wrapper.selectedSubtitleId.value)
+        wrapper.release()
+        assertEquals(emptyList(), wrapper.subtitleTracks.value)
+        assertNull(wrapper.selectedSubtitleId.value)
+    }
+
+    @Test fun selectSubtitleGoesToActiveBackendOnlyAndIsDroppedWhileStopping() = runTest {
+        val native = DelayedStop()
+        val compat = FakeStreamPlayer()
+        val wrapper = SwitchingStreamPlayer({ native }, { compat }, CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
+        wrapper.setMedia("https://media.test/a", null)
+        wrapper.useCompatibilityEngine()
+        wrapper.selectSubtitle("x") // native is stopping: dropped
+        native.finishStop()
+        wrapper.selectSubtitle("c")
+        assertEquals(listOf<String?>("c"), compat.subtitleSelections)
+        assertTrue(native.selections.isEmpty())
+        wrapper.release()
+        wrapper.selectSubtitle(null)
+        assertEquals(listOf<String?>("c"), compat.subtitleSelections)
     }
 }

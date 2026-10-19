@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 class SubtitleParserTest {
     @Test
     fun parsesSrtWithCrlfAndBom() {
-        val cues = parseSubtitles("﻿1\r\n00:00:01,000 --> 00:00:02,500\r\nHello\r\nWorld\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nBye\r\n")
+        val cues = parseSubtitles("\uFEFF1\r\n00:00:01,000 --> 00:00:02,500\r\nHello\r\nWorld\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nBye\r\n")
         assertEquals(2, cues.size)
         assertEquals("Hello\nWorld", cues.textAt(1_000))
         assertNull(cues.textAt(2_500))
@@ -95,6 +95,44 @@ class SubtitleParserTest {
             sb.append("${i + 1}\n${ts(ms)} --> ${ts(ms + 5)}\nx\n\n")
         }
         assertEquals(MAX_SUBTITLE_CUES, parseSubtitles(sb.toString()).size)
+    }
+
+    @Test
+    fun manyUnterminatedAnglesAreLinearAndKeptAsText() {
+        val cues = parseSubtitles("1\n00:00:01,000 --> 00:00:02,000\n" + "<".repeat(1_000_000) + "\n")
+        assertEquals(1, cues.size)
+        assertEquals(1_000, cues.textAt(1_500)!!.length)
+    }
+
+    @Test
+    fun manyUnterminatedAssOverridesAreLinear() {
+        val cues = parseSubtitles("1\n00:00:01,000 --> 00:00:02,000\n" + "{\\".repeat(500_000) + "\n")
+        assertEquals(1, cues.size)
+        assertEquals(1_000, cues.textAt(1_500)!!.length)
+    }
+
+    @Test
+    fun unterminatedTagIsLiteralText() {
+        val cues = parseSubtitles("1\n00:00:01,000 --> 00:00:02,000\na < b\n")
+        assertEquals("a < b", cues.textAt(1_500))
+    }
+
+    @Test
+    fun outOfRangeTimestampsSkipCue() {
+        val cues = parseSubtitles(
+            "1\n100:00:00,000 --> 100:00:01,000\nA\n\n" +
+                "2\n00:60:00,000 --> 00:61:00,000\nB\n\n" +
+                "3\n00:00:60,000 --> 00:01:00,000\nC\n\n" +
+                "4\n99999999999999999999:00:00,000 --> 99999999999999999999:00:01,000\nD\n\n" +
+                "5\n99:59:59,999 --> 99:59:59,999\nE\n",
+        )
+        assertEquals(1, cues.size)
+    }
+
+    @Test
+    fun webvttHeaderDirectlyFollowedByCueKeepsCue() {
+        val cues = parseSubtitles("WEBVTT\n00:01.000 --> 00:02.000\nHi\n")
+        assertEquals("Hi", cues.textAt(1_500))
     }
 
     private fun ts(ms: Long): String {

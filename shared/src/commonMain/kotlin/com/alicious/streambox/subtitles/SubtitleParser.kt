@@ -43,17 +43,16 @@ class SubtitleCues(cues: List<SubtitleCue>) {
 }
 
 private val TIME = Regex("""(?:(\d+):)?(\d{1,2}):(\d{2})[,.](\d{1,3})""")
-private val TAG = Regex("""<[^>]*>""")
-private val ASS = Regex("""\{\\[^}]*\}""")
+private const val MAX_LINE_CHARS = 1_000
 private val SKIPPED_HEADERS = listOf("WEBVTT", "NOTE", "STYLE", "REGION")
 
 fun parseSubtitles(text: String): SubtitleCues {
-    val normalised = text.replace("\r\n", "\n").replace('\r', '\n').removePrefix("﻿")
+    val normalised = text.replace("\r\n", "\n").replace('\r', '\n').removePrefix("\uFEFF")
     val cues = ArrayList<SubtitleCue>()
     for (block in normalised.split(Regex("\n[ \t]*\n+"))) {
         val lines = block.split('\n')
         val first = lines.firstOrNull { it.isNotBlank() }?.trim() ?: continue
-        if (SKIPPED_HEADERS.any { first == it || first.startsWith("$it ") || first.startsWith("$it\t") }) continue
+        if (SKIPPED_HEADERS.any { it != "WEBVTT" && (first == it || first.startsWith("$it ") || first.startsWith("$it\t")) }) continue
         val timeIndex = lines.indexOfFirst { it.contains("-->") }
         if (timeIndex < 0) continue
         val parts = lines[timeIndex].split("-->")
@@ -74,11 +73,38 @@ private fun parseTime(s: String): Long? {
     val h = m.groupValues[1].ifEmpty { "0" }.toLongOrNull() ?: return null
     val min = m.groupValues[2].toLong()
     val sec = m.groupValues[3].toLong()
+    if (h > 99 || min >= 60 || sec >= 60) return null
     val ms = m.groupValues[4].padEnd(3, '0').toLong()
     return ((h * 60 + min) * 60 + sec) * 1000 + ms
 }
 
-private fun cleanLine(line: String): String =
-    line.replace(ASS, "").replace(TAG, "")
+private fun cleanLine(raw: String): String {
+    val line = if (raw.length > MAX_LINE_CHARS) raw.substring(0, MAX_LINE_CHARS) else raw
+    val sb = StringBuilder(line.length)
+    var noTagClose = false
+    var noAssClose = false
+    var i = 0
+    while (i < line.length) {
+        val c = line[i]
+        if (c == '<' && !noTagClose) {
+            val j = line.indexOf('>', i + 1)
+            if (j >= 0) {
+                i = j + 1
+                continue
+            }
+            noTagClose = true
+        } else if (c == '{' && !noAssClose && i + 1 < line.length && line[i + 1] == '\\') {
+            val j = line.indexOf('}', i + 2)
+            if (j >= 0) {
+                i = j + 1
+                continue
+            }
+            noAssClose = true
+        }
+        sb.append(c)
+        i++
+    }
+    return sb.toString()
         .replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
         .trim()
+}

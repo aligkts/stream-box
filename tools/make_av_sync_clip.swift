@@ -93,18 +93,19 @@ for frame in 0..<totalFrames {
     }
 }
 video.markAsFinished(); audio.markAsFinished()
-let done = DispatchSemaphore(value: 0)
 writer.endSession(atSourceTime: CMTime(value: CMTimeValue(seconds), timescale: 1))
-writer.finishWriting { done.signal() }
-done.wait()
+await writer.finishWriting()
 guard writer.status == .completed else { fail("finishWriting: \(String(describing: writer.error))") }
 
 // Self-check: decode the file and confirm the flash frames and beep onsets land on whole seconds.
 let asset = AVURLAsset(url: output)
-let duration = CMTimeGetSeconds(asset.duration)
+guard let loadedDuration = try? await asset.load(.duration) else { fail("duration load") }
+let duration = CMTimeGetSeconds(loadedDuration)
 guard abs(duration - Double(seconds)) < 0.1 else { fail("duration \(duration)") }
-guard let videoTrack = asset.tracks(withMediaType: .video).first, let audioTrack = asset.tracks(withMediaType: .audio).first,
-      videoTrack.naturalSize == CGSize(width: width, height: height) else { fail("tracks") }
+guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
+      let audioTrack = try? await asset.loadTracks(withMediaType: .audio).first,
+      let naturalSize = try? await videoTrack.load(.naturalSize),
+      naturalSize == CGSize(width: width, height: height) else { fail("tracks") }
 guard let reader = try? AVAssetReader(asset: asset) else { fail("reader") }
 let videoOut = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
 let audioOut = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM,

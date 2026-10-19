@@ -257,7 +257,7 @@ final class MirroringOrientationProbe: UIResponder, UIApplicationDelegate {
               CGImageSourceGetCount(source) == 1,
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw ProbeFailure(reason: "JPEG decode failed") }
         try require(image.width == w && image.height == h, "EXIF\(orientation) JPEG dimensions mismatch")
-        try OrientationPixelAudit.verifyReconstruction(packet.payload, expected: corners, width: w, height: h)
+        try OrientationPixelAudit.verifyReconstruction(packet.payload, orientation: orientation, expected: corners, width: w, height: h)
         var rgba = [UInt8](repeating: 0, count: w * h * 4)
         try rgba.withUnsafeMutableBytes { bytes in
             guard let context = CGContext(data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
@@ -346,7 +346,12 @@ private enum OrientationPixelAudit {
             return match
         }
     }
-    static func verifyReconstruction(_ jpeg: Data, expected: [Int], width: Int, height: Int) throws {
+    /// Audit failures name the case, e.g. "EXIF3 audit JPEG corner oracle mismatch".
+    static func verifyReconstruction(_ jpeg: Data, orientation: Int, expected: [Int], width: Int, height: Int) throws {
+        do { try verifyReconstruction(jpeg, expected: expected, width: width, height: height) }
+        catch let failure as ProbeFailure { throw ProbeFailure(reason: "EXIF\(orientation) \(failure.reason)") }
+    }
+    private static func verifyReconstruction(_ jpeg: Data, expected: [Int], width: Int, height: Int) throws {
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw ProbeFailure(reason: "audit JPEG decode failed") }
         try check(image.width == width && image.height == height, "audit JPEG dimensions mismatch")
@@ -403,7 +408,7 @@ private enum HostOrientationAudit {
                     throw ProbeFailure(reason: "audit JPEG encoding failed")
                 }
                 let w = orientation >= 6 ? 96 : 160, h = orientation >= 6 ? 160 : 96
-                try OrientationPixelAudit.verifyReconstruction(jpeg, expected: oracle, width: w, height: h)
+                try OrientationPixelAudit.verifyReconstruction(jpeg, orientation: orientation, expected: oracle, width: w, height: h)
                 if orientation == 6 || orientation == 8 {
                     let swapped = CIImage(cvPixelBuffer: pixels).oriented(forExifOrientation: Int32(orientation == 6 ? 8 : 6))
                     guard let cg = context.createCGImage(swapped, from: swapped.extent) else { throw ProbeFailure(reason: "swapped image failed") }

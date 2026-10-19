@@ -3,7 +3,8 @@
 # PROBE_MODE=compile builds/signs without touching any simulator.
 # PROBE_MODE=host-audit runs generated CoreImage/JPEG/reconstruction tests on the Mac only.
 # PROBE_SWAP_ORIENTATION=1 makes the host audit swap 6/8 and must FAIL.
-# PROBE_NEGATIVE_CONTROL=1 omits orientation attachments; a run must FAIL at EXIF3.
+# PROBE_NEGATIVE_CONTROL=1 omits orientation attachments; the probe must FAIL at EXIF3 on the corner
+# oracle, and the runner then exits 0 (any other outcome, including a pass, exits non-zero).
 set -euo pipefail
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode 26.5.app/Contents/Developer}"
 export PYTHONDONTWRITEBYTECODE=1
@@ -54,7 +55,8 @@ result_path=pathlib.Path(os.environ['RESULT_PATH'])
 try:
     sim('install',udid,os.environ['APP'])
     args=[run_id]
-    if os.environ.get('PROBE_NEGATIVE_CONTROL')=='1': args.append('--omit-orientation')
+    negative=os.environ.get('PROBE_NEGATIVE_CONTROL')=='1'
+    if negative: args.append('--omit-orientation')
     sim('launch','--terminate-running-process',udid,bundle,*args); launched=True
     docs=pathlib.Path(sim('get_app_container',udid,bundle,'data').stdout.strip())/'Documents'
     deadline=time.monotonic()+40
@@ -65,6 +67,13 @@ try:
             if result.get('runID')==run_id:
                 result_path.write_text(json.dumps(result,indent=2)+'\n')
                 print(json.dumps(result,indent=2),flush=True)
+                if negative:
+                    cases=[row.get('case') for row in result.get('results',[])]
+                    failure=result.get('failure') or ''
+                    if not result['allPassed'] and cases==['EXIF1'] and failure.startswith('EXIF3 ') and 'corner oracle' in failure:
+                        print('Negative control OK: missing orientation failed at EXIF3 on the corner oracle.',flush=True)
+                        break
+                    raise SystemExit('Negative control did not fail at EXIF3 on the corner oracle')
                 if not result['allPassed']: raise SystemExit(1)
                 break
         time.sleep(.1)

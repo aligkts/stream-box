@@ -8,7 +8,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$(mktemp -d /tmp/streambox-mirror-probe.XXXXXX)"
 APP="$BUILD/MirrorPhoneProbe.app"
 # Optional sustained memory soak after the first media phase (seconds, e.g. 600); 0 = off.
+# A soak compares the footprint at minute 1 with the end, so it must last at least 120 s.
 export PROBE_SOAK_SECONDS="${PROBE_SOAK_SECONDS:-0}"
+if ! [[ "$PROBE_SOAK_SECONDS" =~ ^[0-9]+$ ]] || { (( PROBE_SOAK_SECONDS != 0 )) && (( PROBE_SOAK_SECONDS < 120 || PROBE_SOAK_SECONDS > 3600 )); }; then
+  echo 'PROBE_SOAK_SECONDS must be 0 (off) or a whole number from 120 to 3600' >&2; exit 2
+fi
 export BUILD APP SIMULATOR_UDID
 export RESULT_PATH="${RESULT_PATH:-/tmp/streambox-mirroring-phone-results.json}"
 export SCREENSHOT_PATH="${SCREENSHOT_PATH:-/tmp/streambox-mirroring-phone.png}"
@@ -33,7 +37,7 @@ codesign --force --sign - --entitlements "$BUILD/probe.entitlements" "$APP"
 python3 - <<'PYRUN'
 import json, os, pathlib, subprocess, time, uuid
 soak=float(os.environ.get('PROBE_SOAK_SECONDS') or 0)
-if soak<0 or soak>3600: raise SystemExit('PROBE_SOAK_SECONDS must be between 0 and 3600')
+if soak!=0 and not 120<=soak<=3600: raise SystemExit('PROBE_SOAK_SECONDS must be 0 (off) or from 120 to 3600')
 udid=os.environ['SIMULATOR_UDID']; bundle='com.alicious.streambox.mirrorprobe'; run_id=str(uuid.uuid4())
 child_env=dict(os.environ, SIMCTL_CHILD_PROBE_SOAK_SECONDS=str(int(soak)))
 def sim(*args, check=True):

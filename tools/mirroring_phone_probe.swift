@@ -93,7 +93,8 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
             if soakMinuteFootprint == nil, elapsed >= 60 { soakMinuteFootprint = SampleHandler.currentFootprintBytes() }
             if elapsed >= soakSeconds {
                 let end = SampleHandler.currentFootprintBytes()
-                let minute = soakMinuteFootprint ?? end
+                // Without the minute-1 sample there is nothing to compare against: never pass trivially.
+                guard let minute = soakMinuteFootprint else { finish("soak ended before the minute-1 footprint sample"); return }
                 let growth = end - minute
                 guard minute > 0, growth < 5 * 1_048_576, soakMaxQueuedVideo <= 3, soakMaxQueuedAudio <= 12,
                       receiver.status == "Receiving preview", let m = receiver.metricsSummary, m.samples > 0 else {

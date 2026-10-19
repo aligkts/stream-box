@@ -39,6 +39,7 @@ import com.alicious.streambox.dlna.CastQuota
 import com.alicious.streambox.presentation.theme.StreamBoxColors
 import com.alicious.streambox.resources.Res
 import com.alicious.streambox.resources.cast_apps_body
+import com.alicious.streambox.resources.cast_apps_mirror_body
 import com.alicious.streambox.resources.guide_dlna
 import com.alicious.streambox.resources.guide_mirror
 import com.alicious.streambox.resources.guide_protected
@@ -121,6 +122,8 @@ fun CastScreen(viewModel: CastViewModel = koinViewModel()) {
         Spacer(modifier = Modifier.height(20.dp))
         SectionTitle(stringResource(Res.string.cast_apps_title))
         Body(stringResource(Res.string.cast_apps_body))
+        // Screen mirroring exists only where the section below is shown (iOS).
+        if (viewModel.mirrorSupported) Body(stringResource(Res.string.cast_apps_mirror_body))
         Spacer(modifier = Modifier.height(10.dp))
         Body(stringResource(Res.string.cast_network_note))
         if (viewModel.mirrorSupported) {

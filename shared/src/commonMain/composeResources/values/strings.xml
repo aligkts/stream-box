@@ -149,7 +149,8 @@
     <string name="cast_step_2">In an app with a Cast or DLNA button, start a video and tap Cast.</string>
     <string name="cast_step_3">Choose “StreamBox (Car)”. The video plays on the car screen.</string>
     <string name="cast_apps_title">Which apps work</string>
-    <string name="cast_apps_body">Apps that cast over DLNA / UPnP, such as Web Video Caster. For YouTube and similar apps, use screen mirroring below.</string>
+    <string name="cast_apps_body">Apps that cast over DLNA / UPnP, such as Web Video Caster.</string>
+    <string name="cast_apps_mirror_body">For YouTube and similar apps, use screen mirroring below.</string>
     <string name="mirror_title">Screen mirroring</string>
     <string name="mirror_unavailable_body">Connect to CarPlay to mirror your iPhone screen to the car.</string>
     <string name="mirror_idle_title">Mirror your screen to the car</string>

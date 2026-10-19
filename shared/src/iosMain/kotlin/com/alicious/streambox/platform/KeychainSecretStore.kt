@@ -1,18 +1,14 @@
 package com.alicious.streambox.platform
 
-import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
-import kotlinx.cinterop.reinterpret
-import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import platform.CoreFoundation.CFDictionaryAddValue
 import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFDictionaryRef
-import platform.CoreFoundation.CFMutableDictionaryRef
+import platform.CoreFoundation.CFRelease
 import platform.CoreFoundation.CFTypeRefVar
 import platform.CoreFoundation.kCFBooleanTrue
 import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
@@ -27,6 +23,8 @@ import platform.Foundation.dataUsingEncoding
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
+import platform.Security.SecItemUpdate
+import platform.Security.errSecItemNotFound
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessible
 import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -40,58 +38,72 @@ import platform.Security.kSecReturnData
 import platform.Security.kSecValueData
 
 /** Keychain-backed [SecretStore]. Never logs keys' values. */
-@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+@OptIn(ExperimentalForeignApi::class)
 class KeychainSecretStore(
     private val service: String = "com.alicious.streambox.secrets",
 ) : SecretStore {
 
-    override fun get(key: String): String? = memScoped {
-        val query = query(key) {
-            CFDictionaryAddValue(it, kSecReturnData, kCFBooleanTrue)
-            CFDictionaryAddValue(it, kSecMatchLimit, kSecMatchLimitOne)
+    override fun get(key: String): String? = withQuery(key) { query ->
+        CFDictionaryAddValue(query, kSecReturnData, kCFBooleanTrue)
+        CFDictionaryAddValue(query, kSecMatchLimit, kSecMatchLimitOne)
+        memScoped {
+            val result = alloc<CFTypeRefVar>()
+            if (SecItemCopyMatching(query, result.ptr) != errSecSuccess) return@memScoped null
+            val data = CFBridgingRelease(result.value) as? NSData ?: return@memScoped null
+            NSString.create(data = data, encoding = NSUTF8StringEncoding)?.toString()
         }
-        val result = alloc<CFTypeRefVar>()
-        val status = SecItemCopyMatching(query, result.ptr)
-        if (status != errSecSuccess) return@memScoped null
-        val data = CFBridgingRelease(result.value) as? NSData ?: return@memScoped null
-        NSString.create(data = data, encoding = NSUTF8StringEncoding)?.toString()
     }
 
     override fun set(key: String, value: String) {
         addItem(key, value)
     }
 
-    /** Delete-then-add; returns the OSStatus of the add (never includes the value). */
+    /** Update in place, else add; the old value survives a failed write. Returns the OSStatus (never the value). */
     internal fun addItem(key: String, value: String): Int {
-        remove(key)
         val data = (value as NSString).dataUsingEncoding(NSUTF8StringEncoding) ?: return -1
         val dataRef = CFBridgingRetain(data)
         try {
-            val attrs = query(key) {
-                CFDictionaryAddValue(it, kSecValueData, dataRef)
-                CFDictionaryAddValue(it, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+            val updated = withQuery(key) { query ->
+                val changes = newDictionary()
+                try {
+                    CFDictionaryAddValue(changes, kSecValueData, dataRef)
+                    SecItemUpdate(query, changes)
+                } finally {
+                    CFRelease(changes)
+                }
             }
-            return SecItemAdd(attrs, null)
+            if (updated != errSecItemNotFound) return updated
+            return withQuery(key) { query ->
+                CFDictionaryAddValue(query, kSecValueData, dataRef)
+                CFDictionaryAddValue(query, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+                SecItemAdd(query, null)
+            }
         } finally {
-            platform.CoreFoundation.CFRelease(dataRef)
+            CFRelease(dataRef)
         }
     }
 
     override fun remove(key: String) {
-        SecItemDelete(query(key) {})
+        withQuery(key) { SecItemDelete(it) }
     }
 
-    private fun query(key: String, extra: (CFMutableDictionaryRef?) -> Unit): CFDictionaryRef? {
-        val dict = CFDictionaryCreateMutable(null, 0, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
+    private fun newDictionary() =
+        CFDictionaryCreateMutable(null, 0, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
+
+    /** Builds the base query, runs [block], and releases every +1 CF object created for it. */
+    private fun <T> withQuery(key: String, block: (CFDictionaryRef?) -> T): T {
+        val dict = newDictionary()
         val serviceRef = CFBridgingRetain(service)
         val accountRef = CFBridgingRetain(key)
-        CFDictionaryAddValue(dict, kSecClass, kSecClassGenericPassword)
-        CFDictionaryAddValue(dict, kSecAttrService, serviceRef)
-        CFDictionaryAddValue(dict, kSecAttrAccount, accountRef)
-        extra(dict)
-        // The dictionary retains its values; release our +1 refs.
-        platform.CoreFoundation.CFRelease(serviceRef)
-        platform.CoreFoundation.CFRelease(accountRef)
-        return dict
+        try {
+            CFDictionaryAddValue(dict, kSecClass, kSecClassGenericPassword)
+            CFDictionaryAddValue(dict, kSecAttrService, serviceRef)
+            CFDictionaryAddValue(dict, kSecAttrAccount, accountRef)
+            return block(dict)
+        } finally {
+            CFRelease(dict)
+            CFRelease(serviceRef)
+            CFRelease(accountRef)
+        }
     }
 }

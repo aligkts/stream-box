@@ -10,7 +10,6 @@ import com.alicious.streambox.billing.createBillingRepository
 import com.alicious.streambox.crash.CrashReporter
 import com.alicious.streambox.crash.createPlatformCrashReporter
 import com.alicious.streambox.data.local.DatabaseDriverFactory
-import com.alicious.streambox.platform.SecretStore
 import com.alicious.streambox.data.m3u.M3uParser
 import com.alicious.streambox.data.network.HttpStreamProbe
 import com.alicious.streambox.data.network.StreamProbe
@@ -34,6 +33,7 @@ import com.alicious.streambox.platform.LocalVideoFiles
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
+import com.alicious.streambox.platform.SecretStore
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.StreamPlayerFactory
 import com.alicious.streambox.presentation.components.NowPlayingBarViewModel

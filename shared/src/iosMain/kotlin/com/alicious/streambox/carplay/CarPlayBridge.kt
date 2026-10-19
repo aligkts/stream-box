@@ -4,10 +4,10 @@ import com.alicious.streambox.analytics.Analytics
 import com.alicious.streambox.analytics.AnalyticsEvents
 import com.alicious.streambox.data.local.DatabaseDriverFactory
 import com.alicious.streambox.di.initKoin
-import com.alicious.streambox.platform.KeychainSecretStore
 import com.alicious.streambox.domain.playlist.ChannelHealthMonitor
 import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
+import com.alicious.streambox.platform.KeychainSecretStore
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.IosStreamPlayer
 import com.alicious.streambox.player.SwitchingStreamPlayer

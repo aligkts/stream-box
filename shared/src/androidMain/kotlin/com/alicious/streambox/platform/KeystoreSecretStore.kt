@@ -2,9 +2,11 @@ package com.alicious.streambox.platform
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
+import java.security.UnrecoverableKeyException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -29,8 +31,15 @@ class KeystoreSecretStore(context: Context) : SecretStore {
     }
 
     override fun set(key: String, value: String) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        val cipher = try {
+            encryptCipher()
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            resetKey()
+            encryptCipher()
+        } catch (_: UnrecoverableKeyException) {
+            resetKey()
+            encryptCipher()
+        }
         val blob = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         prefs.edit().putString(key, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
     }
@@ -39,6 +48,16 @@ class KeystoreSecretStore(context: Context) : SecretStore {
         prefs.edit().remove(key).apply()
     }
 
+    private fun encryptCipher(): Cipher =
+        Cipher.getInstance(TRANSFORMATION).also { it.init(Cipher.ENCRYPT_MODE, secretKey()) }
+
+    /** Drops an unusable key; previously stored values become unreadable and read as null. */
+    @Synchronized
+    private fun resetKey() {
+        runCatching { KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }.deleteEntry(ALIAS) }
+    }
+
+    @Synchronized
     private fun secretKey(): SecretKey {
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }

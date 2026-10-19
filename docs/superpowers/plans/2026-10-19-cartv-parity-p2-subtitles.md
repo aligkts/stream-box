@@ -663,3 +663,26 @@ git commit -m "docs: P2.1 subtitles status, architecture and verification record
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
+
+## Execution record (2026-10-19)
+
+All 8 tasks plus one final fix wave (02578bc..8fc5ccf). Final review: ready; re-review: approved. 462 shared tests pass.
+
+Rulings:
+- Ruling: work on main (AGENTS.md) — cost if wrong: revertible commits.
+- Ruling: external subtitles drawn by the app (overlay), not in PiP/AirPlay — engine-independent and survives switches — cost if wrong: no external subs on AirPlay/PiP.
+- Ruling: one repeat of an identical subtitle request is allowed (cap 2) — VLC applies its own default once after reporting tracks — cost if wrong: one extra select call per track list.
+- Ruling: add a Koin module verification test in the final wave (every viewModel/single resolvable) — a DI crash shipped unnoticed between Task 3 and Task 6 — cost if wrong: one test.
+- Ruling: fold Task 8 doc fixes into the single final fix wave — cost if wrong: none.
+
+Deferred minors (not fixed, low user impact):
+- Task 1: minor (deferred): UTF-16 without BOM; UTF-32 BOM; literal < > in dialogue stripped; numeric entities; uniqueLabels collision; 2-letter unknown tokens
+- Task 1: minor (deferred): 1000-char cap can cut inside a tag/surrogate; "WEBVTT --> x" header line parsed as cue
+- Task 2: minor (deferred): stale tracks offered during channel→channel change; "Subtitle file" label literal → UI strings.xml in Task 6
+- Task 3: minor (deferred): stale-read guard untested with a suspending dispatcher; delete-ordering not asserted; migration test checks only title
+- Task 4: minor (deferred): id→index string round-trip; tool appendFailed race; no AvLegibleSubtitles unit test; VLC old-track report window on load; wrapper one-turn lag
+- Task 5: minor (deferred): stale-publish ms window after setMedia; stale id binding against live tracks; caption style read once; CEA-608 labels untested
+- Task 6: minor (deferred): removeSubtitleFile silent failure; pending id lost on process death; duplicated seek-bar condition; unguarded re-read; import order
+- Final review: reloadExternalSubtitles does not bump the generation (fast add→remove can finish out of order); no per-cue text cap (lines per cue).
+
+Owner/device checks still open: car window subtitles and picker; AVPlayer 125 % rule; in-app VLC SPU path; iOS Off/pause/seek-back; Android .vtt.

@@ -4,7 +4,9 @@ import Shared
 /// State for the car window, fed by the shared catalog, playback session, and cast receiver.
 @MainActor
 final class CarWindowModel: ObservableObject {
-    enum Tab: String, CaseIterable { case channels = "Channels", favorites = "Favorites", recent = "Recent", videos = "Videos", cast = "Cast" }
+    enum Tab: String, CaseIterable {
+        case channels = "Channels", favorites = "Favorites", recent = "Recent", videos = "Videos", library = "Library", cast = "Cast"
+    }
 
     @Published var tab: Tab = .channels { didSet { tabChanged(from: oldValue) } }
     @Published private(set) var playlists: [Playlist] = []
@@ -20,12 +22,34 @@ final class CarWindowModel: ObservableObject {
     @Published private(set) var subtitles: CarSubtitles?
     @Published private(set) var castStatus = "stopped"
     @Published var playerVisible = false
+    /// Jellyfin/Emby sources. The Library tab shows only while this is non-empty.
+    @Published private(set) var mediaServers: [Playlist] = [] { didSet { mediaServersChanged() } }
+    /// The server being browsed; nil shows the server list (only when there is more than one).
+    @Published private(set) var libraryServerId: String?
+    /// The opened folders below the server root; empty at the root (Continue watching, then libraries).
+    @Published private(set) var libraryPath: [MediaNode] = []
+    @Published private(set) var libraryItems: [MediaNode] = []
+    /// A fixed English text from the shared library; never a URL, token or exception.
+    @Published private(set) var libraryError: String?
+    @Published private(set) var libraryLoading = false
+
+    /// Tabs shown in the tab bar: Library only while a media server exists.
+    var visibleTabs: [Tab] { Tab.allCases.filter { $0 != .library || !mediaServers.isEmpty } }
+    /// The level above the current one exists: a folder, or the server list above a server's root.
+    var libraryCanGoBack: Bool { !libraryPath.isEmpty || (libraryServerId != nil && mediaServers.count > 1) }
+    var libraryShowsServers: Bool { libraryServerId == nil && mediaServers.count > 1 }
+    var libraryTitle: String {
+        libraryPath.last?.name ?? mediaServers.first { $0.id == libraryServerId }?.name ?? "Library"
+    }
 
     private let catalog = CarPlayBridge.shared.catalog
     private var subscriptions: [Cancellable] = []
     private var categorySubscription: Cancellable?
     private var channelSubscription: Cancellable?
     private var castObserver: UUID?
+    private var librarySubscription: Cancellable?
+    /// The items of each level above the current one, shown again at once on back while it reloads.
+    private var libraryStack: [[MediaNode]] = []
     /// Playback state of the previous snapshot; nil until the first one after `start()`.
     private var lastPlaybackState: String?
 
@@ -42,6 +66,7 @@ final class CarWindowModel: ObservableObject {
             catalog.observeFavorites { [weak self] in self?.favorites = $0 },
             catalog.observeRecents { [weak self] in self?.recents = $0 },
             catalog.observeLocalVideos { [weak self] in self?.videos = $0 },
+            catalog.observeMediaServers { [weak self] in self?.mediaServers = $0 },
             CarPlayBridge.shared.playback.observe { [weak self] snapshot in
                 guard let self else { return }
                 // Ordinary playback owns the car: starting it (idle → non-idle) stops mirroring
@@ -63,10 +88,12 @@ final class CarWindowModel: ObservableObject {
     }
 
     func stop() {
-        (subscriptions + [categorySubscription, channelSubscription].compactMap { $0 }).forEach { $0.cancel() }
+        (subscriptions + [categorySubscription, channelSubscription, librarySubscription].compactMap { $0 }).forEach { $0.cancel() }
         subscriptions = []
         categorySubscription = nil
         channelSubscription = nil
+        librarySubscription = nil
+        libraryLoading = false
         subtitles = nil
         if let castObserver { DlnaReceiver.shared.removeObserver(castObserver) }
         castObserver = nil
@@ -88,6 +115,51 @@ final class CarWindowModel: ObservableObject {
         playerVisible = true
     }
 
+    /// Opens one server from the server list.
+    func openServer(_ server: Playlist) {
+        guard libraryServerId != server.id else { return }
+        libraryServerId = server.id
+        libraryPath = []
+        libraryStack = []
+        loadLibrary(keeping: [])
+    }
+
+    /// Opens a folder, library, series or season; a playable item plays instead.
+    func openLibrary(_ node: MediaNode) {
+        if node.playable { play(node); return }
+        // A double tap must not push the same level twice.
+        guard libraryServerId != nil, libraryPath.last?.id != node.id else { return }
+        libraryStack.append(libraryItems)
+        libraryPath.append(node)
+        loadLibrary(keeping: [])
+    }
+
+    /// Up one level: the parent folder, then the server root, then the server list (more than one server).
+    func libraryBack() {
+        if !libraryPath.isEmpty {
+            libraryPath.removeLast()
+            loadLibrary(keeping: libraryStack.popLast() ?? [])
+        } else if mediaServers.count > 1 {
+            librarySubscription?.cancel()
+            librarySubscription = nil
+            libraryServerId = nil
+            libraryItems = []
+            libraryError = nil
+            libraryLoading = false
+        }
+    }
+
+    func retryLibrary() {
+        loadLibrary(keeping: libraryItems)
+    }
+
+    /// Plays a server item through the same player as the user's own videos; its picture stays behind the gate.
+    func play(_ node: MediaNode) {
+        guard node.playable, let serverId = libraryServerId else { return }
+        CarPlayBridge.shared.library.play(playlistId: serverId, items: libraryItems, node: node)
+        playerVisible = true
+    }
+
     /// The car's "Screen mirroring" entry: takes the car for mirroring (stopping any playback)
     /// and waits for the broadcast started from the phone's Cast tab.
     func beginMirroring() {
@@ -99,6 +171,48 @@ final class CarWindowModel: ObservableObject {
     private func tabChanged(from old: Tab) {
         guard old != tab else { return }
         if tab == .cast { DlnaReceiver.shared.start(for: .carTab) } else if old == .cast { DlnaReceiver.shared.stop(for: .carTab) }
+        // Back on the tab: show the level again with current progress (for example after playback).
+        if tab == .library, libraryServerId != nil { loadLibrary(keeping: libraryItems) }
+    }
+
+    private func mediaServersChanged() {
+        if let id = libraryServerId, !mediaServers.contains(where: { $0.id == id }) {
+            librarySubscription?.cancel()
+            librarySubscription = nil
+            libraryServerId = nil
+            libraryPath = []
+            libraryStack = []
+            libraryItems = []
+            libraryError = nil
+            libraryLoading = false
+        }
+        if libraryServerId == nil, mediaServers.count == 1, let only = mediaServers.first {
+            libraryServerId = only.id
+            if tab == .library { loadLibrary(keeping: []) }
+        }
+        if mediaServers.isEmpty, tab == .library { tab = .channels }
+    }
+
+    /// Loads the current level. [kept] stays on screen while it loads, and also when a reload of it fails.
+    private func loadLibrary(keeping kept: [MediaNode]) {
+        librarySubscription?.cancel()
+        libraryItems = kept
+        libraryError = nil
+        guard let serverId = libraryServerId else {
+            libraryLoading = false
+            return
+        }
+        libraryLoading = true
+        librarySubscription = CarPlayBridge.shared.library.load(playlistId: serverId, parent: libraryPath.last) { [weak self] result in
+            guard let self else { return }
+            self.libraryLoading = false
+            if let error = result.error, !kept.isEmpty, error != "Sign in again on your phone." {
+                // A failed quiet reload keeps the list that is already shown.
+                return
+            }
+            self.libraryItems = Array(result.items.prefix(200))
+            self.libraryError = result.error
+        }
     }
 
     private func bindCategories() {

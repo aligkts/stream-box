@@ -180,6 +180,8 @@ class PlaybackSession internal constructor(
     private var queue: List<String> = emptyList()
     private var index: Int = -1
     private var surface: PlaybackSurface = PlaybackSurface.PHONE
+    /** Where the current playback was started from; read by tests. */
+    internal val playbackSurface: PlaybackSurface get() = surface
     private var successTracked = false
     private var failureTracked = false
     private var watchedMarked = false

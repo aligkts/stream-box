@@ -193,11 +193,7 @@ class MediaLibraryViewModel(
     fun play(node: MediaNode): Boolean {
         if (!node.playable) return false
         val c = connection ?: return false
-        val state = session.state.value
-        // The session does not expose the playing item's source, so only the item id is compared.
-        if (session.external.value?.serverItemId == node.id && state !is PlaybackState.Error && state != PlaybackState.Ended) {
-            return true
-        }
+        if (session.isPlayingServerItem(node.id)) return true
         val top = levels.last()
         val source = if (top.items.none { it.id == node.id } && top.continueWatching.any { it.id == node.id }) {
             listOf(node)
@@ -289,6 +285,15 @@ class MediaLibraryViewModel(
         val total = if (fresh.isEmpty()) items.size else page.total.coerceAtLeast(items.size)
         return target.copy(items = items, total = total, loaded = true)
     }
+}
+
+/**
+ * True while [itemId] is the session's server item and has not failed or ended: tapping it again adopts it
+ * instead of restarting. The session does not expose the item's source, so only the item id is compared.
+ */
+internal fun PlaybackSession.isPlayingServerItem(itemId: String): Boolean {
+    val current = state.value
+    return external.value?.serverItemId == itemId && current !is PlaybackState.Error && current != PlaybackState.Ended
 }
 
 /**

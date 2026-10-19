@@ -65,6 +65,18 @@ object CarPlayBridge {
         )
     }
 
+    /** Jellyfin/Emby browsing and playback for the car window's Library tab. */
+    val library: CarLibrary by lazy {
+        ensureStarted()
+        val koin = KoinPlatform.getKoin()
+        CarLibrary(
+            accounts = koin.get(),
+            api = koin.get(),
+            session = koin.get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+        )
+    }
+
     val session: PlaybackSession
         get() {
             ensureStarted()

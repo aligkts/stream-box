@@ -31,7 +31,7 @@ struct CarRootView: View {
                 CarPlayerView(model: model, gate: gate)
             } else {
                 VStack(spacing: 6) {
-                    CarTabBar(selection: $model.tab)
+                    CarTabBar(tabs: model.visibleTabs, selection: $model.tab)
                     switch model.tab {
                     case .channels: CarChannelsView(model: model)
                     case .favorites: CarGrid(channels: model.favorites, empty: "Channels you favorite appear here") {
@@ -41,6 +41,7 @@ struct CarRootView: View {
                         model.play($0, in: model.recents, source: "recent")
                     }
                     case .videos: CarVideoGrid(videos: model.videos) { model.play($0) }
+                    case .library: CarLibraryView(model: model)
                     case .cast:
                         VStack(spacing: 6) {
                             CarCastView(status: model.castStatus)
@@ -194,11 +195,12 @@ private struct CarMiniBar: View {
 }
 
 private struct CarTabBar: View {
+    let tabs: [CarWindowModel.Tab]
     @Binding var selection: CarWindowModel.Tab
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(CarWindowModel.Tab.allCases, id: \.self) { tab in
+            ForEach(tabs, id: \.self) { tab in
                 Button { selection = tab } label: {
                     Text(tab.rawValue)
                         .font(.system(size: 13, weight: .semibold))
@@ -213,6 +215,122 @@ private struct CarTabBar: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+}
+
+/// Jellyfin/Emby browsing in large rows: the server list (more than one server), then each server's levels.
+/// It never draws video: playing opens the existing player, whose picture stays behind the park gate.
+private struct CarLibraryView: View {
+    @ObservedObject var model: CarWindowModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if model.libraryShowsServers {
+                rows {
+                    ForEach(model.mediaServers, id: \.id) { server in
+                        CarLibraryRow(icon: "server.rack", title: server.name, detail: nil, progress: nil, opens: true) {
+                            model.openServer(server)
+                        }
+                    }
+                }
+            } else {
+                if model.libraryCanGoBack {
+                    CarLibraryRow(icon: "chevron.left", title: model.libraryTitle, detail: nil, progress: nil, opens: false) {
+                        model.libraryBack()
+                    }
+                    .accessibilityLabel("Back")
+                }
+                content
+            }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let error = model.libraryError, model.libraryItems.isEmpty {
+            Spacer()
+            Text(error).font(.system(size: 17, weight: .semibold)).multilineTextAlignment(.center)
+            Button("Retry") { model.retryLibrary() }
+                .font(.system(size: 15, weight: .semibold))
+                .padding(.horizontal, 20).padding(.vertical, 8)
+                .background(CarStyle.teal).foregroundColor(.black).clipShape(Capsule())
+                .buttonStyle(.plain)
+                .padding(.top, 8)
+            Spacer()
+        } else if model.libraryItems.isEmpty {
+            Spacer()
+            if model.libraryLoading {
+                ProgressView().progressViewStyle(.circular).tint(.white)
+            } else {
+                Text("Nothing here").font(.system(size: 15)).foregroundColor(.gray)
+            }
+            Spacer()
+        } else {
+            let atRoot = model.libraryPath.isEmpty
+            rows {
+                ForEach(Array(model.libraryItems.prefix(200)), id: \.id) { node in
+                    CarLibraryRow(
+                        icon: node.playable ? "play.circle.fill" : "folder.fill",
+                        title: node.name,
+                        detail: node.subtitle ?? (atRoot && node.playable ? "Continue watching" : nil),
+                        progress: node.playable && node.durationMillis > 0 && node.positionMillis > 0
+                            ? min(1, Double(node.positionMillis) / Double(node.durationMillis)) : nil,
+                        opens: !node.playable
+                    ) {
+                        model.openLibrary(node)
+                    }
+                }
+            }
+        }
+    }
+
+    private func rows<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 6) { content() }.padding(.vertical, 4)
+        }
+    }
+}
+
+/// One large car row (at least 56 pt high), with an optional "S1 · E3" line and watch progress.
+private struct CarLibraryRow: View {
+    let icon: String
+    let title: String
+    let detail: String?
+    let progress: Double?
+    let opens: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 20, weight: .semibold)).foregroundColor(CarStyle.teal)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.system(size: 18, weight: .semibold)).lineLimit(1)
+                    if let detail {
+                        Text(detail).font(.system(size: 13)).foregroundColor(.gray).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                if opens {
+                    Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundColor(.gray)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(CarStyle.surface)
+            .overlay(alignment: .bottom) {
+                if let progress {
+                    GeometryReader { proxy in
+                        Rectangle().fill(CarStyle.teal)
+                            .frame(width: proxy.size.width * progress, height: 3)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

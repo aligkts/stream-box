@@ -19,8 +19,10 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.content.TextContent
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
@@ -37,6 +39,12 @@ class MediaServerHttpException(val code: Int) : Exception("Media server HTTP $co
 
 class NotAMediaServerException : Exception("Not a Jellyfin or Emby server")
 
+/** Network failure or timeout. Fixed message and no cause: transport errors name the host and path. */
+class MediaServerUnreachableException : Exception("Media server unreachable")
+
+/** Reply could not be understood. Fixed message and no cause: decode errors quote the body (which may hold a token). */
+class MediaServerProtocolException : Exception("Media server reply not understood")
+
 /**
  * One client for Jellyfin and Emby. Every request sends `Authorization` and
  * `X-Emby-Authorization` with the same `MediaBrowser ...` value; signed-in requests add
@@ -48,8 +56,10 @@ class MediaServerApi(
     private val appVersion: String,
     private val deviceName: String,
 ) {
-    suspend fun publicInfo(baseUrl: String): MediaServerInfo {
+    suspend fun publicInfo(baseUrl: String): MediaServerInfo = guarded {
         val response = httpClient.get("$baseUrl/System/Info/Public") { authHeaders(deviceId = null, token = null) }
+        val code = response.status.value
+        if (code >= 500) throw MediaServerHttpException(code)
         if (!response.status.isSuccess()) throw NotAMediaServerException()
         val dto = try {
             json.decodeFromString<PublicInfoDto>(response.bodyAsText())
@@ -64,7 +74,7 @@ class MediaServerApi(
             product.contains("Emby", ignoreCase = true) -> MediaServerKind.EMBY
             else -> throw NotAMediaServerException()
         }
-        return MediaServerInfo(kind, dto.serverName.orEmpty())
+        MediaServerInfo(kind, dto.serverName.orEmpty())
     }
 
     /** Credentials go only in the JSON body, never in the URL. [kind] is kept for symmetry with the caller. */
@@ -74,7 +84,7 @@ class MediaServerApi(
         deviceId: String,
         username: String,
         password: String,
-    ): MediaServerAuth {
+    ): MediaServerAuth = guarded {
         val response = httpClient.post("$baseUrl/Users/AuthenticateByName") {
             authHeaders(deviceId, token = null)
             jsonBody(json.encodeToString(AuthenticateByNameDto.serializer(), AuthenticateByNameDto(username, password)))
@@ -83,8 +93,8 @@ class MediaServerApi(
         val dto = decode<AuthResultDto>(response)
         val userId = dto.user?.id?.takeIf { it.isNotBlank() }
         val token = dto.accessToken?.takeIf { it.isNotBlank() }
-        if (userId == null || token == null) throw NotAMediaServerException()
-        return MediaServerAuth(userId = userId, userName = dto.user.name ?: username, token = token)
+        if (userId == null || token == null) throw MediaServerProtocolException()
+        MediaServerAuth(userId = userId, userName = dto.user.name ?: username, token = token)
     }
 
     suspend fun libraries(c: MediaServerConnection): List<MediaNode> =
@@ -126,7 +136,7 @@ class MediaServerApi(
     suspend fun reportStopped(c: MediaServerConnection, itemId: String, positionMillis: Long, playSessionId: String) =
         report(c, "/Sessions/Playing/Stopped", itemId, positionMillis, paused = false, playSessionId)
 
-    suspend fun logout(c: MediaServerConnection) {
+    suspend fun logout(c: MediaServerConnection): Unit = guarded {
         val response = httpClient.post("${c.baseUrl}/Sessions/Logout") { authHeaders(c.deviceId, c.token) }
         ensureSuccess(response)
     }
@@ -138,7 +148,7 @@ class MediaServerApi(
         positionMillis: Long,
         paused: Boolean,
         playSessionId: String,
-    ) {
+    ): Unit = guarded {
         val body = PlaybackReportDto(
             itemId = itemId,
             positionTicks = positionMillis.coerceAtLeast(0) * TICKS_PER_MILLI,
@@ -156,26 +166,46 @@ class MediaServerApi(
         c: MediaServerConnection,
         path: String,
         block: HttpRequestBuilder.() -> Unit,
-    ): ItemsResultDto {
+    ): ItemsResultDto = guarded {
         val response = httpClient.get("${c.baseUrl}$path") {
             authHeaders(c.deviceId, c.token)
             block()
         }
         ensureSuccess(response)
-        return decode(response)
+        decode(response)
+    }
+
+    /**
+     * The one error boundary for every call: transport and decode exceptions are replaced by
+     * fixed-message exceptions without a cause, so no URL, user id or token can escape in a message.
+     */
+    private suspend inline fun <T> guarded(crossinline block: suspend () -> T): T = try {
+        block()
+    } catch (_: TimeoutCancellationException) {
+        throw MediaServerUnreachableException()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: HttpRequestTimeoutException) {
+        throw MediaServerUnreachableException()
+    } catch (_: IOException) {
+        throw MediaServerUnreachableException()
+    } catch (_: SerializationException) {
+        throw MediaServerProtocolException()
+    } catch (_: IllegalArgumentException) {
+        throw MediaServerProtocolException()
     }
 
     private fun HttpRequestBuilder.authHeaders(deviceId: String?, token: String?) {
         val value = buildString {
             append("MediaBrowser Client=\"StreamBox\"")
-            append(", Device=\"").append(quoteSafe(deviceName)).append('"')
-            append(", DeviceId=\"").append(quoteSafe(deviceId ?: "")).append('"')
-            append(", Version=\"").append(quoteSafe(appVersion)).append('"')
-            if (token != null) append(", Token=\"").append(quoteSafe(token)).append('"')
+            append(", Device=\"").append(headerValue(deviceName)).append('"')
+            append(", DeviceId=\"").append(headerValue(deviceId ?: "")).append('"')
+            append(", Version=\"").append(headerValue(appVersion)).append('"')
+            if (token != null) append(", Token=\"").append(headerValue(token)).append('"')
         }
         header(HttpHeaders.Authorization, value)
         header("X-Emby-Authorization", value)
-        if (token != null) header("X-Emby-Token", token)
+        if (token != null) header("X-Emby-Token", headerValue(token))
         header(HttpHeaders.Accept, "application/json")
     }
 
@@ -199,7 +229,8 @@ class MediaServerApi(
             coerceInputValues = true
         }
 
-        fun quoteSafe(value: String): String = value.replace("\"", "").replace("\n", " ").replace("\r", " ")
+        /** URL-encoded, as Jellyfin's own clients do: keeps the header ASCII and free of quotes and commas. */
+        fun headerValue(value: String): String = value.encodeURLParameter()
     }
 }
 
@@ -213,6 +244,8 @@ fun mediaServerErrorText(e: Throwable, duringSignIn: Boolean = false): MediaServ
         else -> MediaServerError.FAILED
     }
     is NotAMediaServerException -> MediaServerError.NOT_A_SERVER
+    is MediaServerUnreachableException -> MediaServerError.UNREACHABLE
+    is MediaServerProtocolException -> MediaServerError.FAILED
     is HttpRequestTimeoutException, is TimeoutCancellationException, is IOException -> MediaServerError.UNREACHABLE
     else -> MediaServerError.FAILED
 }

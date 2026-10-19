@@ -8,6 +8,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
@@ -16,6 +17,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -23,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MediaServerApiTest {
@@ -183,6 +186,80 @@ class MediaServerApiTest {
         assertEquals("20000000", progress["PositionTicks"]?.jsonPrimitive?.content)
         assertEquals("true", progress["IsPaused"]?.jsonPrimitive?.content)
         assertEquals("ps1", progress["PlaySessionId"]?.jsonPrimitive?.content)
+    }
+
+    private fun throwingApi(error: Throwable) = MediaServerApi(
+        HttpClient(MockEngine { request -> requests += request; throw error }) { expectSuccess = false },
+        appVersion = "1.0",
+        deviceName = "Pixel",
+    )
+
+    private fun assertSanitized(e: Throwable, vararg secrets: String) {
+        assertNull(e.cause)
+        for (text in listOf(e.message.orEmpty(), e.toString())) {
+            for (secret in secrets) assertFalse(text.contains(secret), "leaked '$secret' in: $text")
+        }
+    }
+
+    @Test fun transportErrorsAreSanitized() = runTest {
+        val raw = IOException("Failed to connect to http://secret-host:8096/Users/user-42/Views")
+        val e = assertFailsWith<MediaServerUnreachableException> {
+            throwingApi(raw).libraries(conn.copy(baseUrl = "http://secret-host:8096", userId = "user-42"))
+        }
+        assertSanitized(e, "secret-host", "user-42", "tok")
+        assertEquals(MediaServerError.UNREACHABLE, mediaServerErrorText(e))
+
+        val timeout = assertFailsWith<MediaServerUnreachableException> {
+            throwingApi(HttpRequestTimeoutException("http://secret-host:8096/Users/user-42/Items", 1_000))
+                .publicInfo("http://secret-host:8096")
+        }
+        assertSanitized(timeout, "secret-host", "user-42")
+    }
+
+    @Test fun malformedAuthBodyIsSanitized() = runTest {
+        val e = assertFailsWith<MediaServerProtocolException> {
+            api { """{"User":{"Id":"user-42","Name":"demo"},"AccessToken":"tok-secret-123",""" }
+                .authenticate("http://secret-host:8096", MediaServerKind.JELLYFIN, "dev1", "demo", "pw")
+        }
+        assertSanitized(e, "tok-secret-123", "user-42", "secret-host")
+        assertEquals(MediaServerError.FAILED, mediaServerErrorText(e, duringSignIn = true))
+    }
+
+    @Test fun authReplyWithoutTokenIsProtocolError() = runTest {
+        val e = assertFailsWith<MediaServerProtocolException> {
+            api { """{"User":{"Id":"u1","Name":"demo"}}""" }
+                .authenticate("http://host:8096", MediaServerKind.EMBY, "dev1", "demo", "pw")
+        }
+        assertEquals(MediaServerError.FAILED, mediaServerErrorText(e, duringSignIn = true))
+    }
+
+    @Test fun publicInfoServerErrorIsHttpNotNotAServer() = runTest {
+        val e = assertFailsWith<MediaServerHttpException> {
+            api(status = HttpStatusCode.ServiceUnavailable) { "" }.publicInfo("http://host:8096")
+        }
+        assertEquals(503, e.code)
+        assertEquals(MediaServerError.FAILED, mediaServerErrorText(e))
+        assertFailsWith<NotAMediaServerException> {
+            api(status = HttpStatusCode.NotFound) { "" }.publicInfo("http://host:8096")
+        }
+        assertFailsWith<NotAMediaServerException> {
+            api { "<html>not json</html>" }.publicInfo("http://host:8096")
+        }
+    }
+
+    @Test fun authHeaderValuesAreUrlEncodedAscii() = runTest {
+        val engine = MockEngine { request -> requests += request; respondJson("""{"Items":[]}""", HttpStatusCode.OK) }
+        MediaServerApi(HttpClient(engine) { expectSuccess = false }, appVersion = "1.2 beta", deviceName = "Ali'nin iPhone'u, ı")
+            .libraries(conn)
+        val value = requests.single().headers[HttpHeaders.Authorization]!!
+        assertTrue(value.all { it.code in 0x20..0x7E }, value)
+        assertFalse(value.contains("ı"))
+        assertTrue(value.contains("Device=\"Ali%27nin%20iPhone%27u%2C%20%C4%B1\""), value)
+        assertTrue(value.contains("Version=\"1.2%20beta\""), value)
+        assertTrue(value.contains("DeviceId=\"dev1\""), value)
+        assertTrue(value.endsWith("Token=\"tok\""), value)
+        // Only the four separators between the five parts are raw commas.
+        assertEquals(4, value.count { it == ',' })
     }
 
     @Test fun connectionToStringHidesSecrets() {

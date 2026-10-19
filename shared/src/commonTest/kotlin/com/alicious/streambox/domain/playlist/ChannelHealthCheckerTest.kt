@@ -110,6 +110,18 @@ class ChannelHealthCheckerTest {
     }
 
     @Test
+    fun healthCheckSkipsMediaServers() = runTest {
+        checker(
+            FakePlaylistRepository(
+                listOf(playlist("s", SourceType.MEDIA_SERVER)),
+                channels = listOf(channel("a", "s")),
+            ),
+        ).checkAll()
+        assertTrue(probed.isEmpty())
+        assertTrue(health.rows.value.isEmpty())
+    }
+
+    @Test
     fun nothingIsStoredWhenNoChannelAnswers() = runTest {
         answers = { false } // most likely the phone is offline
         checker(FakePlaylistRepository(listOf(playlist("p1")), channels = listOf(channel("a"), channel("b")))).checkAll()

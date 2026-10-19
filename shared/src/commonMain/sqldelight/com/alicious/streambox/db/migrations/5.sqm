@@ -1,0 +1,4 @@
+ALTER TABLE playlist ADD COLUMN media_server_kind TEXT;
+ALTER TABLE playlist ADD COLUMN media_server_url TEXT;
+ALTER TABLE playlist ADD COLUMN media_server_user_id TEXT;
+ALTER TABLE playlist ADD COLUMN media_server_user_name TEXT;

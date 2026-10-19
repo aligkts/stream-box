@@ -3,6 +3,7 @@ package com.alicious.streambox.domain.model
 enum class SourceType {
     M3U,
     XTREAM,
+    MEDIA_SERVER,
     ;
 
     companion object {

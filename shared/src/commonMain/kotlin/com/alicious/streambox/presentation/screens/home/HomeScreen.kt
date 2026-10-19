@@ -226,7 +226,7 @@ private fun PlaylistRow(
                 color = StreamBoxColors.Sub,
             )
         }
-        SourceBadge(playlist.sourceType)
+        SourceBadge(playlist.sourceType, playlist.mediaServerKind)
         IconButton(onClick = onDelete) {
             Icon(
                 imageVector = Icons.Filled.Delete,

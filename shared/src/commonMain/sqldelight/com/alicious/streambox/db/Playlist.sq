@@ -23,8 +23,9 @@ insert:
 INSERT INTO playlist(
   id, name, source_type, m3u_url, user_agent,
   xtream_server_url, xtream_username, xtream_password,
+  media_server_kind, media_server_url, media_server_user_id, media_server_user_name,
   created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 update:
 UPDATE playlist SET
@@ -35,6 +36,10 @@ UPDATE playlist SET
   xtream_server_url = ?,
   xtream_username = ?,
   xtream_password = ?,
+  media_server_kind = ?,
+  media_server_url = ?,
+  media_server_user_id = ?,
+  media_server_user_name = ?,
   updated_at = ?
 WHERE id = ?;
 

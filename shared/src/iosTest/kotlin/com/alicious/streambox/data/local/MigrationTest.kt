@@ -50,8 +50,8 @@ class MigrationTest {
     }
 
     @Test
-    fun schemaVersionIsFive() {
-        assertEquals(5, StreamBoxDatabase.Schema.version)
+    fun schemaVersionIsSix() {
+        assertEquals(6, StreamBoxDatabase.Schema.version)
     }
 
     @Test
@@ -60,6 +60,8 @@ class MigrationTest {
         schemaV1.forEach { driver.execute(null, it, 0) }
 
         StreamBoxDatabase.Schema.migrate(driver, 1, 2)
+        // The current playlist queries read the media-server columns added in v6.
+        StreamBoxDatabase.Schema.migrate(driver, 2, 6)
 
         val database = StreamBoxDatabase(driver)
         assertEquals(listOf("a"), database.channelQueries.selectFavorites().executeAsList().map { it.id })
@@ -107,5 +109,23 @@ class MigrationTest {
         val row = database.localVideoQueries.selectById("v").executeAsOne()
         assertEquals("v.srt", row.subtitle_file_name)
         assertEquals("Clip", row.title)
+    }
+
+    @Test
+    fun migrate5to6_keepsPlaylistsAndAddsMediaServerColumns() {
+        val driver = inMemoryDriver(EmptySchema)
+        schemaV1.forEach { driver.execute(null, it, 0) }
+        StreamBoxDatabase.Schema.migrate(driver, 1, 5)
+        val database = StreamBoxDatabase(driver)
+
+        StreamBoxDatabase.Schema.migrate(driver, 5, 6)
+
+        val row = database.playlistQueries.selectById("p1").executeAsOne()
+        assertEquals("List", row.name)
+        assertEquals("M3U", row.source_type)
+        assertNull(row.media_server_kind)
+        assertNull(row.media_server_url)
+        assertNull(row.media_server_user_id)
+        assertNull(row.media_server_user_name)
     }
 }

@@ -7,6 +7,10 @@ CREATE TABLE playlist (
   xtream_server_url TEXT,
   xtream_username TEXT,
   xtream_password TEXT,
+  media_server_kind TEXT,
+  media_server_url TEXT,
+  media_server_user_id TEXT,
+  media_server_user_name TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );

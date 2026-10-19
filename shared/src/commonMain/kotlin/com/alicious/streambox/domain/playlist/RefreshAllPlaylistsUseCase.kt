@@ -24,7 +24,8 @@ class RefreshAllPlaylistsUseCase(
     private val importXtream: ImportXtreamPlaylistUseCase,
 ) {
     suspend operator fun invoke(): RefreshAllResult {
-        val playlists = repository.observePlaylists().first()
+        // Media-server sources hold no channels, so there is nothing to refresh.
+        val playlists = repository.observePlaylists().first().filter { it.sourceType != SourceType.MEDIA_SERVER }
         if (playlists.isEmpty()) return RefreshAllResult.Empty
 
         var updated = 0
@@ -57,6 +58,7 @@ class RefreshAllPlaylistsUseCase(
                         }
                     }
                 }
+                SourceType.MEDIA_SERVER -> Unit
                 SourceType.XTREAM -> {
                     val server = playlist.xtreamServerUrl.orEmpty()
                     val user = playlist.xtreamUsername.orEmpty()

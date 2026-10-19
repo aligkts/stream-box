@@ -126,6 +126,10 @@ class SqlDelightPlaylistRepository(
                     xtream_server_url = playlist.xtreamServerUrl,
                     xtream_username = playlist.xtreamUsername,
                     xtream_password = playlist.xtreamPassword,
+                    media_server_kind = playlist.mediaServerKind?.name,
+                    media_server_url = playlist.mediaServerUrl,
+                    media_server_user_id = playlist.mediaServerUserId,
+                    media_server_user_name = playlist.mediaServerUserName,
                     created_at = playlist.createdAt,
                     updated_at = playlist.updatedAt,
                 )
@@ -138,6 +142,10 @@ class SqlDelightPlaylistRepository(
                     xtream_server_url = playlist.xtreamServerUrl,
                     xtream_username = playlist.xtreamUsername,
                     xtream_password = playlist.xtreamPassword,
+                    media_server_kind = playlist.mediaServerKind?.name,
+                    media_server_url = playlist.mediaServerUrl,
+                    media_server_user_id = playlist.mediaServerUserId,
+                    media_server_user_name = playlist.mediaServerUserName,
                     updated_at = playlist.updatedAt,
                     id = playlist.id,
                 )

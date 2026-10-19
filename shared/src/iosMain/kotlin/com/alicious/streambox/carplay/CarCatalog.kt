@@ -4,12 +4,14 @@ import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.LocalVideo
 import com.alicious.streambox.domain.model.Playlist
+import com.alicious.streambox.domain.model.SourceType
 import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 fun interface Cancellable {
@@ -34,8 +36,16 @@ class CarCatalog(
     private val hiddenIds: Flow<Set<String>> = flowOf(emptySet()),
     private val localVideos: LocalVideoRepository? = null,
 ) {
+    /** Channel sources only; media servers are listed by [observeMediaServers]. */
     fun observePlaylists(onChange: (List<Playlist>) -> Unit): Cancellable =
-        repository.observePlaylists().subscribe(onChange)
+        repository.observePlaylists()
+            .map { list -> list.filter { it.sourceType != SourceType.MEDIA_SERVER } }
+            .subscribe(onChange)
+
+    fun observeMediaServers(onChange: (List<Playlist>) -> Unit): Cancellable =
+        repository.observePlaylists()
+            .map { list -> list.filter { it.sourceType == SourceType.MEDIA_SERVER } }
+            .subscribe(onChange)
 
     fun observeCategories(
         playlistId: String,

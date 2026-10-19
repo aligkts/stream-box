@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.alicious.streambox.domain.model.MediaServerKind
 import com.alicious.streambox.domain.model.SourceType
 import com.alicious.streambox.presentation.theme.StreamBoxColors
 
@@ -183,10 +184,11 @@ fun PageIndicators(
 }
 
 @Composable
-fun SourceBadge(type: SourceType) {
+fun SourceBadge(type: SourceType, mediaServerKind: MediaServerKind? = null) {
     val label = when (type) {
         SourceType.M3U -> "M3U"
         SourceType.XTREAM -> "XTREAM"
+        SourceType.MEDIA_SERVER -> mediaServerKind?.name ?: "SERVER"
     }
     Text(
         text = label,

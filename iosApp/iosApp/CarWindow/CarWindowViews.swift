@@ -361,6 +361,7 @@ struct CarPlayerView: View {
     @ObservedObject var gate: CarGate
     @State private var controlsVisible = true
     @State private var hideTask: DispatchWorkItem?
+    @State private var subtitlePickerVisible = false
 
     private var snapshot: CarNowPlaying? { model.nowPlaying }
     private var session: PlaybackSession { CarPlayBridge.shared.session }
@@ -369,11 +370,25 @@ struct CarPlayerView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if gate.videoAllowed {
-                // Both renderers remain inside the car safe area and behind the same gate.
-                if snapshot?.usingCompatibility == true, let view = CarPlayBridge.shared.currentCompatibilityView() {
-                    CarCompatibilityLayer(videoView: view).id(snapshot?.renderRevision)
-                } else if let player = CarPlayBridge.shared.currentAVPlayer() {
-                    CarVideoLayer(player: player).id(snapshot?.renderRevision)
+                // Both renderers, the subtitle text and the picker stay behind the same gate, so they
+                // disappear in the same gate tick as the picture.
+                ZStack(alignment: .bottom) {
+                    if snapshot?.usingCompatibility == true, let view = CarPlayBridge.shared.currentCompatibilityView() {
+                        CarCompatibilityLayer(videoView: view).id(snapshot?.renderRevision)
+                    } else if let player = CarPlayBridge.shared.currentAVPlayer() {
+                        CarVideoLayer(player: player).id(snapshot?.renderRevision)
+                    }
+                    CarSubtitleText(text: model.subtitles?.cue, raised: controlsShown)
+                }
+                if subtitlePickerVisible, let subtitles = model.subtitles {
+                    CarSubtitlePicker(subtitles: subtitles) { id in
+                        session.selectSubtitle(id: id)
+                        subtitlePickerVisible = false
+                        showControls()
+                    } onClose: {
+                        subtitlePickerVisible = false
+                    }
+                    .zIndex(1)
                 }
             } else {
                 // No picture unless the existing location/interface gate allows it.
@@ -394,14 +409,24 @@ struct CarPlayerView: View {
                         .background(CarStyle.teal).foregroundColor(.black).clipShape(Capsule())
                 }
             }
-            if controlsVisible || !gate.videoAllowed || snapshot?.state != "playing" {
+            if (controlsShown || !gate.videoAllowed) && !subtitlePickerVisible {
                 controls
             }
         }
         .contentShape(Rectangle())
         .onTapGesture { showControls() }
         .onAppear { showControls() }
+        .onChange(of: gate.videoAllowed) { allowed in
+            if !allowed { subtitlePickerVisible = false }
+        }
+        .onChange(of: hasSubtitleTracks) { available in
+            if !available { subtitlePickerVisible = false }
+        }
     }
+
+    /// Controls show while the user touched the screen recently or the picture is not playing.
+    private var controlsShown: Bool { controlsVisible || snapshot?.state != "playing" }
+    private var hasSubtitleTracks: Bool { !(model.subtitles?.tracks.isEmpty ?? true) }
 
     private static func message(for block: VideoBlock?) -> String {
         switch block {
@@ -419,6 +444,16 @@ struct CarPlayerView: View {
                 }
                 Text(snapshot?.title ?? "").font(.system(size: 16, weight: .semibold)).lineLimit(1)
                 Spacer()
+                if gate.videoAllowed && hasSubtitleTracks {
+                    Button {
+                        subtitlePickerVisible.toggle()
+                        showControls()
+                    } label: {
+                        Image(systemName: "captions.bubble").font(.system(size: 20, weight: .semibold))
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Subtitles")
+                }
                 if snapshot?.compatibilityAvailable == true && snapshot?.channelId != nil {
                     Button(snapshot?.usingCompatibility == true ? "Use default player" : "Try compatibility mode") {
                         if snapshot?.usingCompatibility == true { session.useNativePlayback() }
@@ -465,6 +500,74 @@ struct CarPlayerView: View {
         let task = DispatchWorkItem { controlsVisible = false }
         hideTask = task
         DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: task)
+    }
+}
+
+/// The current line of the user's subtitle file over the car picture. Embedded tracks draw in the video itself.
+private struct CarSubtitleText: View {
+    let text: String?
+    /// True while the player controls show, so the text sits above them.
+    let raised: Bool
+
+    var body: some View {
+        if let text, !text.isEmpty {
+            Text(text)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundColor(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color.black.opacity(0.6))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .padding(.horizontal, 32)
+                .padding(.bottom, raised ? 88 : 20)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+/// A full-screen list of large rows: Off and every offered track. Shown only while the park gate is open.
+private struct CarSubtitlePicker: View {
+    let subtitles: CarSubtitles
+    let onSelect: (String?) -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.75).ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { onClose() }
+            ScrollView {
+                VStack(spacing: 0) {
+                    row("Off", selected: subtitles.selectedId == nil) { onSelect(nil) }
+                    ForEach(subtitles.tracks, id: \.id) { track in
+                        row(track.isExternal ? "Subtitle file" : track.label, selected: subtitles.selectedId == track.id) {
+                            onSelect(track.id)
+                        }
+                    }
+                }
+                .padding(.horizontal, 32)
+                .padding(.vertical, 16)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func row(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title).font(.system(size: 20, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                Spacer()
+                if selected {
+                    Image(systemName: "checkmark").font(.system(size: 20, weight: .semibold)).foregroundColor(CarStyle.teal)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

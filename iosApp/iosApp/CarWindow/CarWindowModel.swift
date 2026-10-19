@@ -16,6 +16,8 @@ final class CarWindowModel: ObservableObject {
     @Published private(set) var recents: [Channel] = []
     @Published private(set) var videos: [LocalVideo] = []
     @Published private(set) var nowPlaying: CarNowPlaying?
+    /// Subtitle tracks, selection and the current line of the user's file. The text is never logged.
+    @Published private(set) var subtitles: CarSubtitles?
     @Published private(set) var castStatus = "stopped"
     @Published var playerVisible = false
 
@@ -55,6 +57,7 @@ final class CarWindowModel: ObservableObject {
                 if castStarted { self.playerVisible = true }
                 if snapshot.state == "idle" { self.playerVisible = false }
             },
+            CarPlayBridge.shared.playback.observeSubtitles { [weak self] in self?.subtitles = $0 },
         ]
         castObserver = DlnaReceiver.shared.addObserver { [weak self] in self?.castStatus = $0 }
     }
@@ -64,6 +67,7 @@ final class CarWindowModel: ObservableObject {
         subscriptions = []
         categorySubscription = nil
         channelSubscription = nil
+        subtitles = nil
         if let castObserver { DlnaReceiver.shared.removeObserver(castObserver) }
         castObserver = nil
         DlnaReceiver.shared.stop(for: .carTab)

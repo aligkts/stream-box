@@ -1,19 +1,24 @@
 package com.alicious.streambox.carplay
 
 import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.model.LocalVideo
 import com.alicious.streambox.domain.model.Playlist
 import com.alicious.streambox.domain.model.SourceType
+import com.alicious.streambox.fakes.FakeLocalVideoRepository
 import com.alicious.streambox.fakes.FakePlaylistRepository
 import com.alicious.streambox.fakes.FakeSettingsRepository
 import com.alicious.streambox.fakes.FakeStreamPlayer
 import com.alicious.streambox.fakes.RecordingAnalytics
+import com.alicious.streambox.player.EXTERNAL_SUBTITLE_ID
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.PlaybackSurface
+import com.alicious.streambox.player.SubtitleTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -150,4 +155,71 @@ class CarPlaybackTest {
         subscription.cancel()
     }
 
+    private val en = SubtitleTrack("a:0", "English", "en")
+    private val externalTrack = SubtitleTrack(EXTERNAL_SUBTITLE_ID, "Subtitle file", null, isExternal = true)
+
+    private class SubtitleFixture(val session: PlaybackSession, val snapshots: MutableList<CarSubtitles>, val subscription: Cancellable)
+
+    private fun TestScope.subtitleFixture(): SubtitleFixture {
+        val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val videos = FakeLocalVideoRepository(
+            listOf(LocalVideo("v1", "Film", "v1.mov", durationMillis = 600_000, positionMillis = 0, sizeBytes = 1, addedAt = 0, subtitleFileName = "v1.srt")),
+        )
+        val session = PlaybackSession(
+            createPlayer = { FakeStreamPlayer().also { players += it } },
+            repository = repository,
+            settingsRepository = FakeSettingsRepository(),
+            analytics = RecordingAnalytics(),
+            scope = scope,
+            localVideos = videos,
+            localVideoUrl = { "file:///videos/$it" },
+            positionSaveIntervalMillis = 60_000,
+            localSubtitleText = { if (it == "v1.srt") "1\n00:00:01,000 --> 00:00:02,000\nHello\n" else null },
+            subtitleDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+        val snapshots = mutableListOf<CarSubtitles>()
+        val subscription = CarPlayback(session, repository, scope).observeSubtitles { snapshots += it }
+        return SubtitleFixture(session, snapshots, subscription)
+    }
+
+    @Test fun subtitles_reportTracksSelectionAndCue() = runTest {
+        val f = subtitleFixture()
+        f.session.playLocalVideo("v1", PlaybackSurface.CAR)
+        val player = players.last()
+        player.play()
+        player.subtitleTracksFlow.value = listOf(en)
+        player.selectedSubtitleFlow.value = "a:0"
+        assertEquals(listOf(en, externalTrack), f.snapshots.last().tracks)
+        assertEquals(EXTERNAL_SUBTITLE_ID, f.snapshots.last().selectedId)
+        player.position = 1_500
+        advanceTimeBy(250)
+        assertEquals("Hello", f.snapshots.last().cue)
+        f.subscription.cancel()
+    }
+
+    @Test fun subtitles_cueIsNilWhenNothingPlays() = runTest {
+        val f = subtitleFixture()
+        f.session.playLocalVideo("v1", PlaybackSurface.CAR)
+        val player = players.last()
+        player.play()
+        player.position = 1_500
+        advanceTimeBy(250)
+        assertEquals("Hello", f.snapshots.last().cue)
+        f.session.stop()
+        assertEquals(CarSubtitles(emptyList(), null, null), f.snapshots.last())
+        f.subscription.cancel()
+    }
+
+    @Test fun subtitles_cancelStopsUpdates() = runTest {
+        val f = subtitleFixture()
+        f.session.playLocalVideo("v1", PlaybackSurface.CAR)
+        val player = players.last()
+        player.play()
+        f.subscription.cancel()
+        val before = f.snapshots.size
+        player.position = 1_500
+        advanceTimeBy(250)
+        assertEquals("Hello", f.session.subtitleCue.value)
+        assertEquals(before, f.snapshots.size)
+    }
 }

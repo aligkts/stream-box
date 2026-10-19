@@ -3,6 +3,7 @@ package com.alicious.streambox.carplay
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.PlaybackState
+import com.alicious.streambox.player.SubtitleTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -26,6 +27,16 @@ data class CarNowPlaying(
     val renderRevision: Int = 0,
     val compatibilityAvailable: Boolean = false,
     val usingCompatibility: Boolean = false,
+)
+
+/**
+ * Subtitle state for the car window: the offered tracks, the selected id (null is Off) and the current
+ * line of the user's own subtitle file ([cue], null when nothing shows). Embedded tracks draw in the video.
+ */
+data class CarSubtitles(
+    val tracks: List<SubtitleTrack>,
+    val selectedId: String?,
+    val cue: String?,
 )
 
 class CarPlayback(
@@ -62,6 +73,16 @@ class CarPlayback(
                     compatibilityAvailable = session.compatibilityEngineAvailable,
                     usingCompatibility = session.usingCompatibilityEngine,
                 )
+            }.distinctUntilChanged().collect { onChange(it) }
+        }
+        return Cancellable { job.cancel() }
+    }
+
+    /** Kept apart from [observe] so a cue change never re-runs the Now Playing logic. */
+    fun observeSubtitles(onChange: (CarSubtitles) -> Unit): Cancellable {
+        val job = scope.launch {
+            combine(session.subtitleTracks, session.selectedSubtitleId, session.subtitleCue) { tracks, selected, cue ->
+                CarSubtitles(tracks, selected, cue)
             }.distinctUntilChanged().collect { onChange(it) }
         }
         return Cancellable { job.cancel() }

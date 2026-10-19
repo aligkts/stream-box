@@ -170,7 +170,11 @@ Research: `docs/superpowers/specs/2026-10-16-mirroring-decoder-feasibility.md`
 
 ### 8d — Phase 2: CarTV features (opened 2026-10-19)
 
-- [ ] P2.1 Subtitles (embedded + external, track picker on phone and car)
+- [x] P2.1 Subtitles (embedded + external, track picker on phone and car) — implemented 2026-10-19 (plan `2026-10-19-cartv-parity-p2-subtitles`)
+  - Verified: 459 shared iOS-simulator tests passed (0 failed); `:androidApp:assembleDebug`; iOS Debug and Release simulator builds (Xcode 26.5); `test_vlc_packaging` (11 OK), `test_mirror_packaging` (3 OK), `inspect_release_app` OK; the no-logging grep over the subtitle code found nothing (the only new `print` is in the dev tool `tools/make_subtitle_clip.swift` and prints language codes).
+  - Verified on the iOS simulator (F520B1B3, Debug app, owned clip from `tools/make_subtitle_clip.swift`): import from Photos; the CC menu lists Off / English / Turkish / Add subtitle file…; Turkish shows `TR çğış N` through AVPlayer. Adding the cp1254 `subtitle-clip-1254.srt` shows "Subtitles added", and the overlay shows `External 3 ğş` at 0:04 with the embedded track hidden. After leaving, closing the mini player and reopening, "Subtitle file" is still selected and "Remove subtitle file" is offered.
+  - Verified on the Android emulator (Medium_Phone_API_36.1, debug APK): import via Files; the CC menu lists Off / English / Turkish / Add subtitle file…; Turkish shows `TR çğış 1` (Media3). Adding the cp1254 `.srt` from Download shows "Subtitles added" and `External 1 ğş`. Seeking to 0:04 shows `External 3 ğş`. Remove clears the overlay, and no `.srt`/`.vtt` is left in `files/Videos`. Deleting the video works.
+  - Not verified: car window subtitles and picker (needs StreamBox open on the CarPlay display; real car is P1.9); the AVPlayer 125 % text-size rule (no visible effect on the simulator; device check); the VLC SPU track path inside the app (the `--sub-text-scale=150` effect was only seen in the Task 4 simulator probe); HLS/WebVTT channel subtitles from a real provider; PGS/DVB bitmap and CEA-608 subtitles; the `.vtt` import path in the app (parser unit-tested only); Off and pause/resume were not re-checked in this run (Android Off was checked in the Task 5 probe); the 16 KB Pixel_10_Pro AVD; physical iPhone and Android devices. The overlay not appearing in PiP or on AirPlay video is by design.
 - [ ] P2.2 Jellyfin & Emby
 - [ ] P2.3 Xtream VOD & series (opened by the owner 2026-10-19)
 - [ ] P2.4 Search everywhere (car, template UI, cross-playlist)

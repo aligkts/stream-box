@@ -59,7 +59,7 @@ Each item ends Release-ready (not Debug-only) or is explicitly marked as staying
 
 | # | Feature (CarTV wording) | Plan of record | Detailed plan |
 |---|------|------|------|
-| P2.1 | Embedded and external subtitles | Track picker on phone player and car window; AVPlayer legible tracks + VLC SPU tracks; external `.srt/.vtt` next to imported videos or picked from Files; size/position readable on the car screen | `p2-subtitles` |
+| P2.1 | Embedded and external subtitles | Track picker on phone player and car window; AVPlayer legible tracks + VLC SPU tracks; external `.srt/.vtt` next to imported videos or picked from Files; size/position readable on the car screen | `p2-subtitles` — **implemented 2026-10-19; 459 shared tests, Android assemble, iOS Debug/Release, packaging and inspection green; embedded TR track, add cp1254 .srt, overlay, seek, reopen restore (iOS simulator) and add/seek/remove (Android Medium_Phone_API_36.1) verified in the app; car window subtitles and picker, AVPlayer 125 % size, in-app VLC SPU, provider HLS/WebVTT, bitmap/CEA-608 subtitles, Pixel_10_Pro and physical devices not verified** |
 | P2.2 | Jellyfin & Emby | New source type `MEDIA_SERVER`: login (server URL, user, password → access token in Keychain), libraries → series → seasons → episodes, ordered episodes, resume position synced to the server, direct play with transcode fallback URL | `p2-media-servers` |
 | P2.3 | Xtream VOD & series | Opens the deferred ROADMAP item; same browse model as P2.2 using `get_vod_streams`/`get_series_info` | `p2-xtream-vod` (needs ROADMAP opening first) |
 | P2.4 | Search everywhere | Car window search (on-screen letter grid, parked only), template UI search via `CPSearchTemplate`, cross-playlist search on phone | `p2-search` |

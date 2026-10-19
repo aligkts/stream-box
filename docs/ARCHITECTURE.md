@@ -351,6 +351,57 @@ owner. QR scanning runs in `QrScanActivity` (CameraX + bundled ML Kit; no Play s
 dependency by design; not verified on a device without Play services). It shows "Camera unavailable"
 when no camera can be bound and re-checks a denied permission on resume. The result returns through `QrScanRelay` and is never logged. The Cast tab stays iOS-only.
 
+### Subtitles (P2.1, 2026-10-19)
+
+**Model.** `SubtitleTrack(id, label, language, isExternal)` (`player/Subtitles.kt`). A selection is a
+`String?` track id and `null` means Off. Each engine encodes its own stable per-item index in the id:
+`av:<i>` (AVPlayer legible group), `vlc:<id>` (VLC SPU), `exo:<group>:<track>` (Media3), and
+`external` (`EXTERNAL_SUBTITLE_ID`, the user's file). String ids cross Swift and Compose without enum
+bridging.
+
+**Intent and reconciliation.** `PlaybackSession` keeps a `SubtitleIntent` (`Off`, `External`, or
+`Embedded(label, language)`). Whenever the active engine reports tracks, the pure function
+`reconcileSubtitle` decides what to ask for. Engine ids change across a native → VLC switch, so only
+label and language carry over. Label is matched first because "English SDH" and "English" share a
+language. The intent survives automatic engine switches, backup-candidate switches and Retry. It resets on
+every new play request (channel, next/previous, cast, another video). A local video with a stored
+subtitle file starts with `External`. Embedded choices are not stored per video. An identical repeated
+request is allowed once (cap 2), because VLC applies its own default after reporting tracks. While the
+external overlay is on, the session forces the engine's embedded selection to `null`, so two renderers
+never show at once. The 200 ms cue ticker runs only while `External` is selected.
+
+**Who renders what.** Embedded tracks are drawn by each engine: `AVPlayerLayer` draws legible output on the
+phone and in the car window (they share one `AVPlayer`). Every item gets `textStyleRules` with
+`kCMTextMarkupAttribute_RelativeFontSize = 125`. VLC draws SPU into its drawable, using
+`--sub-text-scale=150`. Media3 `PlayerView`'s `SubtitleView` uses the system caption style and size.
+StreamBox does not re-render formats it does not parse (PGS, DVB, CEA-608). External files use one
+commonMain parser (`subtitles/SubtitleParser.kt`: SRT and WebVTT, linear tag stripping, ASS position tags
+ignored) and an app-drawn overlay. The phone overlay is `SubtitleOverlay.kt`, sized by
+`subtitleFontSizeSp` (4.5 % of the surface height, 16–30 sp). The car overlay is 26 pt semibold in
+`CarWindowViews.swift`. Both draw white text on a 60 % black rounded box, centred at the bottom, at most
+3 lines, and move up above the controls while they show. The overlay does not depend on the engine, so it
+survives an engine switch.
+
+**Known limitation.** The external overlay is not part of the video layer. It does **not** appear in
+system PiP or on an AirPlay video receiver. Embedded tracks follow the engine there.
+
+**External storage and decoding.** "Next to imported videos" means the file is stored next to the
+video in app storage as `Videos/<uuid>.srt|.vtt`. It is referenced by the nullable column
+`local_video.subtitle_file_name` (schema v5, `migrations/4.sqm`). The pickers hand out sandboxed copies
+with no sibling access, so a same-folder lookup is impossible. The file is added from the phone
+player's subtitle menu ("Add subtitle file…", a Files/SAF picker) and removed there too. Deleting the
+video deletes its subtitle file. `LocalSubtitleAttacher` rejects files over `MAX_SUBTITLE_BYTES`
+(2 MiB) before decoding, writes atomically and runs off the main thread. Reading and parsing run
+off the main thread as well. Decoding (`decodeSubtitleBytes`) tries strict UTF-8 first (BOM
+stripped), then UTF-16 when there is a BOM, and otherwise Windows-1254. The stored copy is re-encoded as
+UTF-8. At most 20 000 cues are kept. Channels and casts get embedded tracks only. Subtitles are never
+fetched from the network. Subtitle text, cue content and subtitle file names are never logged or sent
+to analytics.
+
+**Car window.** The large-button track picker and the overlay text both sit inside the
+`if gate.videoAllowed` branch of `CarWindowViews.swift`. They disappear in the same gate tick as the
+picture, and an open picker closes when the gate closes.
+
 ### Live Activity (Phase 8d)
 
 While a car is connected, `CarLiveActivity` (iOS 16.2+) mirrors `CarPlayback` into a Live Activity

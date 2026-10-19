@@ -373,13 +373,16 @@ never show at once. The 200 ms cue ticker runs only while `External` is selected
 **Who renders what.** Embedded tracks are drawn by each engine: `AVPlayerLayer` draws legible output on the
 phone and in the car window (they share one `AVPlayer`). Every item gets `textStyleRules` with
 `kCMTextMarkupAttribute_RelativeFontSize = 125`. VLC draws SPU into its drawable, using
-`--sub-text-scale=150`. Media3 `PlayerView`'s `SubtitleView` uses the system caption style and size.
+`--sub-text-scale=150`. Both size settings are design intent, not verified on a device or in the car: the
+125 % rule showed no visible effect on tx3g in the simulator, and the VLC scale was only seen in a simulator
+probe, not in the app. Media3 `PlayerView`'s `SubtitleView` uses the system caption style and size.
 StreamBox does not re-render formats it does not parse (PGS, DVB, CEA-608). External files use one
 commonMain parser (`subtitles/SubtitleParser.kt`: SRT and WebVTT, linear tag stripping, ASS position tags
 ignored) and an app-drawn overlay. The phone overlay is `SubtitleOverlay.kt`, sized by
 `subtitleFontSizeSp` (4.5 % of the surface height, 16–30 sp). The car overlay is 26 pt semibold in
 `CarWindowViews.swift`. Both draw white text on a 60 % black rounded box, centred at the bottom, at most
-3 lines, and move up above the controls while they show. The overlay does not depend on the engine, so it
+3 lines, and move up above the controls while they show. The phone overlay is drawn at the bottom of the
+player screen, not inside the letterboxed video area; placing it over the picture is a Phase 4 design item. The overlay does not depend on the engine, so it
 survives an engine switch.
 
 **Known limitation.** The external overlay is not part of the video layer. It does **not** appear in
@@ -398,7 +401,8 @@ UTF-8. At most 20 000 cues are kept. Channels and casts get embedded tracks only
 fetched from the network. Subtitle text, cue content and subtitle file names are never logged or sent
 to analytics.
 
-**Car window.** The large-button track picker and the overlay text both sit inside the
+**Car window** (design intent; not verified on the CarPlay display or in a car). The large-button track
+picker and the overlay text both sit inside the
 `if gate.videoAllowed` branch of `CarWindowViews.swift`. They disappear in the same gate tick as the
 picture, and an open picker closes when the gate closes.
 

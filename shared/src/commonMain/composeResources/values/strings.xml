@@ -104,6 +104,13 @@
     <string name="player_sleep_off">Sleep timer off</string>
     <string name="player_sleep_started">Sleep in %1$d min</string>
     <string name="player_sleep_ended">Sleep timer ended</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="player_subtitles_file">Subtitle file</string>
+    <string name="player_subtitles_add">Add subtitle file…</string>
+    <string name="player_subtitles_remove">Remove subtitle file</string>
+    <string name="player_subtitles_added">Subtitles added</string>
+    <string name="player_subtitles_failed">Couldn't use this subtitle file. Pick an .srt or .vtt file under 2 MB.</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
     <string name="delete_playlist_title">Delete playlist?</string>

@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -85,7 +88,15 @@ import com.alicious.streambox.resources.player_sleep_timer_45
 import com.alicious.streambox.resources.player_sleep_timer_60
 import com.alicious.streambox.resources.player_sleep_timer_off
 import com.alicious.streambox.resources.player_sleep_timer_title
+import com.alicious.streambox.resources.player_subtitles
+import com.alicious.streambox.resources.player_subtitles_add
+import com.alicious.streambox.resources.player_subtitles_added
+import com.alicious.streambox.resources.player_subtitles_failed
+import com.alicious.streambox.resources.player_subtitles_file
+import com.alicious.streambox.resources.player_subtitles_off
+import com.alicious.streambox.resources.player_subtitles_remove
 import com.alicious.streambox.resources.player_unmute
+import com.alicious.streambox.player.SubtitleTrack
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -116,8 +127,8 @@ fun PlayerScreen(
         onDispose { PipSession.active = false }
     }
 
-    LaunchedEffect(ui.controlsVisible, playback, ui.sleepMenuVisible) {
-        if (ui.controlsVisible && !ui.sleepMenuVisible && playback is PlaybackState.Playing) {
+    LaunchedEffect(ui.controlsVisible, playback, ui.sleepMenuVisible, ui.subtitleMenuVisible) {
+        if (ui.controlsVisible && !ui.sleepMenuVisible && !ui.subtitleMenuVisible && playback is PlaybackState.Playing) {
             delay(3_500)
             viewModel.hideControls()
         }
@@ -167,6 +178,12 @@ fun PlayerScreen(
             StreamPlayerSurface(
                 player = viewModel.player,
                 modifier = Modifier.fillMaxSize(),
+            )
+            val overlayChrome = playerChrome(ui.controlsVisible, playback, ui.mode)
+            SubtitleOverlay(
+                text = ui.subtitleCue,
+                controlsVisible = overlayChrome.transport,
+                hasSeekBar = ui.localVideoId != null && ui.durationMillis != null,
             )
         }
 
@@ -272,6 +289,15 @@ fun PlayerScreen(
                         contentDescription = stringResource(Res.string.player_landscape_lock),
                         tint = if (ui.landscapeLocked) StreamBoxColors.Teal else Color.White,
                     )
+                }
+                if (ui.subtitleTracks.isNotEmpty() || ui.canAddSubtitles) {
+                    IconButton(onClick = viewModel::openSubtitleMenu) {
+                        Icon(
+                            imageVector = Icons.Filled.ClosedCaption,
+                            contentDescription = stringResource(Res.string.player_subtitles),
+                            tint = if (ui.selectedSubtitleId != null) StreamBoxColors.Teal else Color.White,
+                        )
+                    }
                 }
                 IconButton(onClick = viewModel::openSleepMenu) {
                     Icon(
@@ -415,6 +441,8 @@ fun PlayerScreen(
             }
         }
 
+        if (ui.subtitleMenuVisible) SubtitleMenu(ui, viewModel)
+
         if (ui.sleepMenuVisible) {
             AlertDialog(
                 onDismissRequest = viewModel::dismissSleepMenu,
@@ -463,6 +491,57 @@ private fun statusLabel(status: PlayerStatus): String = when (status) {
     is PlayerStatus.SleepStarted -> stringResource(Res.string.player_sleep_started, status.minutes)
     PlayerStatus.SleepEnded -> stringResource(Res.string.player_sleep_ended)
     PlayerStatus.BackupsSaved -> "Backup URLs saved. Used on the next play or Retry."
+    PlayerStatus.SubtitlesAdded -> stringResource(Res.string.player_subtitles_added)
+    is PlayerStatus.SubtitlesFailed -> stringResource(Res.string.player_subtitles_failed)
+}
+
+/** Built like the sleep menu: Off, the tracks (selected in Teal), then add/remove for a local video. */
+@Composable
+private fun SubtitleMenu(ui: PlayerUiState, viewModel: PlayerViewModel) {
+    AlertDialog(
+        onDismissRequest = viewModel::dismissSubtitleMenu,
+        title = { Text(stringResource(Res.string.player_subtitles)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                SubtitleMenuRow(stringResource(Res.string.player_subtitles_off), ui.selectedSubtitleId == null) {
+                    viewModel.selectSubtitle(null)
+                }
+                ui.subtitleTracks.forEach { track ->
+                    SubtitleMenuRow(subtitleTrackLabel(track), ui.selectedSubtitleId == track.id) {
+                        viewModel.selectSubtitle(track.id)
+                    }
+                }
+                if (ui.canAddSubtitles) {
+                    SubtitleMenuRow(stringResource(Res.string.player_subtitles_add), false, viewModel::addSubtitleFile)
+                }
+                if (ui.localVideoId != null && ui.hasSubtitleFile) {
+                    SubtitleMenuRow(stringResource(Res.string.player_subtitles_remove), false, viewModel::removeSubtitleFile)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = viewModel::dismissSubtitleMenu) {
+                Text(stringResource(Res.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun subtitleTrackLabel(track: SubtitleTrack): String =
+    if (track.isExternal) stringResource(Res.string.player_subtitles_file) else track.label
+
+@Composable
+private fun SubtitleMenuRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text = label,
+        color = if (selected) StreamBoxColors.Teal else MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+    )
 }
 
 @Composable

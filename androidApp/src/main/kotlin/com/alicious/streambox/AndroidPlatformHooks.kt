@@ -1,6 +1,7 @@
 package com.alicious.streambox
 
 import androidx.activity.ComponentActivity
+import com.alicious.streambox.platform.LocalSubtitleImport
 import com.alicious.streambox.platform.LocalVideoImport
 import com.alicious.streambox.platform.QrCodeScanner
 import com.alicious.streambox.platform.QrScanRelay
@@ -18,11 +19,13 @@ internal object AndroidPlatformHooks {
         pickFromFiles: () -> Unit,
         pickFromPhotos: () -> Unit,
         scan: ((onResult: (String) -> Unit) -> Unit)?,
+        pickSubtitle: (String) -> Unit,
     ) {
         ownerRef = WeakReference(owner)
         LocalVideoImport.pickFromFiles = pickFromFiles
         LocalVideoImport.pickFromPhotos = pickFromPhotos
         QrCodeScanner.scan = scan
+        LocalSubtitleImport.pick = pickSubtitle
     }
 
     /** Clears the hooks only if [owner] installed the current ones (a newer Activity may already own them). */
@@ -32,5 +35,6 @@ internal object AndroidPlatformHooks {
         LocalVideoImport.pickFromFiles = null
         LocalVideoImport.pickFromPhotos = null
         QrCodeScanner.scan = null
+        LocalSubtitleImport.pick = null
     }
 }

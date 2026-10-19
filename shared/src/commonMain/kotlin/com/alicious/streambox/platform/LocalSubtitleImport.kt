@@ -6,10 +6,13 @@ import com.alicious.streambox.subtitles.decodeSubtitleBytes
 import com.alicious.streambox.subtitles.parseSubtitles
 import com.alicious.streambox.util.randomId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.withContext
 
 enum class SubtitleImportResult { ADDED, UNSUPPORTED, TOO_LARGE, EMPTY, FAILED }
 
@@ -40,13 +43,18 @@ fun localSubtitleFileName(id: String, displayName: String?): String? {
     return "${id.replace('/', '_')}.$extension"
 }
 
+/** Decoding, parsing and file work run on [ioDispatcher], so callers may use it from the main thread. */
 class LocalSubtitleAttacher(
     private val repository: LocalVideoRepository,
     private val write: (String, String) -> Boolean = LocalVideoFiles::writeSubtitle,
     private val delete: (String) -> Unit = LocalVideoFiles::delete,
     private val newId: () -> String = ::randomId,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    suspend fun attach(videoId: String, displayName: String?, bytes: ByteArray): SubtitleImportResult {
+    suspend fun attach(videoId: String, displayName: String?, bytes: ByteArray): SubtitleImportResult =
+        withContext(ioDispatcher) { attachHere(videoId, displayName, bytes) }
+
+    private suspend fun attachHere(videoId: String, displayName: String?, bytes: ByteArray): SubtitleImportResult {
         val video = try {
             repository.get(videoId)
         } catch (e: CancellationException) {
@@ -72,8 +80,8 @@ class LocalSubtitleAttacher(
         return SubtitleImportResult.ADDED
     }
 
-    suspend fun remove(videoId: String) {
-        val old = repository.get(videoId)?.subtitleFileName ?: return
+    suspend fun remove(videoId: String): Unit = withContext(ioDispatcher) {
+        val old = repository.get(videoId)?.subtitleFileName ?: return@withContext
         repository.setSubtitleFile(videoId, null)
         delete(old)
     }

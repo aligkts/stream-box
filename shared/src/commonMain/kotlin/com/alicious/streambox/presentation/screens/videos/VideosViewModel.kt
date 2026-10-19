@@ -54,9 +54,11 @@ class VideosViewModel(
     fun delete(video: LocalVideo) {
         if (session.external.value?.localVideoId == video.id) session.stop()
         viewModelScope.launch {
+            // The list snapshot may predate a subtitle the player attached since, so read the row again.
+            val current = repository.get(video.id) ?: video
             repository.delete(video.id)
-            deleteFile(video.fileName)
-            video.subtitleFileName?.let(deleteFile)
+            deleteFile(current.fileName)
+            (current.subtitleFileName ?: video.subtitleFileName)?.let(deleteFile)
         }
     }
 }

@@ -3,7 +3,11 @@ package com.alicious.streambox.platform
 import com.alicious.streambox.domain.model.LocalVideo
 import com.alicious.streambox.fakes.FakeLocalVideoRepository
 import com.alicious.streambox.subtitles.MAX_SUBTITLE_BYTES
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -83,5 +87,25 @@ class LocalSubtitleAttacherTest {
         attacher().remove("v1")
         assertNull(repo.get("v1")!!.subtitleFileName)
         assertEquals(listOf("old.srt"), deletes)
+    }
+
+    /** Counts the work handed to it, so a test can prove the attacher left the caller's thread. */
+    private class CountingDispatcher(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {
+        var dispatches = 0
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            dispatches++
+            delegate.dispatch(context, block)
+        }
+    }
+
+    @Test fun attachAndRemove_runOnTheIoDispatcher() = runTest {
+        val io = CountingDispatcher(StandardTestDispatcher(testScheduler))
+        val attacher = LocalSubtitleAttacher(repo, write = { _, _ -> true }, delete = { deletes += it }, newId = { "n1" }, ioDispatcher = io)
+        assertEquals(SubtitleImportResult.ADDED, attacher.attach("v2", "x.srt", (srtHead + "Hi\n").encodeToByteArray()))
+        assertTrue(io.dispatches > 0)
+        val afterAttach = io.dispatches
+        attacher.remove("v2")
+        assertTrue(io.dispatches > afterAttach)
+        assertNull(repo.get("v2")!!.subtitleFileName)
     }
 }

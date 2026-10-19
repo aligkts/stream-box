@@ -135,7 +135,8 @@ fun appModule(
     viewModelOf(::SettingsViewModel)
     viewModelOf(::NowPlayingBarViewModel)
     viewModelOf(::CastViewModel)
-    viewModelOf(::VideosViewModel)
+    // Explicit: viewModelOf would try to resolve the deleteFile function parameter from Koin and crash.
+    viewModel { VideosViewModel(repository = get(), session = get()) }
     viewModel { parameters ->
         val initialTab = runCatching { parameters.get<AddSourceTab>() }
             .getOrDefault(AddSourceTab.M3U)
@@ -165,6 +166,7 @@ fun appModule(
             repository = get(),
             settingsRepository = get(),
             session = get(),
+            localVideos = get(),
         )
     }
 }

@@ -8,11 +8,15 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import com.alicious.streambox.domain.model.LocalVideo
 import com.alicious.streambox.domain.repository.LocalVideoRepository
+import com.alicious.streambox.subtitles.MAX_SUBTITLE_BYTES
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.mp.KoinPlatform
 import java.io.File
 import java.io.IOException
@@ -30,6 +34,56 @@ object LocalVideoAndroidBridge {
     private val runner by lazy {
         val repository = OrphanCleaningRepository(KoinPlatform.getKoin().get())
         LocalVideoImportRunner(repository, scope, Dispatchers.IO)
+    }
+
+    /** The video the subtitle picker is open for; process-scoped so a recreated Activity still delivers the pick. */
+    @Volatile var pendingSubtitleVideoId: String? = null
+
+    /**
+     * Reads a picked subtitle file (at most [MAX_SUBTITLE_BYTES] + 1 bytes, so a larger one is still recognised
+     * as too large), stores it next to the video and reports the outcome. A null [uri] (cancelled) reports nothing.
+     * Never logs the file name or its text.
+     */
+    fun attachSubtitle(context: Context, videoId: String, uri: Uri?) {
+        if (uri == null) return
+        val appContext = context.applicationContext
+        scope.launch {
+            val result = try {
+                val (displayName, bytes) = withContext(Dispatchers.IO) { readSubtitle(appContext, uri) }
+                if (bytes == null) {
+                    SubtitleImportResult.FAILED
+                } else {
+                    LocalSubtitleAttacher(KoinPlatform.getKoin().get(), ioDispatcher = Dispatchers.IO)
+                        .attach(videoId, displayName, bytes)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                SubtitleImportResult.FAILED
+            }
+            LocalSubtitleImport.report(SubtitleImportOutcome(videoId, result))
+        }
+    }
+
+    private fun readSubtitle(context: Context, uri: Uri): Pair<String?, ByteArray?> {
+        val resolver = context.contentResolver
+        var displayName: String? = null
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (c.moveToFirst() && idx >= 0 && !c.isNull(idx)) displayName = c.getString(idx)
+        }
+        val limit = MAX_SUBTITLE_BYTES + 1
+        val bytes = resolver.openInputStream(uri)?.use { input ->
+            val buffer = java.io.ByteArrayOutputStream()
+            val chunk = ByteArray(64 * 1024)
+            while (buffer.size() < limit) {
+                val read = input.read(chunk, 0, minOf(chunk.size, limit - buffer.size()))
+                if (read < 0) break
+                buffer.write(chunk, 0, read)
+            }
+            buffer.toByteArray()
+        }
+        return displayName to bytes
     }
 
     /** Copies picked videos into filesDir/Videos and registers them; safe to call from any Activity instance. */

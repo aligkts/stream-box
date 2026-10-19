@@ -43,4 +43,27 @@ class VideosViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test fun deleteRemovesASubtitleAttachedAfterTheListSnapshot() = runTest {
+        val videos = FakeLocalVideoRepository(listOf(LocalVideo("v1", "Film", "f.mov", 1, 0, 1, 0)))
+        val session = PlaybackSession(
+            createPlayer = { FakeStreamPlayer() },
+            repository = FakePlaylistRepository(),
+            settingsRepository = FakeSettingsRepository(),
+            analytics = RecordingAnalytics(),
+            scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+            localVideos = videos,
+        )
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            val snapshot = videos.videos.value.single()
+            videos.setSubtitleFile("v1", "late.srt")
+            val deleted = mutableListOf<String>()
+            VideosViewModel(videos, session, deleteFile = { deleted += it }).delete(snapshot)
+            assertEquals(listOf("f.mov", "late.srt"), deleted)
+            assertTrue(videos.videos.value.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }

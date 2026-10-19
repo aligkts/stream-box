@@ -11,9 +11,14 @@ final class LocalVideoImporter: NSObject, UIDocumentPickerDelegate, PHPickerView
 
     private let work = DispatchQueue(label: "streambox.video-import")
 
+    /// The video a subtitle picker is open for; tells subtitle picks apart from video picks.
+    private var pendingSubtitleVideoId: String?
+    private weak var subtitlePicker: UIDocumentPickerViewController?
+
     func install() {
         LocalVideoImport.shared.pickFromFiles = { [weak self] in self?.presentFiles() }
         LocalVideoImport.shared.pickFromPhotos = { [weak self] in self?.presentPhotos() }
+        LocalSubtitleImport.shared.pick = { [weak self] videoId in self?.presentSubtitles(videoId: videoId) }
     }
 
     // MARK: Pickers
@@ -23,6 +28,24 @@ final class LocalVideoImporter: NSObject, UIDocumentPickerDelegate, PHPickerView
         picker.allowsMultipleSelection = true
         picker.delegate = self
         present(picker)
+    }
+
+    private func presentSubtitles(videoId: String) {
+        let types = [UTType(filenameExtension: "srt"), UTType(filenameExtension: "vtt")].compactMap { $0 } + [.plainText]
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.delegate = self
+        pendingSubtitleVideoId = videoId
+        subtitlePicker = picker
+        present(picker)
+    }
+
+    /// Takes the subtitle picker's result, or returns nil for the video picker.
+    private func takeSubtitlePick(_ controller: UIDocumentPickerViewController) -> String? {
+        guard let videoId = pendingSubtitleVideoId, controller === subtitlePicker else { return nil }
+        pendingSubtitleVideoId = nil
+        subtitlePicker = nil
+        return videoId
     }
 
     private func presentPhotos() {
@@ -47,6 +70,11 @@ final class LocalVideoImporter: NSObject, UIDocumentPickerDelegate, PHPickerView
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        if let videoId = takeSubtitlePick(controller) {
+            guard let url = urls.first else { return }
+            work.async { self.readSubtitle(url, videoId: videoId) }
+            return
+        }
         LocalVideoBridge.shared.importStarted()
         work.async {
             // asCopy hands over temporary copies we may move.
@@ -56,6 +84,7 @@ final class LocalVideoImporter: NSObject, UIDocumentPickerDelegate, PHPickerView
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        if takeSubtitlePick(controller) != nil { return } // a cancelled subtitle pick reports nothing
         LocalVideoBridge.shared.importFinished(anyFailed: false)
     }
 
@@ -125,6 +154,27 @@ final class LocalVideoImporter: NSObject, UIDocumentPickerDelegate, PHPickerView
             return true
         } catch {
             return false
+        }
+    }
+
+    /// Reads at most the size limit + 1 byte, so the attacher can tell a too-large file apart, then removes the copy.
+    private func readSubtitle(_ url: URL, videoId: String) {
+        let limit = Int(LocalSubtitleBridge.shared.readLimitBytes)
+        let name = url.lastPathComponent
+        var data: Data?
+        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= limit {
+            data = try? Data(contentsOf: url)
+        } else if let handle = try? FileHandle(forReadingFrom: url) {
+            data = try? handle.read(upToCount: limit)
+            try? handle.close()
+        }
+        try? FileManager.default.removeItem(at: url) // asCopy hands over a temporary copy
+        DispatchQueue.main.async {
+            if let data {
+                LocalSubtitleBridge.shared.attach(videoId: videoId, displayName: name, data: data)
+            } else {
+                LocalSubtitleBridge.shared.failed(videoId: videoId)
+            }
         }
     }
 

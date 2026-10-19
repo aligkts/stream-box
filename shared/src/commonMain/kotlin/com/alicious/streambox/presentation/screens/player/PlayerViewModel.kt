@@ -3,8 +3,13 @@ package com.alicious.streambox.presentation.screens.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.alicious.streambox.domain.model.Channel
+import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
+import com.alicious.streambox.platform.LocalSubtitleAttacher
+import com.alicious.streambox.platform.LocalSubtitleImport
+import com.alicious.streambox.platform.LocalVideoFiles
+import com.alicious.streambox.platform.SubtitleImportResult
 import com.alicious.streambox.platform.setLandscapeLocked
 import com.alicious.streambox.player.BackupStreams
 import com.alicious.streambox.player.PlaybackSession
@@ -12,9 +17,12 @@ import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.PlaybackSurface
 import com.alicious.streambox.player.PipSession
 import com.alicious.streambox.player.StreamPlayer
+import com.alicious.streambox.player.SubtitleTrack
 import com.alicious.streambox.player.enterPictureInPicture
 import com.alicious.streambox.player.isPictureInPictureSupported
 import com.alicious.streambox.util.UserFacingErrors
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +49,8 @@ sealed interface PlayerStatus {
     data class SleepStarted(val minutes: Int) : PlayerStatus
     data object SleepEnded : PlayerStatus
     data object BackupsSaved : PlayerStatus
+    data object SubtitlesAdded : PlayerStatus
+    data class SubtitlesFailed(val result: SubtitleImportResult) : PlayerStatus
 }
 
 /** Which parts of the player chrome are on screen. */
@@ -107,6 +117,15 @@ data class PlayerUiState(
     val backupText: String = "",
     val backupError: String? = null,
     val backupSaving: Boolean = false,
+    val subtitleTracks: List<SubtitleTrack> = emptyList(),
+    /** Null is Off. */
+    val selectedSubtitleId: String? = null,
+    /** Current line of the user's subtitle file; null while none shows. */
+    val subtitleCue: String? = null,
+    val subtitleMenuVisible: Boolean = false,
+    /** A local video, and the platform has a file picker. */
+    val canAddSubtitles: Boolean = false,
+    val hasSubtitleFile: Boolean = false,
 ) {
     val title: String get() = channel?.name ?: localVideoTitle.orEmpty()
     val mode: PlayerMode get() = playerMode(carConnected, watchOnPhone && !usingCompatibility)
@@ -118,7 +137,12 @@ class PlayerViewModel(
     private val settingsRepository: SettingsRepository,
     private val session: PlaybackSession,
     private val initialLocalVideoId: String? = null,
+    private val localVideos: LocalVideoRepository? = null,
+    deleteSubtitleFile: (String) -> Unit = LocalVideoFiles::delete,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+
+    private val subtitleAttacher = localVideos?.let { LocalSubtitleAttacher(it, delete = deleteSubtitleFile, ioDispatcher = ioDispatcher) }
 
     val player: StreamPlayer get() = session.player
 
@@ -184,6 +208,7 @@ class PlayerViewModel(
                         channel = channel,
                         localVideoId = external?.localVideoId,
                         localVideoTitle = external?.title,
+                        canAddSubtitles = canAddSubtitles(external?.localVideoId),
                         positionMillis = 0,
                         durationMillis = null,
                         backupEditorChannelId = null,
@@ -206,6 +231,30 @@ class PlayerViewModel(
                     )
                 }
                 syncEngineUi()
+            }
+        }
+        viewModelScope.launch {
+            combine(session.subtitleTracks, session.selectedSubtitleId, session.subtitleCue) { tracks, selected, cue ->
+                Triple(tracks, selected, cue)
+            }.collect { (tracks, selected, cue) ->
+                _ui.update { it.copy(
+                    subtitleTracks = tracks,
+                    selectedSubtitleId = selected,
+                    subtitleCue = cue,
+                    hasSubtitleFile = tracks.any { track -> track.isExternal },
+                ) }
+            }
+        }
+        viewModelScope.launch {
+            LocalSubtitleImport.outcomes.collect { outcome ->
+                // Only the video on screen; a pick for another video (e.g. after Next) is stale.
+                if (outcome.videoId != session.external.value?.localVideoId) return@collect
+                if (outcome.result == SubtitleImportResult.ADDED) {
+                    session.reloadExternalSubtitles(outcome.videoId)
+                    flashStatus(PlayerStatus.SubtitlesAdded)
+                } else {
+                    flashStatus(PlayerStatus.SubtitlesFailed(outcome.result))
+                }
             }
         }
         viewModelScope.launch {
@@ -353,6 +402,48 @@ class PlayerViewModel(
         _ui.update { it.copy(sleepMenuVisible = false) }
     }
 
+    private fun canAddSubtitles(localVideoId: String?): Boolean =
+        localVideoId != null && subtitleAttacher != null && LocalSubtitleImport.pick != null
+
+    fun openSubtitleMenu() {
+        val localVideoId = session.external.value?.localVideoId
+        _ui.update { it.copy(subtitleMenuVisible = true, controlsVisible = true, canAddSubtitles = canAddSubtitles(localVideoId)) }
+    }
+
+    fun dismissSubtitleMenu() {
+        _ui.update { it.copy(subtitleMenuVisible = false) }
+    }
+
+    /** Null turns subtitles off. In Remote mode this changes what the car shows. */
+    fun selectSubtitle(id: String?) {
+        session.selectSubtitle(id)
+        _ui.update { it.copy(subtitleMenuVisible = false) }
+        showControls()
+    }
+
+    /** Opens the system file picker; the result comes back through [LocalSubtitleImport.outcomes]. */
+    fun addSubtitleFile() {
+        val id = session.external.value?.localVideoId ?: return
+        _ui.update { it.copy(subtitleMenuVisible = false) }
+        LocalSubtitleImport.pick?.invoke(id)
+    }
+
+    fun removeSubtitleFile() {
+        val id = session.external.value?.localVideoId ?: return
+        val attacher = subtitleAttacher ?: return
+        _ui.update { it.copy(subtitleMenuVisible = false) }
+        viewModelScope.launch {
+            try {
+                attacher.remove(id)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The row keeps its file name; reloading below shows what is really stored.
+            }
+            session.reloadExternalSubtitles(id)
+        }
+    }
+
     fun setSleepTimer(option: SleepTimerOption) {
         session.setSleepTimer(option.minutes)
         _ui.update { it.copy(sleepMenuVisible = false) }
@@ -374,7 +465,7 @@ class PlayerViewModel(
     }
 
     fun hideControls() {
-        if (_ui.value.sleepMenuVisible || _ui.value.backupEditorChannelId != null || _ui.value.carMode || _ui.value.mode == PlayerMode.Remote) return
+        if (_ui.value.sleepMenuVisible || _ui.value.subtitleMenuVisible || _ui.value.backupEditorChannelId != null || _ui.value.carMode || _ui.value.mode == PlayerMode.Remote) return
         _ui.update { it.copy(controlsVisible = false) }
     }
 

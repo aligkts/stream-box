@@ -24,6 +24,11 @@ class MainActivity : ComponentActivity() {
         LocalVideoAndroidBridge.import(applicationContext, it)
     }
     private val scanQr = registerForActivityResult(ScanQrCode()) { qrScanRelay.deliver(it) }
+    private val pickSubtitle = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val videoId = LocalVideoAndroidBridge.pendingSubtitleVideoId ?: return@registerForActivityResult
+        LocalVideoAndroidBridge.pendingSubtitleVideoId = null
+        LocalVideoAndroidBridge.attachSubtitle(applicationContext, videoId, uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +46,10 @@ class MainActivity : ComponentActivity() {
                 }
             } else {
                 null
+            },
+            pickSubtitle = { videoId ->
+                LocalVideoAndroidBridge.pendingSubtitleVideoId = videoId
+                pickSubtitle.launch(arrayOf("application/x-subrip", "text/vtt", "text/plain", "application/octet-stream"))
             },
         )
         enableEdgeToEdge()

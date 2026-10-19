@@ -83,6 +83,31 @@ class LocalSubtitleAttacherTest {
         assertTrue(writes.isEmpty())
     }
 
+    @Test fun attach_videoDeletedDuringWrite_deletesNewFileAndFails() = runTest {
+        val attacher = LocalSubtitleAttacher(
+            repository = repo,
+            write = { name, text ->
+                writes += name to text
+                repo.videos.value = repo.videos.value.filterNot { it.id == "v2" }
+                true
+            },
+            delete = { deletes += it },
+            newId = { "n1" },
+        )
+        assertEquals(SubtitleImportResult.FAILED, attacher.attach("v2", "x.srt", (srtHead + "Hi\n").encodeToByteArray()))
+        assertEquals(listOf("n1.srt"), deletes)
+    }
+
+    @Test fun attach_cp1254UnderLimitButUtf8OverLimit_isTooLarge() = runTest {
+        val head = (srtHead + "Hi").encodeToByteArray()
+        // 0xFE alone is not valid UTF-8, so the file decodes as cp1254 and every 0xFE becomes "ş" (2 bytes in UTF-8).
+        val bytes = head + ByteArray(MAX_SUBTITLE_BYTES - head.size) { 0xFE.toByte() }
+        assertEquals(MAX_SUBTITLE_BYTES, bytes.size)
+        assertEquals(SubtitleImportResult.TOO_LARGE, attacher().attach("v2", "x.srt", bytes))
+        assertTrue(writes.isEmpty())
+        assertNull(repo.get("v2")!!.subtitleFileName)
+    }
+
     @Test fun remove_clearsColumnAndDeletesFile() = runTest {
         attacher().remove("v1")
         assertNull(repo.get("v1")!!.subtitleFileName)

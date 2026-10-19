@@ -65,6 +65,8 @@ class LocalSubtitleAttacher(
         val fileName = localSubtitleFileName(newId(), displayName) ?: return SubtitleImportResult.UNSUPPORTED
         if (bytes.size > MAX_SUBTITLE_BYTES) return SubtitleImportResult.TOO_LARGE
         val text = decodeSubtitleBytes(bytes)
+        // Stored as UTF-8: a near-limit cp1254 file can grow past the limit and would then never be readable.
+        if (text.encodeToByteArray().size > MAX_SUBTITLE_BYTES) return SubtitleImportResult.TOO_LARGE
         if (parseSubtitles(text).size == 0) return SubtitleImportResult.EMPTY
         if (!write(fileName, text)) return SubtitleImportResult.FAILED
         try {
@@ -73,6 +75,19 @@ class LocalSubtitleAttacher(
             delete(fileName)
             throw e
         } catch (_: Exception) {
+            delete(fileName)
+            return SubtitleImportResult.FAILED
+        }
+        // The video may have been deleted while the file was written; then nothing references the new file.
+        // If the re-read itself fails, keep the file: the column was just set and may point at it.
+        val stillThere = try {
+            repository.get(videoId) != null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            true
+        }
+        if (!stillThere) {
             delete(fileName)
             return SubtitleImportResult.FAILED
         }

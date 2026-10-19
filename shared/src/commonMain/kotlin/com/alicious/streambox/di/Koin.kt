@@ -49,6 +49,7 @@ import com.alicious.streambox.presentation.screens.addsource.AddSourceViewModel
 import com.alicious.streambox.presentation.screens.channels.ChannelsViewModel
 import com.alicious.streambox.presentation.screens.favorites.FavoritesViewModel
 import com.alicious.streambox.presentation.screens.home.HomeViewModel
+import com.alicious.streambox.presentation.screens.library.MediaLibraryViewModel
 import com.alicious.streambox.presentation.screens.main.MainViewModel
 import com.alicious.streambox.presentation.screens.paywall.PaywallViewModel
 import com.alicious.streambox.presentation.screens.player.PlayerViewModel
@@ -189,6 +190,16 @@ fun appModule(
             settingsRepository = get(),
             session = get(),
             localVideos = get(),
+        )
+    }
+    // Explicit: the playlist id is a parameter, and viewModelOf would try to resolve the id function from Koin.
+    viewModel { (playlistId: String) ->
+        MediaLibraryViewModel(
+            playlistId = playlistId,
+            accounts = get(),
+            api = get(),
+            session = get(),
+            playlists = get(),
         )
     }
 }

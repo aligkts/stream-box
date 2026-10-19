@@ -12,6 +12,7 @@ import com.alicious.streambox.presentation.screens.cast.CastViewModel
 import com.alicious.streambox.presentation.screens.channels.ChannelsViewModel
 import com.alicious.streambox.presentation.screens.favorites.FavoritesViewModel
 import com.alicious.streambox.presentation.screens.home.HomeViewModel
+import com.alicious.streambox.presentation.screens.library.MediaLibraryViewModel
 import com.alicious.streambox.presentation.screens.main.MainViewModel
 import com.alicious.streambox.presentation.screens.paywall.PaywallViewModel
 import com.alicious.streambox.presentation.screens.player.PlayerViewModel
@@ -49,13 +50,14 @@ class KoinGraphTest {
     private val parameters: Map<KClass<*>, ParametersDefinition> = mapOf(
         AddSourceViewModel::class to { parametersOf(AddSourceTab.XTREAM) },
         ChannelsViewModel::class to { parametersOf("playlist-1") },
-        PlayerViewModel::class to { parametersOf("channel-1", "video-1") },
+        PlayerViewModel::class to { parametersOf("channel-1", "video-1", true) },
+        MediaLibraryViewModel::class to { parametersOf("playlist-1") },
     )
 
     private val expectedViewModels: Set<KClass<*>> = setOf(
         HomeViewModel::class, MainViewModel::class, FavoritesViewModel::class, PaywallViewModel::class,
         SettingsViewModel::class, NowPlayingBarViewModel::class, CastViewModel::class, VideosViewModel::class,
-        AddSourceViewModel::class, ChannelsViewModel::class, PlayerViewModel::class,
+        AddSourceViewModel::class, ChannelsViewModel::class, PlayerViewModel::class, MediaLibraryViewModel::class,
     )
 
     @Test fun everyDefinitionResolves() {

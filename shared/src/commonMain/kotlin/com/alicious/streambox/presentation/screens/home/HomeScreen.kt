@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alicious.streambox.domain.model.Playlist
+import com.alicious.streambox.domain.model.SourceType
 import com.alicious.streambox.presentation.components.EmptyStateBlock
 import com.alicious.streambox.presentation.components.SourceBadge
 import com.alicious.streambox.presentation.components.WaveMark
@@ -47,6 +48,7 @@ import com.alicious.streambox.resources.channels_count
 import com.alicious.streambox.resources.delete
 import com.alicious.streambox.resources.delete_playlist_body
 import com.alicious.streambox.resources.delete_playlist_title
+import com.alicious.streambox.resources.media_library
 import com.alicious.streambox.resources.my_playlists
 import com.alicious.streambox.resources.videos_entry_body
 import com.alicious.streambox.resources.videos_title
@@ -59,6 +61,8 @@ import org.koin.compose.viewmodel.koinViewModel
 fun HomeScreen(
     onAddPlaylist: () -> Unit,
     onOpenPlaylist: (playlistId: String) -> Unit,
+    /** A Jellyfin/Emby source holds no channels: it opens its Library instead. */
+    onOpenLibrary: (playlistId: String) -> Unit,
     /** Null hides the My videos entry (platforms without local videos). */
     onOpenVideos: (() -> Unit)? = null,
     viewModel: HomeViewModel = koinViewModel(),
@@ -139,7 +143,10 @@ fun HomeScreen(
                     items(playlists, key = { it.id }) { playlist ->
                         PlaylistRow(
                             playlist = playlist,
-                            onClick = { onOpenPlaylist(playlist.id) },
+                            onClick = {
+                                if (playlist.sourceType == SourceType.MEDIA_SERVER) onOpenLibrary(playlist.id)
+                                else onOpenPlaylist(playlist.id)
+                            },
                             onDelete = { viewModel.requestDelete(playlist) },
                         )
                     }
@@ -221,7 +228,11 @@ private fun PlaylistRow(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = stringResource(Res.string.channels_count, playlist.channelCount.toInt()),
+                text = if (playlist.sourceType == SourceType.MEDIA_SERVER) {
+                    stringResource(Res.string.media_library)
+                } else {
+                    stringResource(Res.string.channels_count, playlist.channelCount.toInt())
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = StreamBoxColors.Sub,
             )

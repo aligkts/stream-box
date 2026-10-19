@@ -308,8 +308,9 @@ private fun PasswordField(
     )
 }
 
+/** The fixed text for a media-server failure; shared with the Library screen. */
 @Composable
-private fun mediaServerErrorText(error: MediaServerError): String = stringResource(
+internal fun mediaServerErrorText(error: MediaServerError): String = stringResource(
     when (error) {
         MediaServerError.WRONG_CREDENTIALS -> Res.string.media_server_error_credentials
         MediaServerError.NOT_A_SERVER -> Res.string.media_server_error_not_server

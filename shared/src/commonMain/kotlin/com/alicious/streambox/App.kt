@@ -32,6 +32,7 @@ import com.alicious.streambox.presentation.screens.cast.CastScreen
 import com.alicious.streambox.presentation.screens.channels.ChannelsScreen
 import com.alicious.streambox.presentation.screens.favorites.FavoritesScreen
 import com.alicious.streambox.presentation.screens.home.HomeScreen
+import com.alicious.streambox.presentation.screens.library.MediaLibraryScreen
 import com.alicious.streambox.presentation.screens.main.MainViewModel
 import com.alicious.streambox.presentation.screens.onboarding.OnboardingScreen
 import com.alicious.streambox.presentation.screens.paywall.PaywallScreen
@@ -74,7 +75,15 @@ data object VideosDestination
 data class ChannelsDestination(val playlistId: String)
 
 @Serializable
-data class PlayerDestination(val channelId: String = "", val localVideoId: String? = null)
+data class MediaLibraryDestination(val playlistId: String)
+
+/** [resumeSession]: adopt what the session already plays (a media-server item) and start nothing. */
+@Serializable
+data class PlayerDestination(
+    val channelId: String = "",
+    val localVideoId: String? = null,
+    val resumeSession: Boolean = false,
+)
 
 @Composable
 fun App() {
@@ -143,6 +152,9 @@ fun App() {
                                 onOpenPlaylist = { id ->
                                     navController.navigate(ChannelsDestination(id))
                                 },
+                                onOpenLibrary = { id ->
+                                    navController.navigate(MediaLibraryDestination(id))
+                                },
                                 onOpenVideos = if (LocalVideoFiles.isSupported) {
                                     { navController.navigate(VideosDestination) }
                                 } else {
@@ -168,6 +180,7 @@ fun App() {
                     NowPlayingBar(
                         onOpenChannel = { id -> navController.navigate(PlayerDestination(id)) },
                         onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
+                        onOpenServerItem = { navController.navigate(PlayerDestination(resumeSession = true)) },
                     )
                     BottomNavBar(
                         active = tab,
@@ -209,10 +222,12 @@ fun App() {
                             launchSingleTop = true
                         }
                     },
-                    // Back to Home until the Library screen exists (P2.2 Task 6 opens it here).
-                    onMediaServerAdded = { _ ->
+                    onMediaServerAdded = { playlistId ->
                         mainViewModel.selectTab(MainTab.Home)
                         navController.navigate(MainDestination) {
+                            launchSingleTop = true
+                        }
+                        navController.navigate(MediaLibraryDestination(playlistId)) {
                             launchSingleTop = true
                         }
                     },
@@ -223,10 +238,21 @@ fun App() {
                 ChannelsScreen(
                     playlistId = route.playlistId,
                     onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
+                    onOpenServerItem = { navController.navigate(PlayerDestination(resumeSession = true)) },
                     onBack = { navController.popBackStack() },
                     onPlayChannel = { channelId ->
                         navController.navigate(PlayerDestination(channelId))
                     },
+                )
+            }
+            composable<MediaLibraryDestination> { entry ->
+                val route = entry.toRoute<MediaLibraryDestination>()
+                MediaLibraryScreen(
+                    playlistId = route.playlistId,
+                    onBack = { navController.popBackStack() },
+                    onPlay = { navController.navigate(PlayerDestination(resumeSession = true)) },
+                    onOpenChannel = { id -> navController.navigate(PlayerDestination(id)) },
+                    onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
                 )
             }
             composable<PlayerDestination> { entry ->
@@ -234,6 +260,7 @@ fun App() {
                 PlayerScreen(
                     channelId = route.channelId,
                     localVideoId = route.localVideoId,
+                    resumeSession = route.resumeSession,
                     onBack = { navController.popBackStack() },
                 )
             }
@@ -242,6 +269,7 @@ fun App() {
                     onBack = { navController.popBackStack() },
                     onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
                     onOpenChannel = { id -> navController.navigate(PlayerDestination(id)) },
+                    onOpenServerItem = { navController.navigate(PlayerDestination(resumeSession = true)) },
                 )
             }
             composable<PrivacyDestination> {

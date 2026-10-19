@@ -13,6 +13,7 @@ import com.alicious.streambox.player.EXTERNAL_SUBTITLE_ID
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.PlaybackSurface
+import com.alicious.streambox.player.ServerEntry
 import com.alicious.streambox.player.SubtitleTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -100,6 +101,17 @@ class CarPlaybackTest {
         assertNull(latest.subtitle)
         assertTrue(latest.isExternal)
         assertFalse(latest.hasNext)
+    }
+
+    @Test
+    fun serverItem_isAnOwnVideoNotACast() = runTest {
+        val f = fixture()
+        val entry = ServerEntry("srv", "e1", "Pilot", 0, 1_800_000, "psid", listOf("http://127.0.0.1:8096/d", "http://127.0.0.1:8096/t"))
+        f.session.playServerItem(listOf(entry), 0, PlaybackSurface.CAR)
+        val latest = f.snapshots.last()
+        assertEquals("Pilot", latest.title)
+        assertTrue(latest.isLocalVideo)
+        assertNull(latest.channelId)
     }
 
     @Test

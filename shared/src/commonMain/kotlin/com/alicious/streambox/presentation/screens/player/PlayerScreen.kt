@@ -107,7 +107,9 @@ fun PlayerScreen(
     channelId: String,
     onBack: () -> Unit,
     localVideoId: String? = null,
-    viewModel: PlayerViewModel = koinViewModel { parametersOf(channelId, localVideoId) },
+    /** Adopt what the session already plays (a media-server item started from the Library) and start nothing. */
+    resumeSession: Boolean = false,
+    viewModel: PlayerViewModel = koinViewModel { parametersOf(channelId, localVideoId, resumeSession) },
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val playback by viewModel.playbackState.collectAsStateWithLifecycle()
@@ -183,7 +185,7 @@ fun PlayerScreen(
             SubtitleOverlay(
                 text = ui.subtitleCue,
                 controlsVisible = overlayChrome.transport,
-                hasSeekBar = ui.localVideoId != null && ui.durationMillis != null,
+                hasSeekBar = ui.seekable,
             )
         }
 
@@ -405,9 +407,9 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (ui.localVideoId != null && ui.durationMillis != null) {
+                if (ui.seekable) {
                     val duration = ui.durationMillis!!
-                    var dragging by remember(ui.localVideoId) { mutableStateOf<Float?>(null) }
+                    var dragging by remember(ui.localVideoId, ui.serverItemId) { mutableStateOf<Float?>(null) }
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             "${formatDuration((dragging?.toLong() ?: ui.positionMillis).coerceIn(0, duration))} / ${formatDuration(duration)}",

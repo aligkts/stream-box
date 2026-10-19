@@ -43,4 +43,12 @@ class NowPlayingBarTest {
         assertFalse(bar.hasNext)
     }
 
+    @Test fun serverItemShowsTitleAndCanBeReopened() {
+        val bar = nowPlayingBar(null, ExternalMedia("Pilot", serverItemId = "e1"), PlaybackState.Playing, onCar = false, hasNext = true)
+        assertTrue(bar.visible && bar.playing && bar.hasNext)
+        assertEquals("e1", bar.serverItemId)
+        assertNull(bar.localVideoId)
+        assertNull(bar.channelId)
+        assertEquals("Pilot", bar.title)
+    }
 }

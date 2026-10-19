@@ -16,6 +16,8 @@ data class NowPlayingBarState(
     /** Null for a cast from another app, which has no player screen to open. */
     val channelId: String? = null,
     val localVideoId: String? = null,
+    /** A media-server item; it reopens the player on the running session. */
+    val serverItemId: String? = null,
     val title: String? = null,
     val logoUrl: String? = null,
     val playing: Boolean = false,
@@ -35,6 +37,7 @@ internal fun nowPlayingBar(
         visible = true,
         channelId = channel?.id,
         localVideoId = external?.localVideoId,
+        serverItemId = external?.serverItemId,
         title = channel?.name ?: external?.title,
         logoUrl = channel?.logoUrl,
         playing = state == PlaybackState.Playing,

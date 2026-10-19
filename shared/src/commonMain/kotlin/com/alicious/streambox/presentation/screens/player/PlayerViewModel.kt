@@ -93,6 +93,8 @@ data class PlayerUiState(
     val channel: Channel? = null,
     val localVideoId: String? = null,
     val localVideoTitle: String? = null,
+    /** A media-server item: seekable like an own video, but it has no subtitle file to add. */
+    val serverItemId: String? = null,
     val positionMillis: Long = 0,
     val durationMillis: Long? = null,
     val controlsVisible: Boolean = true,
@@ -128,6 +130,8 @@ data class PlayerUiState(
     val hasSubtitleFile: Boolean = false,
 ) {
     val title: String get() = channel?.name ?: localVideoTitle.orEmpty()
+    /** An own video or a media-server item with a known duration. */
+    val seekable: Boolean get() = (localVideoId != null || serverItemId != null) && durationMillis != null
     val mode: PlayerMode get() = playerMode(carConnected, watchOnPhone && !usingCompatibility)
 }
 
@@ -138,6 +142,8 @@ class PlayerViewModel(
     private val session: PlaybackSession,
     private val initialLocalVideoId: String? = null,
     private val localVideos: LocalVideoRepository? = null,
+    /** Opened for what is already playing (e.g. from the Library screen): adopt the session, start nothing. */
+    private val resumeSession: Boolean = false,
     deleteSubtitleFile: (String) -> Unit = LocalVideoFiles::delete,
     ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -163,7 +169,7 @@ class PlayerViewModel(
     init {
         viewModelScope.launch {
             session.external.collectLatest { media ->
-                if (media?.localVideoId != null) {
+                if (media?.localVideoId != null || media?.serverItemId != null) {
                     while (true) {
                         syncProgress()
                         delay(500)
@@ -185,6 +191,7 @@ class PlayerViewModel(
             PipSession.autoEnabled = settingsRepository.getAutoPip()
         }
         viewModelScope.launch {
+            if (resumeSession) return@launch
             if (initialLocalVideoId != null) {
                 if (session.external.value?.localVideoId != initialLocalVideoId || session.state.value is PlaybackState.Error || session.isLocalVideoFinished()) {
                     session.playLocalVideo(initialLocalVideoId, PlaybackSurface.PHONE)
@@ -208,6 +215,7 @@ class PlayerViewModel(
                         channel = channel,
                         localVideoId = external?.localVideoId,
                         localVideoTitle = external?.title,
+                        serverItemId = external?.serverItemId,
                         canAddSubtitles = canAddSubtitles(external?.localVideoId),
                         positionMillis = 0,
                         durationMillis = null,
@@ -284,14 +292,15 @@ class PlayerViewModel(
     }
 
     private fun syncProgress() {
-        if (session.external.value?.localVideoId == null || session.state.value == PlaybackState.Idle || session.state.value is PlaybackState.Error) return
+        val external = session.external.value
+        if ((external?.localVideoId == null && external?.serverItemId == null) || session.state.value == PlaybackState.Idle || session.state.value is PlaybackState.Error) return
         val duration = player.durationMillis()?.takeIf { it > 0 }
         _ui.update { it.copy(positionMillis = player.positionMillis().coerceAtLeast(0), durationMillis = duration) }
     }
 
     fun seekTo(millis: Long) {
         val duration = _ui.value.durationMillis ?: return
-        if (_ui.value.localVideoId == null || session.state.value is PlaybackState.Error) return
+        if ((_ui.value.localVideoId == null && _ui.value.serverItemId == null) || session.state.value is PlaybackState.Error) return
         player.seekTo(millis.coerceIn(0, duration))
         syncProgress()
         showControls()

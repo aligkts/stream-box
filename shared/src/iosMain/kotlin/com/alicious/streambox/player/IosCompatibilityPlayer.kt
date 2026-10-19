@@ -1,6 +1,10 @@
 package com.alicious.streambox.player
 
+import com.alicious.streambox.subtitles.subtitleLabel
+import com.alicious.streambox.subtitles.subtitleLanguageCode
+import com.alicious.streambox.subtitles.uniqueLabels
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import platform.UIKit.UIView
 
@@ -24,6 +28,37 @@ class IosCompatibilityPlayer(val videoView: UIView) : StreamPlayer {
     private val stopCompletions = mutableListOf<() -> Unit>()
     private var lastUrl: String? = null
     private var lastUserAgent: String? = null
+    private val _subtitleTracks = MutableStateFlow<List<SubtitleTrack>>(emptyList())
+    override val subtitleTracks: StateFlow<List<SubtitleTrack>> = _subtitleTracks.asStateFlow()
+    private val _selectedSubtitleId = MutableStateFlow<String?>(null)
+    override val selectedSubtitleId: StateFlow<String?> = _selectedSubtitleId.asStateFlow()
+
+    /**
+     * Swift reports VLC's raw SPU arrays (`videoSubTitlesIndexes`/`Names`, `currentVideoSubTitleIndex`) when they change.
+     * VLC's "Disable" entry (id -1) is not a track; a selected id of -1 means Off.
+     */
+    fun reportSubtitleTracks(ids: List<Long>, names: List<String>, selectedId: Long) {
+        if (releasing || stopped) return
+        val entries = ids.mapIndexed { i, id -> id to names.getOrNull(i) }.filter { it.first != DISABLED_VLC_SUBTITLE }
+        val labels = uniqueLabels(entries.mapIndexed { i, (_, name) -> subtitleLabel(name, null, i + 1) })
+        val tracks = entries.mapIndexed { i, (id, name) -> SubtitleTrack("$VLC_PREFIX$id", labels[i], subtitleLanguageCode(name)) }
+        _subtitleTracks.value = tracks
+        _selectedSubtitleId.value = "$VLC_PREFIX$selectedId".takeIf { selected -> tracks.any { it.id == selected } }
+    }
+
+    override fun selectSubtitle(id: String?) {
+        if (releasing || stopped || terminalFailure) return
+        val value = if (id == null) DISABLED_VLC_SUBTITLE else {
+            if (_subtitleTracks.value.none { it.id == id }) return
+            id.removePrefix(VLC_PREFIX).toLongOrNull() ?: return
+        }
+        command?.invoke("subtitle", null, null, value)
+    }
+
+    private fun clearSubtitles() {
+        _subtitleTracks.value = emptyList()
+        _selectedSubtitleId.value = null
+    }
 
     fun reportState(value: String) {
         if (releasing || terminalFailure) return
@@ -52,6 +87,7 @@ class IosCompatibilityPlayer(val videoView: UIView) : StreamPlayer {
         terminalFailure = false
         lastUrl = url; lastUserAgent = userAgent; wantsPlayback = true
         position = 0; duration = -1
+        clearSubtitles()
         _state.value = PlaybackState.Buffering
         command?.invoke("load", url, userAgent, 0)
     }
@@ -70,6 +106,7 @@ class IosCompatibilityPlayer(val videoView: UIView) : StreamPlayer {
         stopCompletions += onStopped
         if (releasing) return
         releasing = true
+        clearSubtitles()
         if (command == null) reportStopped() else command?.invoke("release", null, null, 0)
     }
 
@@ -79,8 +116,12 @@ class IosCompatibilityPlayer(val videoView: UIView) : StreamPlayer {
         stopped = true
         command = null
         lastUrl = null; lastUserAgent = null
+        clearSubtitles()
         if (!terminalFailure) _state.value = PlaybackState.Idle
         val callbacks = stopCompletions.toList(); stopCompletions.clear()
         callbacks.forEach { it() }
     }
 }
+
+private const val VLC_PREFIX = "vlc:"
+private const val DISABLED_VLC_SUBTITLE = -1L

@@ -58,6 +58,11 @@ internal class IosStreamPlayer(
     private var lastUserAgent: String? = null
     private var pollJob: Job? = null
     private var playbackRequested = false
+    private val subtitles = AvLegibleSubtitles { avPlayer.currentItem }
+
+    override val subtitleTracks: StateFlow<List<SubtitleTrack>> get() = subtitles.tracks
+    override val selectedSubtitleId: StateFlow<String?> get() = subtitles.selectedId
+    override fun selectSubtitle(id: String?) = subtitles.select(id)
 
     override fun setMedia(url: String, userAgent: String?) {
         lastUrl = url
@@ -78,6 +83,7 @@ internal class IosStreamPlayer(
         }
 
         val item = AVPlayerItem(asset = createStreamAsset(nsUrl, userAgent))
+        subtitles.attach(item)
         avPlayer.replaceCurrentItemWithPlayerItem(item)
         avPlayer.muted = false
         avPlayer.play()
@@ -140,6 +146,7 @@ internal class IosStreamPlayer(
         pollJob?.cancel()
         avPlayer.pause()
         avPlayer.replaceCurrentItemWithPlayerItem(null)
+        subtitles.attach(null)
         _state.value = PlaybackState.Idle
     }
 
@@ -148,6 +155,7 @@ internal class IosStreamPlayer(
         pollJob?.cancel()
         avPlayer.pause()
         avPlayer.replaceCurrentItemWithPlayerItem(null)
+        subtitles.attach(null)
     }
 
     private fun startPolling() {
@@ -173,6 +181,7 @@ internal class IosStreamPlayer(
                 _state.value = if (playbackRequested) PlaybackState.Buffering else PlaybackState.Paused
             }
             AVPlayerItemStatusReadyToPlay -> {
+                subtitles.onReady(item)
                 _state.value = if (!playbackRequested) PlaybackState.Paused else when (avPlayer.timeControlStatus) {
                     AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate -> PlaybackState.Buffering
                     AVPlayerTimeControlStatusPlaying -> PlaybackState.Playing

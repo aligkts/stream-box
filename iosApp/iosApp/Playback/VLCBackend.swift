@@ -3,14 +3,16 @@ import Shared
 import MobileVLCKit
 
 /// Compatibility playback engine (MobileVLCKit). Never enables VLCLibrary.debugLogging:
-/// libVLC log lines carry media URLs, which may embed credentials.
+/// libVLC log lines carry media URLs, which may embed credentials. Subtitle track names and cue text are never logged.
 final class VLCBackend: NSObject, VLCMediaPlayerDelegate {
-    private let player = VLCMediaPlayer(options: ["--quiet", "--no-stats", "--verbose=-1"])
+    private let player = VLCMediaPlayer(options: ["--quiet", "--no-stats", "--verbose=-1", "--sub-text-scale=150"])
     let relay: IosCompatibilityPlayer
     private var released = false
     private var stopping = false
     private var teardownRetention: VLCBackend?
     private var ticker: Timer?
+    /// Last SPU arrays sent to the relay; reported again only on change.
+    private var reportedSubtitles: (ids: [Int64], names: [String], selected: Int64)?
     private let watchdog = CompatibilityWatchdog(timeoutMillis: 20_000)
     private static var nowMillis: Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
 
@@ -37,6 +39,7 @@ final class VLCBackend: NSObject, VLCMediaPlayerDelegate {
                 if let userAgent, !userAgent.isEmpty, !userAgent.contains("\r"), !userAgent.contains("\n") {
                     media.addOption(":http-user-agent=\(userAgent)")
                 }
+                reportedSubtitles = nil // the relay cleared its tracks for the new media
                 watchdog.load(nowMillis: Self.nowMillis)
                 player.media = media
                 player.play()
@@ -48,6 +51,7 @@ final class VLCBackend: NSObject, VLCMediaPlayerDelegate {
             case "pause": watchdog.pause(); player.pause()
             case "mute": player.audio?.isMuted = value.int64Value != 0
             case "seek": player.time = VLCTime(int: Int32(clamping: value.int64Value))
+            case "subtitle": player.currentVideoSubTitleIndex = Int32(clamping: value.int64Value); reportSubtitles()
             case "release":
                 beginStop()
             default: break
@@ -88,6 +92,17 @@ final class VLCBackend: NSObject, VLCMediaPlayerDelegate {
         if watchdog.hasTimedOut(nowMillis: now) { fail(reason: "timeout"); return }
         relay.reportState(value: state)
         updatePosition()
+        reportSubtitles()
+    }
+
+    private func reportSubtitles() {
+        guard !released, !stopping else { return }
+        let ids = player.videoSubTitlesIndexes.compactMap { ($0 as? NSNumber)?.int64Value }
+        let names = player.videoSubTitlesNames.map { ($0 as? String) ?? "" }
+        let selected = Int64(player.currentVideoSubTitleIndex)
+        if let last = reportedSubtitles, last.ids == ids, last.names == names, last.selected == selected { return }
+        reportedSubtitles = (ids, names, selected)
+        relay.reportSubtitleTracks(ids: ids.map { KotlinLong(value: $0) }, names: names, selectedId: selected)
     }
 
     private func beginStop() {

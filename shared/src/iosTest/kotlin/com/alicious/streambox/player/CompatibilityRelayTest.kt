@@ -61,4 +61,56 @@ class CompatibilityRelayTest {
         assertEquals(PlaybackState.Paused, relay.state.value)
     }
 
+    @Test fun subtitleTracksSkipDisabledEntryAndUseLanguageLabels() {
+        val relay = IosCompatibilityPlayer(UIView()); relay.command = { _, _, _, _ -> }
+        relay.setMedia("file:///v.mov", null)
+        relay.reportSubtitleTracks(listOf(-1, 3, 4), listOf("Disable", "Track 1 - [English]", "Track 2 - [Turkish]"), 3)
+        assertEquals(listOf(SubtitleTrack("vlc:3", "English", "en"), SubtitleTrack("vlc:4", "Turkish", "tr")), relay.subtitleTracks.value)
+        assertEquals("vlc:3", relay.selectedSubtitleId.value)
+    }
+    @Test fun selectSubtitleSendsVlcIdAndOffSendsMinusOne() {
+        val relay = IosCompatibilityPlayer(UIView())
+        val sent = mutableListOf<Long>()
+        relay.command = { action, _, _, value -> if (action == "subtitle") sent += value }
+        relay.setMedia("file:///v.mov", null)
+        relay.reportSubtitleTracks(listOf(-1, 3, 4), listOf("Disable", "Track 1 - [English]", "Track 2 - [Turkish]"), -1)
+        relay.selectSubtitle("vlc:4")
+        relay.selectSubtitle(null)
+        assertEquals(listOf(4L, -1L), sent)
+    }
+    @Test fun unknownSubtitleIdIsIgnored() {
+        val relay = IosCompatibilityPlayer(UIView())
+        val sent = mutableListOf<Long>()
+        relay.command = { action, _, _, value -> if (action == "subtitle") sent += value }
+        relay.setMedia("file:///v.mov", null)
+        relay.reportSubtitleTracks(listOf(-1, 3), listOf("Disable", "Track 1 - [English]"), -1)
+        relay.selectSubtitle("av:0")
+        relay.selectSubtitle("vlc:9")
+        assertEquals(emptyList(), sent)
+    }
+    @Test fun newMediaClearsSubtitleTracks() {
+        val relay = IosCompatibilityPlayer(UIView()); relay.command = { _, _, _, _ -> }
+        relay.setMedia("file:///v.mov", null)
+        relay.reportSubtitleTracks(listOf(-1, 3), listOf("Disable", "Track 1 - [English]"), 3)
+        relay.setMedia("file:///w.mov", null)
+        assertEquals(emptyList(), relay.subtitleTracks.value)
+        assertNull(relay.selectedSubtitleId.value)
+    }
+    @Test fun selectedMinusOneMeansOff() {
+        val relay = IosCompatibilityPlayer(UIView()); relay.command = { _, _, _, _ -> }
+        relay.setMedia("file:///v.mov", null)
+        relay.reportSubtitleTracks(listOf(-1, 3), listOf("Disable", "Track 1 - [English]"), -1)
+        assertEquals(listOf(SubtitleTrack("vlc:3", "English", "en")), relay.subtitleTracks.value)
+        assertNull(relay.selectedSubtitleId.value)
+    }
+    @Test fun duplicateVlcNamesGetUniqueLabelsAndReleaseClears() {
+        val relay = IosCompatibilityPlayer(UIView()); relay.command = { _, _, _, _ -> }
+        relay.setMedia("file:///v.mov", null)
+        relay.reportSubtitleTracks(listOf(-1, 3, 4), listOf("Disable", "Track 1 - [English]", "Track 2 - [English]"), 4)
+        assertEquals(listOf("English", "English (2)"), relay.subtitleTracks.value.map { it.label })
+        relay.release()
+        relay.reportStopped()
+        assertEquals(emptyList(), relay.subtitleTracks.value)
+        assertNull(relay.selectedSubtitleId.value)
+    }
 }

@@ -173,11 +173,7 @@ Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`
 
 ### Debug phone mirroring experiment (2026-10-17)
 
-Mirror lab, the ReplayKit upload extension and its App Group are Debug-only prototype components.
-Release simulator artifact checked: no broadcast extension, mirroring App Group or ReplayKit
-linkage; Live Activity remains. (Since P1.1 Release does link MobileVLCKit; `tools/inspect_release_app.py`
-checks both facts.) Do not advertise screen mirroring in this release based on synthetic
-preview tests. The owner confirmed initial system capture, other-app floating preview and explicit Stop on Ali iPhone. Physical audio/video timing, remaining lifecycle transitions and sustained device performance are still acceptance gates. The Debug car-window follow-up adds a separate muted layer behind the existing gate and active-scene checks; real vehicle mirroring has not been verified. No release mirroring claim is made.
+Superseded for packaging by "Screen mirroring in Release (P1.2)" below. The Mirror lab, floating preview and PiP remain Debug-only.
 
 ## VLC in Release (P1.1)
 
@@ -190,7 +186,7 @@ Packaging facts (Task 1, `tools/embed_vlc.sh`, Xcode phase "Embed VLC engine"):
   written offer) and `-COMPONENTS.txt` (bundled libraries) are copied into the app bundle.
 - Compliance approach: LGPL 2.1 section 6(b) (separate, replaceable shared library) plus section 6(c)
   (written three-year source offer to alicious.apps@gmail.com, with upstream source links).
-- Debug-only mirroring sources and `StreamBoxBroadcast.appex` remain excluded from Release.
+- Since P1.2 Release carries `StreamBoxBroadcast.appex` and the mirroring App Group; only the Debug lab views are excluded (see "Screen mirroring in Release (P1.2)").
 - Release distribution (TestFlight/App Store) is blocked until G1 is recorded here.
 - Archive guard: the "Embed VLC engine" phase fails every archive/export (`ACTION = install`) unless
   `iosApp/ThirdParty/DISTRIBUTION_APPROVED` exists. Ordinary Debug/Release builds (simulator or device) are
@@ -236,3 +232,22 @@ Open owner gates:
 - [ ] G3 - Component list: owner confirms `iosApp/ThirdParty/MobileVLCKit-COMPONENTS.txt` is complete and no GPL-only module is in the 3.7.3 binary (now from a binary scan; libzvbi 0.2.35 is a possible GPL-only component, see above; licenses unverified).
 - [ ] G4 - App Store validation: owner runs Xcode Organizer "Validate App" on a Release archive (no `PrivacyInfo.xcprivacy` exists today).
 - [ ] G5 - Naming: owner confirms the UI says "compatibility mode", About credits VideoLAN, and the "VLC" name/cone is not used in the UI.
+
+## Screen mirroring in Release (P1.2)
+
+Facts (2026-10-19, simulator plus one signed Release device build):
+
+- Release contains `StreamBoxBroadcast.appex` and App Group `group.com.alicious.streambox.mirroring`; `tools/inspect_release_app.py` was flipped deliberately to require them and to reject the Debug lab symbols.
+- A signed Release device build with development profiles succeeded and carried the App Group. Distribution profiles were not tested.
+- G1-G5 and the `DISTRIBUTION_APPROVED` archive guard are unchanged; agents never create that file.
+- Not verified: real system broadcast sheet and VoiceOver activation; car-window mirroring in a real car; physical A/V offset; the extension's own memory over 30 min; lock/stop/disconnect and gate transitions in the Picanto; sender-app guides (all flagged unverified; store copy lists no app); Android HLS `file:///` segment refusal on a device.
+
+Owner gates:
+
+- OG1: enable the App Group on App IDs `com.alicious.streambox` and `com.alicious.streambox.Broadcast` and refresh Release and distribution profiles. Pending.
+- OG2: approve the App Review wording below. Pending.
+- OG3: physical acceptance (P1.9) on Ali iPhone and the Picanto. Pending.
+
+App Review wording (DRAFT, pending owner approval, OG2; not submitted):
+
+> Screen mirroring: the user starts an iOS screen broadcast from StreamBox's Cast tab using Apple's broadcast picker. While a CarPlay car is connected, StreamBox shows the broadcast on the car display only when the vehicle is parked (location speed and the car's interface limits); video is hidden immediately otherwise and sound continues. It is meant for passengers and for use while parked. Apps that protect their content (DRM) cannot be mirrored and appear black; StreamBox does not bypass this. Nothing is recorded, stored or uploaded; the microphone is not used.

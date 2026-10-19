@@ -205,7 +205,7 @@ into ignored `iosApp/Vendor`, and linked/embedded in every configuration via `to
 component list under `ThirdParty/`; see docs/STORE.md "VLC in Release (P1.1)"). The Release build
 plays through VLC on classified errors or on the manual choice. `tools/test_vlc_packaging.py` verifies the phase in
 disposable bundles, and `tools/inspect_release_app.py <StreamBox.app>` checks a built Release app
-(thinned framework, `@rpath` link, bundled notices, no Debug mirroring, Live Activity present).
+(thinned framework, `@rpath` link, bundled notices, broadcast extension and App Group present, no Debug lab symbols, Live Activity present).
 Distribution stays blocked on the owner gates in docs/STORE.md; performance and physical vehicle
 validation are still open. `tools/run_vlc_format_probe.sh` separately validates
 owned MP4/H264/AAC, MPEG-TS/H264/AAC, MKV/MPEG4/MP3 and HLS over loopback: video/time progression,
@@ -246,7 +246,26 @@ data means no video. Audio and controls keep working.
 If iOS stops offering the window role, the template scene (`CarPlaySceneDelegate`) is still declared
 and takes over.
 
-### Phone mirroring lab (Debug prototype, 2026-10-17)
+### Screen mirroring (Release) and lab (P1.2, 2026-10-19)
+
+Production (all configurations): the Cast tab embeds Apple's `RPSystemBroadcastPickerView`
+(public API, `showsMicrophoneButton = false`) selecting `StreamBoxBroadcast.appex`; a simultaneous tap
+recognizer calls `MirrorSession.prepareForCar()`. Mirroring needs a connected car window. The extension
+and App Group `group.com.alicious.streambox.mirroring` are embedded in every configuration (a missing built
+extension fails the build) and `tools/inspect_release_app.py` now requires them in Release. `MirrorSession`
+arms `MirrorReceiver` and releases ownership after 30 s without an authenticated broadcast; a failed start
+releases car output; starting ordinary playback stops mirroring. `MirrorStatus` maps receiver state to the
+phone/car status (unavailable, idle, waiting, noPicture with the protected-video hint, mirroring, paused,
+failed). Car video uses the same `ParkGate` and active-scene checks as other renderers and is cleared
+synchronously. Production never plays captured audio: the mirrored app's own sound uses the normal
+(CarPlay) route and the car renderer is permanently muted.
+
+Metrics (`MirrorMetrics`) hold numbers only. The latency is pipeline latency from the capture callback to
+the renderer queue; it is not acoustic A/V sync. Acoustic offset is measured physically with the generated
+flash/beep clip (P1.9). The lab (Mirror lab sheet, floating preview/PiP, audio toggle) stays Debug-only.
+The sections below describe the lab prototype and the shared transport.
+
+### Phone mirroring lab and transport (Debug prototype, 2026-10-17)
 
 The Debug-only Mirror lab sheet prepares a phone preview and exposes Apple's
 `RPSystemBroadcastPickerView`, selecting `com.alicious.streambox.Broadcast`. The user starts the
@@ -290,9 +309,9 @@ and the host's thermal state; these are not end-to-end latency, acoustic A/V syn
 measurements. Generated orientation checks cover EXIF rotations, colored corners and PCM timestamp/
 payload preservation; physical acceptance and vehicle output remain separately pending.
 
-Host App Group entitlements are separate Debug files. The extension is embedded only in Debug;
-the Release embed phase removes a stale Debug extension and keeps the existing Live Activity.
-Mirror implementation files and UI are excluded from the host Release build.
+The extension and App Group are embedded in every configuration since P1.2 (see above). Only
+`MirrorLabView.swift` and `MirrorFloatingPreview.swift` are excluded from the Release host build;
+the Release embed phase keeps the Live Activity.
 
 ### Phone Cast screen (Phase 8d)
 

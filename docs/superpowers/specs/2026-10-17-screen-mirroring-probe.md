@@ -1,6 +1,6 @@
 # Screen mirroring experiment brief
 
-Status: Debug phone prototype implemented under `docs/superpowers/plans/2026-10-17-mirroring-phone-prototype.md`. Synthetic transport/render/lifecycle checks passed. Owner confirmed real user-started cross-app capture, floating preview and explicit Stop on Ali iPhone. Audio synchronization, orientation and performance remain physical-device gates. The owner opened the remaining implementation, including a Debug car-window experiment, on 2026-10-17; this is not production mirroring.
+Status (2026-10-19): Release mirroring to the car window shipped in code under P1.2 (simulator verified; physical acceptance P1.9, owner gates in docs/STORE.md). Earlier status: Debug phone prototype implemented under `docs/superpowers/plans/2026-10-17-mirroring-phone-prototype.md`. Synthetic transport/render/lifecycle checks passed. Owner confirmed real user-started cross-app capture, floating preview and explicit Stop on Ali iPhone. Audio synchronization, orientation and performance remain physical-device gates. The owner opened the remaining implementation, including a Debug car-window experiment, on 2026-10-17; this is not production mirroring.
 
 ## Question and boundary
 

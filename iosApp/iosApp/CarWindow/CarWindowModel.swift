@@ -24,8 +24,11 @@ final class CarWindowModel: ObservableObject {
     private var categorySubscription: Cancellable?
     private var channelSubscription: Cancellable?
     private var castObserver: UUID?
+    /// Playback state of the previous snapshot; nil until the first one after `start()`.
+    private var lastPlaybackState: String?
 
     func start() {
+        lastPlaybackState = nil
         subscriptions = [
             catalog.observePlaylists { [weak self] list in
                 guard let self else { return }
@@ -39,8 +42,13 @@ final class CarWindowModel: ObservableObject {
             catalog.observeLocalVideos { [weak self] in self?.videos = $0 },
             CarPlayBridge.shared.playback.observe { [weak self] snapshot in
                 guard let self else { return }
-                // Ordinary playback owns the car: starting it stops mirroring to the car.
-                if snapshot.state != "idle" { MirrorSession.shared.ordinaryPlaybackStarted() }
+                // Ordinary playback owns the car: starting it (idle → non-idle) stops mirroring
+                // to the car; later snapshots of the same playback do not.
+                let previousState = self.lastPlaybackState
+                self.lastPlaybackState = snapshot.state
+                if MirrorStatus.ordinaryPlaybackTookCar(previous: previousState, current: snapshot.state) {
+                    MirrorSession.shared.ordinaryPlaybackStarted()
+                }
                 let castStarted = snapshot.isExternal && self.nowPlaying?.isExternal != true
                 self.nowPlaying = snapshot
                 // A cast from another app opens the player on its own.

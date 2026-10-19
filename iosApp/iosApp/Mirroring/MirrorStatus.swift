@@ -25,4 +25,11 @@ enum MirrorStatus: String {
                hasClient: hasClient && (hasVideo || pictureOverdue), paused: paused,
                receivedVideo: hasVideo, carOutputAllowed: carOutputAllowed)
     }
+
+    /// Ordinary playback takes the car (and stops mirroring to it) only on an idle → non-idle
+    /// transition of the playback state. `previous` is nil for the first snapshot, which the
+    /// shared StateFlow replays on subscription; it is a baseline, not a fresh start.
+    static func ordinaryPlaybackTookCar(previous: String?, current: String) -> Bool {
+        previous == "idle" && current != "idle"
+    }
 }

@@ -10,6 +10,7 @@ import com.alicious.streambox.billing.createBillingRepository
 import com.alicious.streambox.crash.CrashReporter
 import com.alicious.streambox.crash.createPlatformCrashReporter
 import com.alicious.streambox.data.local.DatabaseDriverFactory
+import com.alicious.streambox.platform.SecretStore
 import com.alicious.streambox.data.m3u.M3uParser
 import com.alicious.streambox.data.network.HttpStreamProbe
 import com.alicious.streambox.data.network.StreamProbe
@@ -59,7 +60,9 @@ import org.koin.dsl.module
 fun appModule(
     driverFactory: DatabaseDriverFactory,
     playerFactory: StreamPlayerFactory,
+    secretStore: SecretStore,
 ) = module {
+    single<SecretStore> { secretStore }
     single { createHttpClient() }
 
     single {
@@ -174,8 +177,9 @@ fun appModule(
 fun initKoin(
     driverFactory: DatabaseDriverFactory,
     playerFactory: StreamPlayerFactory,
+    secretStore: SecretStore,
 ) {
     startKoin {
-        modules(appModule(driverFactory, playerFactory))
+        modules(appModule(driverFactory, playerFactory, secretStore))
     }
 }

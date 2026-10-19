@@ -3,6 +3,7 @@ package com.alicious.streambox.di
 import app.cash.sqldelight.driver.native.inMemoryDriver
 import com.alicious.streambox.data.local.DatabaseDriverFactory
 import com.alicious.streambox.db.StreamBoxDatabase
+import com.alicious.streambox.platform.InMemorySecretStore
 import com.alicious.streambox.player.StreamPlayerFactory
 import com.alicious.streambox.presentation.components.NowPlayingBarViewModel
 import com.alicious.streambox.presentation.screens.addsource.AddSourceTab
@@ -63,7 +64,7 @@ class KoinGraphTest {
         }
         val app = koinApplication {
             allowOverride(true)
-            modules(appModule(DatabaseDriverFactory(), StreamPlayerFactory()), testBindings)
+            modules(appModule(DatabaseDriverFactory(), StreamPlayerFactory(), InMemorySecretStore()), testBindings)
         }
         val koin = app.koin
         try {

@@ -168,12 +168,22 @@ Research: `docs/superpowers/specs/2026-10-16-mirroring-decoder-feasibility.md`
 - [x] Real-engine simulator HTTP stall/recovery: native → VLC, VLC stall Error after ~21 s, restored delivery + native Retry, paused switches both ways and final release acknowledged; this is not physical radio-loss evidence
 - [ ] Remaining off-car iPhone lifecycle verification: separate Home/background transition, network loss/recovery, audio interruptions and engine switches; physical checks still pending
 
+### 8d — Phase 2: CarTV features (opened 2026-10-19)
+
+- [ ] P2.1 Subtitles (embedded + external, track picker on phone and car)
+- [ ] P2.2 Jellyfin & Emby
+- [ ] P2.3 Xtream VOD & series (opened by the owner 2026-10-19)
+- [ ] P2.4 Search everywhere (car, template UI, cross-playlist)
+- [ ] P2.5 In-app browser (phone only; car video behind ParkGate)
+- [ ] P2.6 Real-time captions (on-device)
+- [ ] P2.8 Playlist conveniences
+
 ## Deferred (do not start unless opened)
 
 - Localization pass (decided 2026-10-11): new work is written in English only; Turkish and any other languages are added in one pass at the end. Existing TR strings stay as they are until then.
 
 - EPG / XMLTV
-- XTREAM VOD & Series
+- XTREAM VOD & Series — opened by the owner on 2026-10-19 as CarTV-parity item P2.3 (see Phase 8d / master plan)
 - Multi-device sync
 - Parental PIN
 - Cloud backup

@@ -6,6 +6,7 @@ import app.cash.sqldelight.driver.native.inMemoryDriver
 import com.alicious.streambox.db.StreamBoxDatabase
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MigrationTest {
@@ -49,8 +50,8 @@ class MigrationTest {
     }
 
     @Test
-    fun schemaVersionIsFour() {
-        assertEquals(4, StreamBoxDatabase.Schema.version)
+    fun schemaVersionIsFive() {
+        assertEquals(5, StreamBoxDatabase.Schema.version)
     }
 
     @Test
@@ -80,14 +81,31 @@ class MigrationTest {
     }
 
     @Test
-    fun migrate1to4_addsLocalVideoTable() {
+    fun migrate1to5_addsLocalVideoTable() {
         val driver = inMemoryDriver(EmptySchema)
         schemaV1.forEach { driver.execute(null, it, 0) }
 
-        StreamBoxDatabase.Schema.migrate(driver, 1, 4)
+        StreamBoxDatabase.Schema.migrate(driver, 1, 5)
 
         val database = StreamBoxDatabase(driver)
         database.localVideoQueries.insert("v", "Clip", "v.mov", 60_000, 1_000, 9)
         assertEquals(listOf("Clip"), database.localVideoQueries.selectAll().executeAsList().map { it.title })
+    }
+
+    @Test
+    fun migrate4to5_keepsVideosAndAddsSubtitleColumn() {
+        val driver = inMemoryDriver(EmptySchema)
+        schemaV1.forEach { driver.execute(null, it, 0) }
+        StreamBoxDatabase.Schema.migrate(driver, 1, 4)
+        val database = StreamBoxDatabase(driver)
+        database.localVideoQueries.insert("v", "Clip", "v.mov", 60_000, 1_000, 9)
+
+        StreamBoxDatabase.Schema.migrate(driver, 4, 5)
+
+        assertNull(database.localVideoQueries.selectById("v").executeAsOne().subtitle_file_name)
+        database.localVideoQueries.updateSubtitle("v.srt", "v")
+        val row = database.localVideoQueries.selectById("v").executeAsOne()
+        assertEquals("v.srt", row.subtitle_file_name)
+        assertEquals("Clip", row.title)
     }
 }

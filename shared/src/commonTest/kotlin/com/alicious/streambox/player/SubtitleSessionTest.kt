@@ -71,6 +71,7 @@ class SubtitleSessionTest {
         localVideoUrl = { "file:///videos/$it" },
         positionSaveIntervalMillis = 60_000,
         localSubtitleText = subtitleText,
+        subtitleDispatcher = UnconfinedTestDispatcher(testScheduler),
     )
 
     private val player get() = players.last()
@@ -330,6 +331,7 @@ class SubtitleSessionTest {
             createPlayer = { FakeStreamPlayer().also { players += it } },
             repository = channels, settingsRepository = settings, analytics = analytics, scope = testScope(),
             localVideos = repo, localVideoUrl = { "file:///videos/$it" }, localSubtitleText = { srt },
+            subtitleDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
         session.playLocalVideo("v2", PlaybackSurface.PHONE)
         videos.videos.value = videos.videos.value.map { if (it.id == "v2") it.copy(subtitleFileName = "v2.srt") else it }

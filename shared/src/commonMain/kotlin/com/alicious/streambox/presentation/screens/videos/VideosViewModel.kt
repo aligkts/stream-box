@@ -26,6 +26,7 @@ data class VideosUiState(
 class VideosViewModel(
     private val repository: LocalVideoRepository,
     private val session: PlaybackSession,
+    private val deleteFile: (String) -> Unit = LocalVideoFiles::delete,
 ) : ViewModel() {
 
     val state: StateFlow<VideosUiState> = combine(
@@ -54,7 +55,8 @@ class VideosViewModel(
         if (session.external.value?.localVideoId == video.id) session.stop()
         viewModelScope.launch {
             repository.delete(video.id)
-            LocalVideoFiles.delete(video.fileName)
+            deleteFile(video.fileName)
+            video.subtitleFileName?.let(deleteFile)
         }
     }
 }

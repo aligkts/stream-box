@@ -166,6 +166,9 @@ class FakeLocalVideoRepository(videos: List<LocalVideo> = emptyList()) : LocalVi
     override suspend fun savePosition(id: String, positionMillis: Long) {
         videos.value = videos.value.map { if (it.id == id) it.copy(positionMillis = positionMillis) else it }
     }
+    override suspend fun setSubtitleFile(id: String, fileName: String?) {
+        videos.value = videos.value.map { if (it.id == id) it.copy(subtitleFileName = fileName) else it }
+    }
     override suspend fun delete(id: String) {
         videos.value = videos.value.filterNot { it.id == id }
     }

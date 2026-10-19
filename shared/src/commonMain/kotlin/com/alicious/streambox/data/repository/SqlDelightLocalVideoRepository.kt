@@ -40,6 +40,10 @@ class SqlDelightLocalVideoRepository(
         withContext(io) { queries.updatePosition(positionMillis.coerceAtLeast(0), id) }
     }
 
+    override suspend fun setSubtitleFile(id: String, fileName: String?) {
+        withContext(io) { queries.updateSubtitle(fileName, id) }
+    }
+
     override suspend fun delete(id: String) {
         withContext(io) { queries.deleteById(id) }
     }
@@ -52,5 +56,6 @@ class SqlDelightLocalVideoRepository(
         positionMillis = position_ms,
         sizeBytes = size_bytes,
         addedAt = added_at,
+        subtitleFileName = subtitle_file_name,
     )
 }

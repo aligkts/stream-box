@@ -109,6 +109,7 @@ fun appModule(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
             localVideos = get(),
             localVideoUrl = LocalVideoFiles::url,
+            localSubtitleText = LocalVideoFiles::readSubtitle,
             health = get(),
         )
     }

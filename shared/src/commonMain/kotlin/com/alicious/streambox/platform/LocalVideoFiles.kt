@@ -12,6 +12,12 @@ expect object LocalVideoFiles {
     fun url(fileName: String): String?
 
     fun delete(fileName: String)
+
+    /** UTF-8 text of a stored subtitle file; null when missing, unreadable or larger than MAX_SUBTITLE_BYTES. */
+    fun readSubtitle(fileName: String): String?
+
+    /** Writes [text] as UTF-8 through a temporary file, so a failure never leaves a half-written subtitle. */
+    fun writeSubtitle(fileName: String, text: String): Boolean
 }
 
 enum class ImportStatus { IDLE, IMPORTING, FAILED }

@@ -14,6 +14,10 @@ updatePosition:
 UPDATE local_video SET position_ms = ?
 WHERE id = ?;
 
+updateSubtitle:
+UPDATE local_video SET subtitle_file_name = ?
+WHERE id = ?;
+
 deleteById:
 DELETE FROM local_video
 WHERE id = ?;

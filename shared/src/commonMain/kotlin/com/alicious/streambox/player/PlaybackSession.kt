@@ -11,7 +11,9 @@ import com.alicious.streambox.subtitles.SubtitleCues
 import com.alicious.streambox.subtitles.parseSubtitles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Media that is not a channel: a cast from another app, or one of the user's own videos
@@ -57,6 +60,8 @@ class PlaybackSession internal constructor(
     private val health: ChannelHealthRepository? = null,
     /** Reads a stored subtitle file (by file name) as text; null when it is gone or unreadable. */
     private val localSubtitleText: (String) -> String? = { null },
+    /** Where subtitle files are read and parsed, so a large file never blocks the main thread. */
+    private val subtitleDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     constructor(
         playerFactory: StreamPlayerFactory,
@@ -696,6 +701,7 @@ class PlaybackSession internal constructor(
             val video = localVideos?.get(videoId)
             if (generation != subtitleGeneration || _external.value?.localVideoId != videoId) return@launch
             if (video?.subtitleFileName != null && loadExternalSubtitles(video.subtitleFileName)) return@launch
+            if (generation != subtitleGeneration || _external.value?.localVideoId != videoId) return@launch
             externalCues = null
             if (subtitleIntent == SubtitleIntent.External) subtitleIntent = SubtitleIntent.Off
             syncSubtitles()
@@ -704,8 +710,12 @@ class PlaybackSession internal constructor(
     }
 
     /** Loads and selects the stored file; false (and nothing changed) when there is none or it has no cues. */
-    private fun loadExternalSubtitles(fileName: String?): Boolean {
-        val cues = fileName?.let(localSubtitleText)?.let(::parseSubtitles)?.takeIf { it.size > 0 } ?: return false
+    private suspend fun loadExternalSubtitles(fileName: String?): Boolean {
+        if (fileName == null) return false
+        val generation = subtitleGeneration
+        val cues = withContext(subtitleDispatcher) { localSubtitleText(fileName)?.let(::parseSubtitles) }
+            ?.takeIf { it.size > 0 } ?: return false
+        if (generation != subtitleGeneration) return false // newer media was requested while the file was read
         externalCues = cues
         subtitleIntent = SubtitleIntent.External
         syncSubtitles()

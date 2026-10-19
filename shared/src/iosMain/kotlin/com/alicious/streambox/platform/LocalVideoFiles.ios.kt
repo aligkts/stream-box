@@ -1,6 +1,15 @@
 package com.alicious.streambox.platform
 
+import com.alicious.streambox.subtitles.MAX_SUBTITLE_BYTES
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSFileSize
+import platform.Foundation.NSNumber
+import platform.Foundation.NSString
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.create
+import platform.Foundation.stringWithContentsOfFile
+import platform.Foundation.writeToFile
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
@@ -30,5 +39,24 @@ actual object LocalVideoFiles {
     actual fun delete(fileName: String) {
         val path = path(fileName) ?: return
         NSFileManager.defaultManager.removeItemAtPath(path, error = null)
+    }
+
+    @OptIn(ExperimentalForeignApi::class)
+    actual fun readSubtitle(fileName: String): String? {
+        val path = path(fileName) ?: return null
+        val attributes = NSFileManager.defaultManager.attributesOfItemAtPath(path, error = null) ?: return null
+        val size = (attributes[NSFileSize] as? NSNumber)?.longLongValue ?: return null
+        if (size > MAX_SUBTITLE_BYTES) return null
+        return NSString.stringWithContentsOfFile(path, encoding = NSUTF8StringEncoding, error = null)
+    }
+
+    @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+    actual fun writeSubtitle(fileName: String, text: String): Boolean {
+        val path = path(fileName) ?: return false
+        val directory = directory() ?: return false
+        val manager = NSFileManager.defaultManager
+        manager.createDirectoryAtPath(directory, withIntermediateDirectories = true, attributes = null, error = null)
+        // atomically = true writes a temporary file and renames it over the target.
+        return NSString.create(string = text).writeToFile(path, atomically = true, encoding = NSUTF8StringEncoding, error = null)
     }
 }

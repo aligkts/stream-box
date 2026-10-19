@@ -2,6 +2,7 @@ package com.alicious.streambox.platform
 
 import android.content.Context
 import android.net.Uri
+import com.alicious.streambox.subtitles.MAX_SUBTITLE_BYTES
 import java.io.File
 
 actual object LocalVideoFiles {
@@ -14,6 +15,31 @@ actual object LocalVideoFiles {
 
     actual fun delete(fileName: String) {
         fileFor(fileName)?.delete()
+    }
+
+    actual fun readSubtitle(fileName: String): String? {
+        val file = fileFor(fileName) ?: return null
+        return try {
+            if (!file.isFile || file.length() > MAX_SUBTITLE_BYTES) null else file.readText(Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    actual fun writeSubtitle(fileName: String, text: String): Boolean {
+        val file = fileFor(fileName) ?: return false
+        val part = File(file.parentFile, "$fileName.part")
+        return try {
+            file.parentFile?.mkdirs()
+            part.writeText(text, Charsets.UTF_8)
+            if (part.renameTo(file)) true else {
+                part.delete()
+                false
+            }
+        } catch (_: Exception) {
+            part.delete()
+            false
+        }
     }
 
     private fun fileFor(fileName: String): File? {

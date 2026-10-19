@@ -33,4 +33,13 @@ class LocalVideoRepositoryTest {
         repository.delete(video.id)
         assertNull(repository.get(video.id))
     }
+
+    @Test
+    fun setSubtitleFile_roundTrips() = runTest {
+        val video = repository.add("Clip", "c.mov", 1_000, 1)
+        repository.setSubtitleFile(video.id, "s.srt")
+        assertEquals("s.srt", repository.get(video.id)!!.subtitleFileName)
+        repository.setSubtitleFile(video.id, null)
+        assertNull(repository.get(video.id)!!.subtitleFileName)
+    }
 }

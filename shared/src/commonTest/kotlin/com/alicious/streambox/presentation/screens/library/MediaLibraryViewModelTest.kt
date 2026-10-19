@@ -19,6 +19,7 @@ import com.alicious.streambox.fakes.mockEngineOn
 import com.alicious.streambox.platform.InMemorySecretStore
 import com.alicious.streambox.platform.mediaServerTokenKey
 import com.alicious.streambox.player.PlaybackSession
+import com.alicious.streambox.player.PlaybackState
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
@@ -51,6 +52,7 @@ class MediaLibraryViewModelTest {
     private var itemsStatus = HttpStatusCode.OK
     private var unreachable = false
     private var authStatus = HttpStatusCode.OK
+    private var e2PositionMs = 120_000L
     private val secrets = InMemorySecretStore()
     private val repository = FakePlaylistRepository(
         playlists = listOf(
@@ -97,7 +99,7 @@ class MediaLibraryViewModelTest {
                             item("e3", "Episode", "Three", 1, 3),
                             item("folder", "Folder", "Extras"),
                             item("e1", "Episode", "One", 1, 1),
-                            item("e2", "Episode", "Two", 1, 2, positionMs = 120_000),
+                            item("e2", "Episode", "Two", 1, 2, positionMs = e2PositionMs),
                         ),
                     )
                     "big" -> {
@@ -338,5 +340,57 @@ class MediaLibraryViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("slow", "fast"), vm.ui.value.path.map { it.id })
         assertEquals(listOf("fastItem"), vm.ui.value.items.map { it.id })
+    }
+
+    @Test fun refreshAfterPlaybackResumesFromNewPosition() = runTest(testDispatcher) {
+        signIn()
+        val session = session()
+        val vm = model(session)
+        vm.onScreenResumed() // the first resume is the screen opening: no reload
+        val before = requests.size
+        advanceUntilIdle()
+        assertEquals(before, requests.size)
+
+        vm.open(vm.ui.value.items.first { it.id == "mixed" })
+        advanceUntilIdle()
+        assertTrue(vm.play(vm.ui.value.items.first { it.id == "e2" }))
+        session.stop()
+        e2PositionMs = 300_000 // the server saved where playback stopped
+
+        vm.onScreenResumed() // back from the player
+        assertFalse(vm.ui.value.loading) // quiet: the list stays on screen
+        assertEquals(4, vm.ui.value.items.size)
+        advanceUntilIdle()
+        val e2 = vm.ui.value.items.first { it.id == "e2" }
+        assertEquals(300_000L, e2.positionMillis)
+
+        assertTrue(vm.play(e2))
+        val player = players.last()
+        player.mutableState.value = PlaybackState.Ready
+        assertEquals(300_000L, player.seeks.last())
+    }
+
+    @Test fun refreshAtRootReloadsContinueWatching() = runTest(testDispatcher) {
+        signIn()
+        val vm = model()
+        val before = requests.size
+        vm.refresh()
+        advanceUntilIdle()
+        val paths = requests.drop(before).map { it.url.encodedPath }
+        assertTrue(paths.any { it.endsWith("/Items/Resume") })
+        assertTrue(paths.any { it.endsWith("/Views") })
+        assertEquals(listOf("e9"), vm.ui.value.continueWatching.map { it.id })
+    }
+
+    @Test fun doubleTapOpensOneLevel() = runTest(testDispatcher) {
+        signIn()
+        val vm = model()
+        val shows = vm.ui.value.items.first { it.id == "shows" }
+        vm.open(shows)
+        vm.open(shows)
+        advanceUntilIdle()
+        assertEquals(listOf("shows"), vm.ui.value.path.map { it.id })
+        assertTrue(vm.back())
+        assertFalse(vm.back())
     }
 }

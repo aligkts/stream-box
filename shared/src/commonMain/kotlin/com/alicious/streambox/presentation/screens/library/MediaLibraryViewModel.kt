@@ -81,6 +81,7 @@ class MediaLibraryViewModel(
     private var signInJob: Job? = null
     /** The last failed load was a "Load more"; Retry repeats that instead of reloading the level. */
     private var failedAppend = false
+    private var resumedOnce = false
 
     init {
         viewModelScope.launch {
@@ -91,7 +92,8 @@ class MediaLibraryViewModel(
     }
 
     fun open(node: MediaNode) {
-        if (node.playable) return
+        // A double tap must not push the same level twice.
+        if (node.playable || levels.last().node?.id == node.id) return
         levels = levels + Level(node)
         publish()
         load(append = false)
@@ -115,6 +117,43 @@ class MediaLibraryViewModel(
         val top = levels.last()
         if (top.node == null || !top.loaded || _ui.value.loading || top.items.size >= top.total) return
         load(append = true)
+    }
+
+    /**
+     * Quietly reloads the current level (and Continue watching at the root) without clearing it, e.g. when
+     * the screen shows again after playback, so progress and resume positions are current. Every item
+     * already shown is fetched again. Failures keep what is shown.
+     */
+    fun refresh() {
+        val top = levels.last()
+        if (!top.loaded || _ui.value.loading || _ui.value.signInRequired || signInJob?.isActive == true) return
+        cancelLoad()
+        val gen = generation
+        loadJob = viewModelScope.launch {
+            try {
+                val c = accounts.connection(playlistId) ?: return@launch
+                if (gen != generation) return@launch
+                connection = c
+                var updated = fetch(c, top.copy(items = emptyList(), total = 0), append = false)
+                while (updated.items.size < top.items.size && updated.items.size < updated.total) {
+                    val next = fetch(c, updated, append = true)
+                    if (next.items.size == updated.items.size) break
+                    updated = next
+                }
+                if (gen != generation) return@launch
+                levels = levels.dropLast(1) + updated
+                publish()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Quiet: the list on screen stays as it was.
+            }
+        }
+    }
+
+    /** The screen became visible; every time after the first, [refresh]. */
+    fun onScreenResumed() {
+        if (resumedOnce) refresh() else resumedOnce = true
     }
 
     fun retry() {
@@ -155,6 +194,7 @@ class MediaLibraryViewModel(
         if (!node.playable) return false
         val c = connection ?: return false
         val state = session.state.value
+        // The session does not expose the playing item's source, so only the item id is compared.
         if (session.external.value?.serverItemId == node.id && state !is PlaybackState.Error && state != PlaybackState.Ended) {
             return true
         }

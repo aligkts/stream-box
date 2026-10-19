@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alicious.streambox.data.mediaserver.MediaServerError
 import com.alicious.streambox.domain.mediaserver.MediaNode
@@ -78,7 +79,15 @@ fun MediaLibraryScreen(
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
 
+    // Back from the player (or the app): reload quietly so progress and resume positions are current.
+    // The view model outlives this composition (it leaves while the player is on top), so it counts resumes.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onScreenResumed()
+        onPauseOrDispose { }
+    }
+
     // Inside the server, back goes up one level; at the root the screen pops.
+    // TODO: move to NavigationEventHandler (navigationevent-compose) once it resolves for iOS; BackHandler is deprecated.
     BackHandler(enabled = ui.path.isNotEmpty()) { viewModel.back() }
 
     val play: (MediaNode) -> Unit = { node -> if (viewModel.play(node)) onPlay() }

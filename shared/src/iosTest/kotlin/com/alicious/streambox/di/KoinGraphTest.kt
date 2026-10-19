@@ -81,6 +81,12 @@ class KoinGraphTest {
                     failures += "${definition.kind} ${definition.primaryType.simpleName}: ${e::class.simpleName}: ${e.message}"
                 }
             }
+            // The two-parameter shape (no resumeSession) keeps the default path covered.
+            try {
+                koin.get<PlayerViewModel>(PlayerViewModel::class, null) { parametersOf("channel-1", null) }
+            } catch (e: Throwable) {
+                failures += "PlayerViewModel (2 parameters): ${e::class.simpleName}: ${e.message}"
+            }
             if (failures.isNotEmpty()) fail("Unresolvable Koin definitions:\n" + failures.joinToString("\n"))
             val missing = expectedViewModels - resolved
             assertTrue(missing.isEmpty(), "View models not registered: ${missing.map { it.simpleName }}")

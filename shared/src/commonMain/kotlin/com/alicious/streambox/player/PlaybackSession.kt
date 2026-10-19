@@ -26,10 +26,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Media that is not a channel: a cast from another app, or one of the user's own videos
- * ([localVideoId] set). The URL is never exposed.
+ * Media that is not a channel: a cast from another app, one of the user's own videos ([localVideoId] set),
+ * or a media-server item ([serverItemId] set). The URL is never exposed.
  */
-data class ExternalMedia(val title: String?, val localVideoId: String? = null)
+data class ExternalMedia(val title: String?, val localVideoId: String? = null, val serverItemId: String? = null)
 
 /** Where to start one of the user's videos: the saved spot, unless it was barely started or nearly done. */
 internal fun resumeFrom(positionMillis: Long, durationMillis: Long): Long =
@@ -62,6 +62,8 @@ class PlaybackSession internal constructor(
     private val localSubtitleText: (String) -> String? = { null },
     /** Where subtitle files are read and parsed, so a large file never blocks the main thread. */
     private val subtitleDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Tells media servers what plays; null reports nothing. */
+    serverProgress: ServerProgressReporter? = null,
 ) {
     constructor(
         playerFactory: StreamPlayerFactory,
@@ -73,9 +75,10 @@ class PlaybackSession internal constructor(
         localVideoUrl: (String) -> String?,
         health: ChannelHealthRepository,
         localSubtitleText: (String) -> String? = { null },
+        serverProgress: ServerProgressReporter? = null,
     ) : this(
         { playerFactory.create() }, repository, settingsRepository, analytics, scope, localVideos, localVideoUrl,
-        health = health, localSubtitleText = localSubtitleText,
+        health = health, localSubtitleText = localSubtitleText, serverProgress = serverProgress,
     )
 
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
@@ -185,6 +188,7 @@ class PlaybackSession internal constructor(
     /** The last position of the current local video known to be good (the resume spot or the last periodic save). */
     private var savedLocalPositionMillis = 0L
     private var positionJob: Job? = null
+    private val server = ServerQueue(serverProgress)
 
     private val _subtitleTracks = MutableStateFlow<List<SubtitleTrack>>(emptyList())
     /** The engine's embedded tracks, then the external file (when one is loaded). */
@@ -332,6 +336,55 @@ class PlaybackSession internal constructor(
         }
     }
 
+    /**
+     * Plays [entries]`[index]` from a media server, resuming at the server's position. Next and previous move
+     * through [entries]; the direct stream falls back to the transcode stream.
+     */
+    fun playServerItem(entries: List<ServerEntry>, index: Int, surface: PlaybackSurface) {
+        val entry = entries.getOrNull(index)?.takeIf { it.candidates.isNotEmpty() } ?: return
+        resetSubtitles()
+        resetCandidates()
+        recoveryArmed = false
+        playbackRequested = true
+        _busy.value = true
+        playJob?.cancel()
+        playJob = scope.launch {
+            stopBarrier?.await()
+            leaveLocalVideo()
+            resetSubtitles() // a reload may have finished for the old video while this request waited
+            resetCandidates()
+            autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
+            queue = emptyList()
+            this@PlaybackSession.index = -1
+            this@PlaybackSession.surface = surface
+            resetTracking()
+            onExternalPlaying = null
+            server.load(entries, index)
+            _current.value = null
+            _external.value = ExternalMedia(entry.title, serverItemId = entry.itemId)
+            _hasPrevious.value = server.hasPrevious
+            _hasNext.value = server.hasNext
+            pendingSeekMillis = resumeFrom(entry.startMillis, entry.durationMillis)
+            savedLocalPositionMillis = pendingSeekMillis
+            streamCandidates = entry.candidates
+            candidateIndex = 0
+            streamUserAgent = null
+            val active = player
+            val keepMuted = active.isMuted()
+            recoveryArmed = true
+            subtitleMediaReloaded()
+            active.setMedia(url = streamCandidates.first(), userAgent = null)
+            if (keepMuted) active.setMuted(true)
+            if (!playbackRequested) active.pause()
+            positionJob = scope.launch {
+                while (true) {
+                    delay(SERVER_PROGRESS_INTERVAL_MILLIS)
+                    reportServerProgress()
+                }
+            }
+        }
+    }
+
     /** Manual channel-only experiment. The connected car owns the compatibility video surface. */
     fun tryCompatibilityPlayback(): Boolean {
         if (_current.value == null || playJob?.isActive == true) return false
@@ -387,6 +440,7 @@ class PlaybackSession internal constructor(
             resetTracking()
             autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
             subtitleMediaReloaded()
+            if (_external.value?.serverItemId != null && pendingSeekMillis == 0L) pendingSeekMillis = savedLocalPositionMillis
             active.retry()
         }
     }
@@ -400,6 +454,7 @@ class PlaybackSession internal constructor(
         positionJob?.cancel()
         positionJob = null
         if (leaving != null) scope.launch { localVideos?.savePosition(leaving.first, leaving.second) }
+        server.leave(::serverPosition)
         playJob?.cancel()
         stateJob?.cancel()
         renderJob?.cancel()
@@ -435,6 +490,10 @@ class PlaybackSession internal constructor(
     fun onPhonePlayerClosed() = Unit
 
     private fun step(delta: Int) {
+        if (_external.value?.serverItemId != null) {
+            if (server.entries.getOrNull(server.index + delta) != null) playServerItem(server.entries, server.index + delta, surface)
+            return
+        }
         val target = queue.getOrNull(index + delta) ?: return
         val targetIndex = index + delta
         resetSubtitles()
@@ -571,6 +630,7 @@ class PlaybackSession internal constructor(
         val external = _external.value
         val media = when {
             external?.localVideoId != null -> RecoveryMedia.LocalVideo
+            external?.serverItemId != null -> RecoveryMedia.ServerItem
             external != null -> RecoveryMedia.Cast
             _current.value != null -> RecoveryMedia.Channel
             else -> return false
@@ -585,7 +645,7 @@ class PlaybackSession internal constructor(
                 !(_carConnected.value && watchOnPhone),
             media = media,
             candidateIndex = candidateIndex,
-            candidateCount = if (media == RecoveryMedia.Channel) streamCandidates.size else 1,
+            candidateCount = if (media == RecoveryMedia.Channel || media == RecoveryMedia.ServerItem) streamCandidates.size else 1,
             // System PiP (also in the background) cannot follow the compatibility view, like AirPlay video.
             externalVideoRouteActive = active.externalVideoRouteActive || active.pictureInPictureActive,
         )
@@ -597,7 +657,7 @@ class PlaybackSession internal constructor(
                 subtitleMediaReloaded()
                 autoCompatibilityCandidate = candidateIndex
                 // A failing engine may read 0: never resume before the last good spot.
-                if (media == RecoveryMedia.LocalVideo && pendingSeekMillis == 0L) {
+                if ((media == RecoveryMedia.LocalVideo || media == RecoveryMedia.ServerItem) && pendingSeekMillis == 0L) {
                     pendingSeekMillis = maxOf(position, savedLocalPositionMillis)
                 }
                 _state.value = PlaybackState.Buffering
@@ -619,17 +679,27 @@ class PlaybackSession internal constructor(
             _state.value = PlaybackState.Buffering
             return true
         }
+        // The transcode stream starts at 0: resume at the last good spot.
+        if (media == RecoveryMedia.ServerItem && pendingSeekMillis == 0L) {
+            pendingSeekMillis = maxOf(active.positionMillis(), savedLocalPositionMillis)
+        }
         startNextCandidate(active)
         return true
     }
 
     private fun onExternalState(state: PlaybackState) {
-        if (_external.value?.localVideoId != null) {
+        val external = _external.value
+        if (external?.localVideoId != null || external?.serverItemId != null) {
+            var seekedTo: Long? = null
             if ((state is PlaybackState.Playing || state == PlaybackState.Ready) && pendingSeekMillis > 0) {
+                seekedTo = pendingSeekMillis
                 activePlayer?.seekTo(pendingSeekMillis)
                 pendingSeekMillis = 0
             }
-            return // own videos are not casts: no quota, no cast analytics
+            if (external.serverItemId != null && pendingSeekMillis == 0L) {
+                server.onState(state) { seekedTo ?: activePlayer?.positionMillis() ?: 0 }
+            }
+            return // own videos and server items are not casts: no quota, no cast analytics
         }
         when (state) {
             is PlaybackState.Playing, PlaybackState.Ready -> {
@@ -671,8 +741,20 @@ class PlaybackSession internal constructor(
         positionJob?.cancel()
         positionJob = null
         saveLocalPosition()
+        server.leave(::serverPosition)
         pendingSeekMillis = 0
         savedLocalPositionMillis = 0
+    }
+
+    /** The current server item's position; the last good spot while a resume seek is pending. */
+    private fun serverPosition(): Long =
+        if (pendingSeekMillis > 0) savedLocalPositionMillis else activePlayer?.positionMillis() ?: savedLocalPositionMillis
+
+    private fun reportServerProgress() {
+        if (_external.value?.serverItemId == null || pendingSeekMillis > 0 || _state.value is PlaybackState.Error) return
+        val position = activePlayer?.positionMillis() ?: return
+        savedLocalPositionMillis = position
+        server.tick(position, paused = _state.value == PlaybackState.Paused)
     }
 
     /**

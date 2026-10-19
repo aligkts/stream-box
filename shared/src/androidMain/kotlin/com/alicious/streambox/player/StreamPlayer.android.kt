@@ -2,9 +2,12 @@ package com.alicious.streambox.player
 
 import android.content.Context
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
@@ -33,6 +36,12 @@ internal class AndroidStreamPlayer(
     private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
+    private val _subtitleTracks = MutableStateFlow<List<SubtitleTrack>>(emptyList())
+    override val subtitleTracks: StateFlow<List<SubtitleTrack>> = _subtitleTracks.asStateFlow()
+    private val _selectedSubtitleId = MutableStateFlow<String?>(null)
+    override val selectedSubtitleId: StateFlow<String?> = _selectedSubtitleId.asStateFlow()
+    private var released = false
+
     private var lastUrl: String? = null
     private var lastUserAgent: String? = null
     /** Set while the current URL was refused before loading, so the stopped player cannot overwrite the error. */
@@ -49,6 +58,11 @@ internal class AndroidStreamPlayer(
                     updateState(player)
                 }
 
+                override fun onTracksChanged(tracks: Tracks) {
+                    // Read back what the engine applied; never publish a selection optimistically.
+                    publishSubtitles(player.currentTracks)
+                }
+
                 override fun onPlayerError(error: PlaybackException) {
                     _state.value = PlaybackState.Error(error.message ?: error.errorCodeName)
                 }
@@ -61,6 +75,12 @@ internal class AndroidStreamPlayer(
         lastUrl = url
         lastUserAgent = userAgent
         _state.value = PlaybackState.Buffering
+        // New media follows the engine default: drop the previous media's text choice and its tracks.
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .build()
+        clearSubtitles()
 
         // Channels and casts are limited to http(s); file:// only plays one of the user's own videos in
         // filesDir/Videos. http(s) playlists can no longer pull file:/content:/asset: segment or key URIs,
@@ -139,8 +159,56 @@ internal class AndroidStreamPlayer(
     }
 
     override fun release() {
+        released = true
         exoPlayer.release()
+        clearSubtitles()
         _state.value = PlaybackState.Idle
+    }
+
+    override fun selectSubtitle(id: String?) {
+        if (released) return
+        val params = exoPlayer.trackSelectionParameters.buildUpon()
+        if (id == null) {
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        } else {
+            val (g, i) = parseExoSubtitleId(id) ?: return
+            val group = exoPlayer.currentTracks.groups.getOrNull(g) ?: return
+            if (group.type != C.TRACK_TYPE_TEXT || i >= group.length || !group.isTrackSupported(i)) return
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+        }
+        exoPlayer.trackSelectionParameters = params.build()
+        // The selection is published from onTracksChanged once the engine has applied it.
+    }
+
+    private fun publishSubtitles(tracks: Tracks) {
+        if (released) return
+        val infos = buildList {
+            tracks.groups.forEachIndexed { g, group ->
+                if (group.type != C.TRACK_TYPE_TEXT) return@forEachIndexed
+                for (i in 0 until group.length) {
+                    val format = group.getTrackFormat(i)
+                    add(
+                        ExoTextTrackInfo(
+                            groupIndex = g,
+                            trackIndex = i,
+                            label = format.label,
+                            language = format.language,
+                            supported = group.isTrackSupported(i),
+                            selected = group.isTrackSelected(i),
+                        ),
+                    )
+                }
+            }
+        }
+        val list = exoSubtitleTracks(infos)
+        _subtitleTracks.value = list.tracks
+        _selectedSubtitleId.value = list.selectedId
+    }
+
+    private fun clearSubtitles() {
+        _subtitleTracks.value = emptyList()
+        _selectedSubtitleId.value = null
     }
 
     private fun updateState(player: ExoPlayer) {

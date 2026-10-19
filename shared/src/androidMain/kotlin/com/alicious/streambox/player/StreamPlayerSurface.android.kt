@@ -20,6 +20,11 @@ actual fun StreamPlayerSurface(
                 useController = false
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 this.player = exo
+                // Embedded subtitles follow the user's Android caption settings (style and size).
+                subtitleView?.apply {
+                    setUserDefaultStyle()
+                    setUserDefaultTextSize()
+                }
             }
         },
         update = { view ->

@@ -136,6 +136,77 @@ class ServerPlaybackTest {
         assertEquals(90_000L, player.seeks.last())
     }
 
+    @Test fun stoppedAfterErrorReportsLastGoodPosition() = runTest {
+        val session = session()
+        val e = entry(1)
+        session.playServerItem(listOf(e), 0, PlaybackSurface.PHONE)
+        player.play()
+        player.position = 90_000
+        advanceTimeBy(10_001)
+        runCurrent()
+        player.position = 0
+        player.fail(PlaybackErrorKind.Network) // direct fails: transcode resumes at 90_000
+        player.play()
+        assertEquals(90_000L, player.seeks.last())
+        player.position = 0 // a failing engine may read 0
+        player.fail(PlaybackErrorKind.Network) // transcode fails: shown
+        assertTrue(session.state.value is PlaybackState.Error)
+        session.stop()
+        assertEquals("stopped:item1:90000", reporter.calls.last())
+    }
+
+    @Test fun noProgressTicksAfterEnded() = runTest {
+        val session = session()
+        session.playServerItem(listOf(entry(1)), 0, PlaybackSurface.PHONE)
+        player.play()
+        player.position = 7_200_000
+        player.end()
+        val before = reporter.calls.toList()
+        advanceTimeBy(30_001)
+        runCurrent()
+        assertEquals(before, reporter.calls)
+    }
+
+    @Test fun compatibilitySwitchResumesOnCompatibilityEngineThenCarriesToTranscode() = runTest {
+        val wrapper = wrapper()
+        val session = session(createPlayer = { wrapper })
+        val e = entry(1)
+        session.playServerItem(listOf(e), 0, PlaybackSurface.PHONE)
+        natives.single().play()
+        assertEquals(listOf(60_000L), natives.single().seeks)
+        natives.single().position = 90_000
+        advanceTimeBy(10_001)
+        runCurrent()
+        natives.single().position = 0 // the failing engine reads 0
+        natives.single().fail(PlaybackErrorKind.Codec)
+        assertTrue(wrapper.usingCompatibilityEngine)
+        val compat = compats.single()
+        // Compatibility fails before Ready: the pending spot carries to the transcode stream.
+        compat.fail(PlaybackErrorKind.Codec)
+        assertTrue(compat.seeks.isEmpty())
+        val transcode = natives.last()
+        assertEquals(e.candidates[1], transcode.mediaCalls.single().first)
+        transcode.play()
+        assertEquals(listOf(90_000L), transcode.seeks)
+    }
+
+    @Test fun compatibilitySwitchSeeksOnCompatibilityEngine() = runTest {
+        val wrapper = wrapper()
+        val session = session(createPlayer = { wrapper })
+        session.playServerItem(listOf(entry(1)), 0, PlaybackSurface.PHONE)
+        natives.single().play()
+        natives.single().position = 90_000
+        advanceTimeBy(10_001)
+        runCurrent()
+        natives.single().position = 0
+        natives.single().fail(PlaybackErrorKind.Codec)
+        val compat = compats.single()
+        compat.play()
+        assertEquals(listOf(90_000L), compat.seeks)
+        assertEquals(listOf(60_000L), natives.single().seeks) // nothing landed on the leaving engine
+        assertEquals(1, reporter.calls.count { it.startsWith("started") })
+    }
+
     @Test fun nextFollowsEpisodeOrder() = runTest {
         val session = session()
         val entries = listOf(entry(1), entry(2), entry(3))

@@ -746,12 +746,14 @@ class PlaybackSession internal constructor(
         savedLocalPositionMillis = 0
     }
 
-    /** The current server item's position; the last good spot while a resume seek is pending. */
+    /** The current server item's position; the last good spot while a resume seek is pending or after an error (a failing engine may read 0). */
     private fun serverPosition(): Long =
-        if (pendingSeekMillis > 0) savedLocalPositionMillis else activePlayer?.positionMillis() ?: savedLocalPositionMillis
+        if (pendingSeekMillis > 0 || _state.value is PlaybackState.Error) savedLocalPositionMillis
+        else activePlayer?.positionMillis() ?: savedLocalPositionMillis
 
     private fun reportServerProgress() {
-        if (_external.value?.serverItemId == null || pendingSeekMillis > 0 || _state.value is PlaybackState.Error) return
+        val state = _state.value
+        if (_external.value?.serverItemId == null || pendingSeekMillis > 0 || state is PlaybackState.Error || state == PlaybackState.Ended) return
         val position = activePlayer?.positionMillis() ?: return
         savedLocalPositionMillis = position
         server.tick(position, paused = _state.value == PlaybackState.Paused)

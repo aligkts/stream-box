@@ -188,10 +188,10 @@ fun App() {
             }
             composable<AddSourceDestination> { entry ->
                 val route = entry.toRoute<AddSourceDestination>()
-                val initialTab = if (route.tab.equals("xtream", ignoreCase = true)) {
-                    AddSourceTab.XTREAM
-                } else {
-                    AddSourceTab.M3U
+                val initialTab = when (route.tab.lowercase()) {
+                    "xtream" -> AddSourceTab.XTREAM
+                    "media_server" -> AddSourceTab.MEDIA_SERVER
+                    else -> AddSourceTab.M3U
                 }
                 AddSourceScreen(
                     initialTab = initialTab,
@@ -206,6 +206,13 @@ fun App() {
                             launchSingleTop = true
                         }
                         navController.navigate(ChannelsDestination(playlistId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    // Back to Home until the Library screen exists (P2.2 Task 6 opens it here).
+                    onMediaServerAdded = { _ ->
+                        mainViewModel.selectTab(MainTab.Home)
+                        navController.navigate(MainDestination) {
                             launchSingleTop = true
                         }
                     },

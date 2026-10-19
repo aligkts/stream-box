@@ -22,6 +22,7 @@ import com.alicious.streambox.platform.QrCodeScanner
 import com.alicious.streambox.resources.scan_qr
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,12 +40,21 @@ import com.alicious.streambox.presentation.components.StreamBoxBackButton
 import com.alicious.streambox.presentation.components.StreamBoxPrimaryButton
 import com.alicious.streambox.presentation.theme.StreamBoxColors
 import com.alicious.streambox.resources.Res
+import com.alicious.streambox.data.mediaserver.MediaServerError
 import com.alicious.streambox.resources.add_source
+import com.alicious.streambox.resources.add_source_media_server_tab
 import com.alicious.streambox.resources.add_source_subtitle
 import com.alicious.streambox.resources.connect_xtream
 import com.alicious.streambox.resources.hide
 import com.alicious.streambox.resources.import_playlist
 import com.alicious.streambox.resources.m3u_url
+import com.alicious.streambox.resources.media_server_error_credentials
+import com.alicious.streambox.resources.media_server_error_failed
+import com.alicious.streambox.resources.media_server_error_not_server
+import com.alicious.streambox.resources.media_server_error_unreachable
+import com.alicious.streambox.resources.media_server_http_warning
+import com.alicious.streambox.resources.media_server_sign_in
+import com.alicious.streambox.resources.media_server_url_hint
 import com.alicious.streambox.resources.name_optional
 import com.alicious.streambox.resources.password
 import com.alicious.streambox.resources.server_url
@@ -62,6 +72,7 @@ fun AddSourceScreen(
     initialTab: AddSourceTab = AddSourceTab.M3U,
     onBack: () -> Unit,
     onImported: (playlistId: String) -> Unit,
+    onMediaServerAdded: (playlistId: String) -> Unit,
     viewModel: AddSourceViewModel = koinViewModel { parametersOf(initialTab) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -70,6 +81,11 @@ fun AddSourceScreen(
         val id = state.successPlaylistId ?: return@LaunchedEffect
         viewModel.consumeSuccess()
         onImported(id)
+    }
+    LaunchedEffect(state.mediaServerAddedId) {
+        val id = state.mediaServerAddedId ?: return@LaunchedEffect
+        viewModel.consumeSuccess()
+        onMediaServerAdded(id)
     }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -86,6 +102,8 @@ fun AddSourceScreen(
 
     val m3uLabel = stringResource(Res.string.tab_m3u)
     val xtreamLabel = stringResource(Res.string.tab_xtream)
+    val mediaServerLabel = stringResource(Res.string.add_source_media_server_tab)
+    val tabs = listOf(AddSourceTab.M3U, AddSourceTab.XTREAM, AddSourceTab.MEDIA_SERVER)
 
     Column(
         modifier = Modifier
@@ -111,24 +129,25 @@ fun AddSourceScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         SegmentedTabs(
-            options = listOf(m3uLabel, xtreamLabel),
-            selectedIndex = if (state.tab == AddSourceTab.M3U) 0 else 1,
-            onSelect = { index ->
-                viewModel.onTabChange(if (index == 0) AddSourceTab.M3U else AddSourceTab.XTREAM)
-            },
+            options = listOf(m3uLabel, xtreamLabel, mediaServerLabel),
+            selectedIndex = tabs.indexOf(state.tab),
+            onSelect = { index -> viewModel.onTabChange(tabs[index]) },
         )
 
         Spacer(modifier = Modifier.height(20.dp))
-        OutlinedTextField(
-            value = state.name,
-            onValueChange = viewModel::onNameChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(Res.string.name_optional)) },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            colors = fieldColors,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+        // A media server is named after itself (its server name), so it has no name field.
+        if (state.tab != AddSourceTab.MEDIA_SERVER) {
+            OutlinedTextField(
+                value = state.name,
+                onValueChange = viewModel::onNameChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(Res.string.name_optional)) },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = fieldColors,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
 
         when (state.tab) {
             AddSourceTab.M3U -> {
@@ -184,49 +203,65 @@ fun AddSourceScreen(
                     colors = fieldColors,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
+                PasswordField(
                     value = state.xtreamPassword,
                     onValueChange = viewModel::onXtreamPasswordChange,
+                    visible = state.passwordVisible,
+                    onToggleVisible = viewModel::togglePasswordVisible,
+                    colors = fieldColors,
+                )
+            }
+            AddSourceTab.MEDIA_SERVER -> {
+                OutlinedTextField(
+                    value = state.mediaServerUrl,
+                    onValueChange = viewModel::onMediaServerUrlChange,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(Res.string.password)) },
+                    label = { Text(stringResource(Res.string.media_server_url_hint)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = fieldColors,
-                    visualTransformation = if (state.passwordVisible) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    trailingIcon = {
-                        TextButton(onClick = viewModel::togglePasswordVisible) {
-                            Text(
-                                if (state.passwordVisible) stringResource(Res.string.hide)
-                                else stringResource(Res.string.show),
-                            )
-                        }
-                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+                if (state.showHttpWarning) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(Res.string.media_server_http_warning),
+                        color = StreamBoxColors.Sub,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = state.mediaServerUsername,
+                    onValueChange = viewModel::onMediaServerUsernameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.username)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                PasswordField(
+                    value = state.mediaServerPassword,
+                    onValueChange = viewModel::onMediaServerPasswordChange,
+                    visible = state.passwordVisible,
+                    onToggleVisible = viewModel::togglePasswordVisible,
+                    colors = fieldColors,
                 )
             }
         }
 
-        if (state.errorMessage != null) {
+        val errorText = state.mediaServerError?.let { mediaServerErrorText(it) } ?: state.errorMessage
+        if (errorText != null) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = state.errorMessage.orEmpty(),
+                text = errorText,
                 color = StreamBoxColors.Red,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        val canSubmit = when (state.tab) {
-            AddSourceTab.M3U -> state.m3uUrl.isNotBlank()
-            AddSourceTab.XTREAM ->
-                state.xtreamServer.isNotBlank() &&
-                    state.xtreamUsername.isNotBlank() &&
-                    state.xtreamPassword.isNotBlank()
-        }
         if (state.isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -234,15 +269,51 @@ fun AddSourceScreen(
             )
         } else {
             StreamBoxPrimaryButton(
-                text = if (state.tab == AddSourceTab.M3U) {
-                    stringResource(Res.string.import_playlist)
-                } else {
-                    stringResource(Res.string.connect_xtream)
+                text = when (state.tab) {
+                    AddSourceTab.M3U -> stringResource(Res.string.import_playlist)
+                    AddSourceTab.XTREAM -> stringResource(Res.string.connect_xtream)
+                    AddSourceTab.MEDIA_SERVER -> stringResource(Res.string.media_server_sign_in)
                 },
                 onClick = viewModel::import,
-                enabled = canSubmit,
+                enabled = state.canSubmit,
             )
         }
         Spacer(modifier = Modifier.height(32.dp))
     }
 }
+
+@Composable
+private fun PasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    visible: Boolean,
+    onToggleVisible: () -> Unit,
+    colors: TextFieldColors,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(Res.string.password)) },
+        singleLine = true,
+        shape = RoundedCornerShape(12.dp),
+        colors = colors,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            TextButton(onClick = onToggleVisible) {
+                Text(if (visible) stringResource(Res.string.hide) else stringResource(Res.string.show))
+            }
+        },
+    )
+}
+
+@Composable
+private fun mediaServerErrorText(error: MediaServerError): String = stringResource(
+    when (error) {
+        MediaServerError.WRONG_CREDENTIALS -> Res.string.media_server_error_credentials
+        MediaServerError.NOT_A_SERVER -> Res.string.media_server_error_not_server
+        MediaServerError.UNREACHABLE -> Res.string.media_server_error_unreachable
+        MediaServerError.SIGN_IN_AGAIN, MediaServerError.FAILED -> Res.string.media_server_error_failed
+    },
+)

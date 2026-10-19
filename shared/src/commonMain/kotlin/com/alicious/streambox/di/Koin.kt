@@ -10,6 +10,11 @@ import com.alicious.streambox.billing.createBillingRepository
 import com.alicious.streambox.crash.CrashReporter
 import com.alicious.streambox.crash.createPlatformCrashReporter
 import com.alicious.streambox.data.local.DatabaseDriverFactory
+import com.alicious.streambox.data.mediaserver.MediaServerApi
+import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
+import com.alicious.streambox.domain.mediaserver.MediaServerProgressReporter
+import com.alicious.streambox.platform.platformAppVersion
+import com.alicious.streambox.platform.platformDeviceModel
 import com.alicious.streambox.data.m3u.M3uParser
 import com.alicious.streambox.data.network.HttpStreamProbe
 import com.alicious.streambox.data.network.StreamProbe
@@ -114,6 +119,18 @@ fun appModule(
             localVideoUrl = LocalVideoFiles::url,
             localSubtitleText = LocalVideoFiles::readSubtitle,
             health = get(),
+            serverProgress = get<MediaServerProgressReporter>(),
+        )
+    }
+    single { MediaServerApi(get(), appVersion = platformAppVersion(), deviceName = platformDeviceModel()) }
+    single {
+        MediaServerAccounts(api = get(), repository = get(), secrets = get(), settings = get())
+    }
+    single {
+        MediaServerProgressReporter(
+            accounts = get(),
+            api = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         )
     }
     single { CastQuota(get()) { get<BillingRepository>().canUsePremium() } }
@@ -148,6 +165,7 @@ fun appModule(
             importXtreamPlaylist = get(),
             settingsRepository = get(),
             analytics = get(),
+            mediaServerAccounts = get(),
             initialTab = initialTab,
         )
     }

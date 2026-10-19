@@ -31,6 +31,14 @@
     <string name="hide">Hide</string>
     <string name="import_playlist">Import playlist</string>
     <string name="connect_xtream">Connect XTREAM</string>
+    <string name="add_source_media_server_tab">Media server</string>
+    <string name="media_server_url_hint">Server address (e.g. http://192.168.1.5:8096)</string>
+    <string name="media_server_http_warning">This connection isn't encrypted. Use it only on your home network.</string>
+    <string name="media_server_error_credentials">Wrong username or password.</string>
+    <string name="media_server_error_not_server">This isn't a Jellyfin or Emby server.</string>
+    <string name="media_server_error_unreachable">Can't reach the server. Check the address and your network.</string>
+    <string name="media_server_error_failed">Something went wrong. Try again.</string>
+    <string name="media_server_sign_in">Sign in</string>
     <string name="back">Back</string>
     <string name="search">Search</string>
     <string name="channels">Channels</string>

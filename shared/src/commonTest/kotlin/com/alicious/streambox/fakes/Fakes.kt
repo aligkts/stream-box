@@ -46,7 +46,8 @@ class FakeStreamPlayer : StreamPlayer {
     val seeks = mutableListOf<Long>()
     var duration: Long? = null
     override fun durationMillis(): Long? = duration
-    override fun positionMillis(): Long = position
+    var positionReads = 0
+    override fun positionMillis(): Long { positionReads++; return position }
     override fun seekTo(millis: Long) { seeks += millis; position = millis }
     override fun release() {
         released = true

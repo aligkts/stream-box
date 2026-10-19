@@ -358,4 +358,83 @@ class SubtitleSessionTest {
         advanceTimeBy(1_000)
         assertNull(session.subtitleCue.value)
     }
+
+    /** Answers every request by reporting [answer] instead, like an engine re-applying its automatic choice. */
+    private class StubbornPlayer(val answer: String, val backend: FakeStreamPlayer = FakeStreamPlayer()) : StreamPlayer by backend {
+        val calls = mutableListOf<String?>()
+        override fun selectSubtitle(id: String?) {
+            calls += id
+            backend.selectedSubtitleFlow.value = null
+            backend.selectedSubtitleFlow.value = answer
+        }
+    }
+
+    @Test fun engineReapplyingItsOwnChoiceAfterOffIsNotAskedForever() = runTest {
+        val stubborn = StubbornPlayer("a:0")
+        val session = session(createPlayer = { stubborn })
+        session.play("c", listOf("c"), PlaybackSurface.PHONE)
+        stubborn.backend.subtitleTracksFlow.value = listOf(en, tr)
+        stubborn.backend.selectedSubtitleFlow.value = "a:0"
+        session.selectSubtitle(null)
+        repeat(3) {
+            stubborn.backend.selectedSubtitleFlow.value = null
+            stubborn.backend.selectedSubtitleFlow.value = "a:0"
+        }
+        assertTrue(stubborn.calls.size <= 2, "${stubborn.calls.size} calls")
+    }
+
+    @Test fun engineEchoingAnotherIdIsNotAskedForever() = runTest {
+        val stubborn = StubbornPlayer("a:0")
+        val session = session(createPlayer = { stubborn })
+        session.play("c", listOf("c"), PlaybackSurface.PHONE)
+        val sdh = SubtitleTrack("a:1", "English SDH", "en")
+        stubborn.backend.subtitleTracksFlow.value = listOf(en, sdh)
+        session.selectSubtitle("a:1")
+        repeat(3) {
+            stubborn.backend.selectedSubtitleFlow.value = null
+            stubborn.backend.selectedSubtitleFlow.value = "a:0"
+        }
+        assertTrue(stubborn.calls.size <= 2, "${stubborn.calls.size} calls")
+        // A new track list (new stream) is reconciled again.
+        stubborn.backend.subtitleTracksFlow.value = listOf(en, sdh, tr)
+        assertEquals("a:1", stubborn.calls.last())
+        assertTrue(stubborn.calls.size <= 3, "${stubborn.calls.size} calls")
+    }
+
+    @Test fun cueTickerStopsWhenExternalIsLeft() = runTest {
+        val session = session()
+        fun running() = backgroundScope.coroutineContext[kotlinx.coroutines.Job]!!.children.count { it.isActive }
+        session.playLocalVideo("v1", PlaybackSurface.PHONE)
+        player.play()
+        player.subtitleTracksFlow.value = listOf(en)
+        val withTicker = running()
+        session.selectSubtitle("a:0")
+        assertEquals(withTicker - 1, running())
+        session.selectSubtitle(null)
+        assertEquals(withTicker - 1, running())
+        session.selectSubtitle(EXTERNAL_SUBTITLE_ID)
+        assertEquals(withTicker, running())
+        session.selectSubtitle(EXTERNAL_SUBTITLE_ID) // no second ticker
+        assertEquals(withTicker, running())
+        player.position = 1_500
+        advanceTimeBy(250)
+        assertEquals("Hello", session.subtitleCue.value)
+    }
+
+    @Test fun cueTickerDoesNotOutliveStopOrTheVideo() = runTest {
+        val session = session()
+        session.playLocalVideo("v1", PlaybackSurface.PHONE)
+        player.play()
+        advanceTimeBy(250)
+        session.playLocalVideo("v2", PlaybackSurface.PHONE) // no subtitle file
+        val afterSwitch = player.positionReads
+        advanceTimeBy(1_000)
+        assertEquals(afterSwitch, player.positionReads)
+        session.playLocalVideo("v1", PlaybackSurface.PHONE)
+        val first = player
+        session.stop()
+        val afterStop = first.positionReads
+        advanceTimeBy(1_000)
+        assertEquals(afterStop, first.positionReads)
+    }
 }

@@ -197,6 +197,13 @@ class PlaybackSession internal constructor(
     private var subtitleGeneration = 0
     private var subtitleJob: Job? = null
     private var cueJob: Job? = null
+    /**
+     * The last selection asked of the engine for one track list, and how often. An engine may apply its own
+     * default once after reporting tracks, so a request is repeated once; an engine that keeps overriding it
+     * is not asked again (no select/report ping-pong).
+     */
+    private var lastSubtitleRequest: Pair<List<SubtitleTrack>, String?>? = null
+    private var subtitleRequestCount = 0
 
     /** Created on first use and re-created after [stop], because releasing a player is final. */
     val player: StreamPlayer
@@ -374,6 +381,7 @@ class PlaybackSession internal constructor(
         } else {
             resetTracking()
             autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY
+            subtitleMediaReloaded()
             active.retry()
         }
     }
@@ -463,6 +471,7 @@ class PlaybackSession internal constructor(
         // Armed before setMedia: an error reported synchronously on load must wait for the lookup too.
         autoLookupPending = true
         val generation = candidateGeneration
+        subtitleMediaReloaded()
         active.setMedia(url = streamCandidates.first(), userAgent = streamUserAgent)
         if (keepMuted) active.setMuted(true)
         if (!playbackRequested) active.pause()
@@ -504,6 +513,7 @@ class PlaybackSession internal constructor(
         candidateIndex++
         _state.value = PlaybackState.Buffering
         val muted = active.isMuted()
+        subtitleMediaReloaded()
         active.setMedia(streamCandidates[candidateIndex], streamUserAgent)
         if (muted) active.setMuted(true)
     }
@@ -579,6 +589,7 @@ class PlaybackSession internal constructor(
             // Read before the switch: the leaving engine reports 0 while it stops.
             val position = active.positionMillis()
             if (active.useCompatibilityEngine()) {
+                subtitleMediaReloaded()
                 autoCompatibilityCandidate = candidateIndex
                 // A failing engine may read 0: never resume before the last good spot.
                 if (media == RecoveryMedia.LocalVideo && pendingSeekMillis == 0L) {
@@ -672,9 +683,9 @@ class PlaybackSession internal constructor(
             else -> active.subtitleTracks.value.firstOrNull { it.id == id }
                 ?.let { SubtitleIntent.Embedded(it.label, it.language) } ?: return
         }
-        active.selectSubtitle(if (id == EXTERNAL_SUBTITLE_ID) null else id)
+        requestSubtitle(active, if (id == EXTERNAL_SUBTITLE_ID) null else id, force = true)
         publishSubtitles()
-        updateCue()
+        updateCueTicker()
     }
 
     /** Re-reads the subtitle file of the loaded video after the user added or removed one. */
@@ -686,11 +697,9 @@ class PlaybackSession internal constructor(
             if (generation != subtitleGeneration || _external.value?.localVideoId != videoId) return@launch
             if (video?.subtitleFileName != null && loadExternalSubtitles(video.subtitleFileName)) return@launch
             externalCues = null
-            cueJob?.cancel()
-            cueJob = null
             if (subtitleIntent == SubtitleIntent.External) subtitleIntent = SubtitleIntent.Off
             syncSubtitles()
-            updateCue()
+            updateCueTicker()
         }
     }
 
@@ -701,13 +710,27 @@ class PlaybackSession internal constructor(
         subtitleIntent = SubtitleIntent.External
         syncSubtitles()
         cueJob?.cancel()
+        cueJob = null
+        updateCueTicker()
+        return true
+    }
+
+    /** The cue ticker runs only while the external file is shown. */
+    private fun updateCueTicker() {
+        if (externalCues == null || subtitleIntent != SubtitleIntent.External) {
+            cueJob?.cancel()
+            cueJob = null
+            updateCue()
+            return
+        }
+        updateCue()
+        if (cueJob?.isActive == true) return
         cueJob = scope.launch {
             while (true) {
-                updateCue()
                 delay(CUE_INTERVAL_MILLIS)
+                updateCue()
             }
         }
-        return true
     }
 
     /** New media follows the engine default again. */
@@ -717,8 +740,28 @@ class PlaybackSession internal constructor(
         externalCues = null
         cueJob?.cancel()
         cueJob = null
+        lastSubtitleRequest = null
+        subtitleRequestCount = 0
         _subtitleCue.value = null
         publishSubtitles()
+    }
+
+    /** A (re)loaded stream reports its own default, so the choice may be applied again. */
+    private fun subtitleMediaReloaded() {
+        lastSubtitleRequest = null
+        subtitleRequestCount = 0
+    }
+
+    /** Asks the engine for [id] unless that request was already made [MAX_SAME_SUBTITLE_REQUESTS] times for the same track list. */
+    private fun requestSubtitle(active: StreamPlayer, id: String?, force: Boolean = false) {
+        val request = active.subtitleTracks.value to id
+        if (force || request != lastSubtitleRequest) {
+            lastSubtitleRequest = request
+            subtitleRequestCount = 0
+        }
+        if (subtitleRequestCount >= MAX_SAME_SUBTITLE_REQUESTS) return
+        subtitleRequestCount++
+        active.selectSubtitle(id)
     }
 
     /** Makes the engine follow the intent, then republishes what it reports. */
@@ -726,7 +769,7 @@ class PlaybackSession internal constructor(
         val active = activePlayer
         if (active != null) {
             reconcileSubtitle(subtitleIntent, active.subtitleTracks.value, active.selectedSubtitleId.value)
-                ?.let { active.selectSubtitle(it.id) }
+                ?.let { requestSubtitle(active, it.id) }
         }
         publishSubtitles()
     }
@@ -762,6 +805,7 @@ class PlaybackSession internal constructor(
     private companion object {
         const val NO_AUTO_COMPATIBILITY = -1
         const val CUE_INTERVAL_MILLIS = 200L
+        const val MAX_SAME_SUBTITLE_REQUESTS = 2
         val EXTERNAL_SUBTITLE_TRACK = SubtitleTrack(EXTERNAL_SUBTITLE_ID, "Subtitle file", null, isExternal = true)
     }
 }

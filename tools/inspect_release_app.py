@@ -8,7 +8,7 @@ given), its @rpath linkage, the three bundled license files (NOTICE identical to
 the Live Activity extension, and screen mirroring (P1.2): the broadcast upload extension with its
 bundle id, the mirroring App Group in the app's and the extension's signed entitlements, the
 receiver/renderer symbols, no Debug lab symbols, and an extension that links neither
-Shared.framework nor MobileVLCKit.
+Shared.framework nor MobileVLCKit and carries no text pointing at the Debug lab.
 """
 import argparse
 from pathlib import Path
@@ -26,6 +26,8 @@ BROADCAST_POINT = 'com.apple.broadcast-services-upload'
 MIRROR_GROUP = 'group.com.alicious.streambox.mirroring'
 LAB_SYMBOLS = ('MirrorLabView', 'MirrorFloatingPreview')
 REQUIRED_SYMBOLS = ('MirrorReceiver', 'MirrorRenderer')
+# User-facing extension text must not point at the Debug-only mirroring lab.
+LAB_TEXT = (b'mirroring preview',)
 LICENSE_FILES = ('MobileVLCKit-NOTICE.txt', 'MobileVLCKit-COPYING.txt', 'MobileVLCKit-COMPONENTS.txt')
 
 
@@ -84,6 +86,10 @@ def inspect_broadcast(app, failures):
     for forbidden in ('Shared.framework', 'MobileVLCKit'):
         if forbidden in links:
             failures.append(f'{BROADCAST_APPEX} links {forbidden}')
+    contents = b''.join(path.read_bytes().lower() for path in appex.rglob('*') if path.is_file())
+    for text in LAB_TEXT:
+        if text in contents:
+            failures.append(f'{BROADCAST_APPEX} contains Debug lab text {text.decode()!r}')
 
 
 def app_binaries(app):

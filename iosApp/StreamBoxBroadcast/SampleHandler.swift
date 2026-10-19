@@ -32,6 +32,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var audioInputEnd: Double?
     private var lastMetrics: TimeInterval?
     private static let metricsInterval: TimeInterval = 5
+    // ReplayKit shows these in the system alert. An extension can only end a broadcast through
+    // finishBroadcastWithError (there is no quiet finish), so a deliberate stop in the Cast tab or
+    // the car (the receiver closes the socket) uses the same plain text as a disconnect or timeout.
+    private static let openCastTabMessage =
+        "Open StreamBox's Cast tab while connected to CarPlay and tap the screen mirroring button."
+    private static let stoppedMessage = "StreamBox stopped screen mirroring."
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         lock.lock(); defer { lock.unlock() }
@@ -44,7 +50,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
               endpoint.port != 0, !endpoint.token.isEmpty, endpoint.token.utf8.count <= 512,
               abs(endpoint.createdAt.timeIntervalSinceNow) <= 60,
               let port = NWEndpoint.Port(rawValue: endpoint.port) else {
-            failLocked("Open the StreamBox mirroring preview before starting a broadcast.")
+            failLocked(Self.openCastTabMessage)
             return
         }
         active = true; token = endpoint.token; parser = MirrorParser()
@@ -66,9 +72,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 self.receiveLocked(c)
             case .failed(let error):
                 self.logger.error("Broadcast socket failed: \(String(describing: error), privacy: .public)")
-                self.failLocked("The StreamBox mirroring preview disconnected.")
+                self.failLocked(Self.stoppedMessage)
             case .cancelled:
-                self.failLocked("The StreamBox mirroring preview disconnected.")
+                self.failLocked(Self.stoppedMessage)
             default: break
             }
         }
@@ -79,7 +85,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             self.lock.lock(); defer { self.lock.unlock() }
             let now = ProcessInfo.processInfo.systemUptime
             if self.active, let deadline = self.deadline, now >= deadline {
-                self.failLocked("The StreamBox mirroring preview stopped responding.")
+                self.failLocked(Self.stoppedMessage)
                 return
             }
             self.sendMetricsLocked(now: now)
@@ -266,7 +272,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 self.lock.lock(); defer { self.lock.unlock() }
                 guard self.connection === c else { return }
                 self.logger.error("Broadcast send failed: \(String(describing: error), privacy: .public)")
-                self.failLocked("The StreamBox mirroring preview disconnected.")
+                self.failLocked(Self.stoppedMessage)
             })
         } catch { failLocked("The mirroring sample could not be sent.") }
     }
@@ -290,10 +296,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 }
                 if complete || error != nil {
                     self.logger.error("Broadcast receive ended: eof=\(complete), error=\(String(describing: error), privacy: .public)")
-                    self.failLocked("The StreamBox mirroring preview disconnected."); return
+                    self.failLocked(Self.stoppedMessage); return
                 }
                 self.receiveLocked(c)
-            } catch { self.failLocked("The StreamBox mirroring preview sent an invalid response.") }
+            } catch { self.failLocked(Self.stoppedMessage) }
         }
     }
 

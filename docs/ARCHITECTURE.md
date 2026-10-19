@@ -255,8 +255,9 @@ and App Group `group.com.alicious.streambox.mirroring` are embedded in every con
 extension fails the build) and `tools/inspect_release_app.py` now requires them in Release. `MirrorSession`
 arms `MirrorReceiver` and releases ownership after 30 s without an authenticated broadcast; a failed start
 releases car output; starting ordinary playback stops mirroring. `MirrorStatus` maps receiver state to the
-phone/car status (unavailable, idle, waiting, noPicture with the protected-video hint, mirroring, paused,
-failed). Car video uses the same `ParkGate` and active-scene checks as other renderers and is cleared
+phone/car status (unavailable, idle, waiting, noPicture with the protected-video hint, mirroring, blocked
+while the park gate hides the car picture, paused, failed). Ordinary playback stops mirroring only on an
+idle → non-idle playback transition, not on every playback snapshot. Car video uses the same `ParkGate` and active-scene checks as other renderers and is cleared
 synchronously. Production never plays captured audio: the mirrored app's own sound uses the normal
 (CarPlay) route and the car renderer is permanently muted.
 

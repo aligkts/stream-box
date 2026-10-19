@@ -168,7 +168,7 @@ Never commit `key.properties`, `*.keystore`, or `*.jks` (already in `.gitignore`
   AirPlay video is active, or while a car is connected and the user chose to watch on the phone;
   those errors go to backups or are shown.
 - User-Agent overrides use the public AVURLAsset option on iOS 16+; iOS 15 retains the system default.
-- Screen capture is not included. Experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`.
+- Screen mirroring ships separately; see "Screen mirroring in Release (P1.2)" below. Experiment brief: `docs/superpowers/specs/2026-10-17-screen-mirroring-probe.md`.
 
 
 ### Debug phone mirroring experiment (2026-10-17)
@@ -196,8 +196,10 @@ Packaging facts (Task 1, `tools/embed_vlc.sh`, Xcode phase "Embed VLC engine"):
 
 Verification (2026-10-18, Xcode 26.5, commit after a732338):
 
-- `tools/inspect_release_app.py` fails on the Debug simulator app (broadcast extension, ReplayKit link,
-  mirroring symbols) and passes on the Release simulator app and on the Release device archive app.
+- At P1.1, `tools/inspect_release_app.py` passed on the Release simulator app and on the Release device
+  archive app. Since P1.2 it requires the broadcast extension and mirroring App Group in Release, fails on
+  the Debug simulator app only because of the Debug lab symbols, and rejects any Debug lab text (such as
+  "mirroring preview") in the shipped extension.
 - The bundled NOTICE is byte-identical to `iosApp/ThirdParty/MobileVLCKit-NOTICE.txt` and to the
   `ThirdPartyNoticesTest` constant. A Release simulator build bundles NOTICE, COPYING and COMPONENTS.
 - Component scan (nm/strings of the shipped arm64 binary): FFmpeg is the LGPL build (no
@@ -237,6 +239,7 @@ Open owner gates:
 
 Facts (2026-10-19, simulator plus one signed Release device build):
 
+- The extension's ReplayKit error text names the Cast tab ("Open StreamBox's Cast tab while connected to CarPlay and tap the screen mirroring button.") or says "StreamBox stopped screen mirroring."; ReplayKit has no quiet finish, so a deliberate stop shows the second text too.
 - Release contains `StreamBoxBroadcast.appex` and App Group `group.com.alicious.streambox.mirroring`; `tools/inspect_release_app.py` was flipped deliberately to require them and to reject the Debug lab symbols.
 - A signed Release device build with development profiles succeeded and carried the App Group. Distribution profiles were not tested.
 - G1-G5 and the `DISTRIBUTION_APPROVED` archive guard are unchanged; agents never create that file.
@@ -250,4 +253,4 @@ Owner gates:
 
 App Review wording (DRAFT, pending owner approval, OG2; not submitted):
 
-> Screen mirroring: the user starts an iOS screen broadcast from StreamBox's Cast tab using Apple's broadcast picker. While a CarPlay car is connected, StreamBox shows the broadcast on the car display only when the vehicle is parked (location speed and the car's interface limits); video is hidden immediately otherwise and sound continues. It is meant for passengers and for use while parked. Apps that protect their content (DRM) cannot be mirrored and appear black; StreamBox does not bypass this. Nothing is recorded, stored or uploaded; the microphone is not used.
+> Screen mirroring: the user starts an iOS screen broadcast from StreamBox's Cast tab using Apple's broadcast picker. While a CarPlay car is connected, StreamBox shows the broadcast on the car display only when the vehicle appears parked (based on location speed and the car's interface limits); video is hidden immediately otherwise and sound continues. It is meant for passengers and for use while parked. Apps that protect their content (DRM) cannot be mirrored and appear black; StreamBox does not bypass this. Nothing is recorded, stored or uploaded; the microphone is not used.

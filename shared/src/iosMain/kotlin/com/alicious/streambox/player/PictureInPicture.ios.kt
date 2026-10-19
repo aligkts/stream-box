@@ -25,7 +25,7 @@ internal fun boundIosPipLayer(): AVPlayerLayer? = playerLayer
 
 @OptIn(ExperimentalForeignApi::class)
 internal fun unbindIosPip(layer: AVPlayerLayer) {
-    if (playerLayer === layer) {
+    if (playerLayer == layer) { // ObjC wrappers: compare with isEqual, never ===
         pipController?.stopPictureInPicture()
         pipController = null
         playerLayer = null

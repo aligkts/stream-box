@@ -409,7 +409,8 @@ struct CarPlayerView: View {
                         .background(CarStyle.teal).foregroundColor(.black).clipShape(Capsule())
                 }
             }
-            if (controlsShown || !gate.videoAllowed) && !subtitlePickerVisible {
+            // The picker only draws while the gate is open, so a closing gate shows the controls in the same tick.
+            if (controlsShown || !gate.videoAllowed) && !(subtitlePickerVisible && gate.videoAllowed) {
                 controls
             }
         }
@@ -446,7 +447,7 @@ struct CarPlayerView: View {
                 Spacer()
                 if gate.videoAllowed && hasSubtitleTracks {
                     Button {
-                        subtitlePickerVisible.toggle()
+                        subtitlePickerVisible = true
                         showControls()
                     } label: {
                         Image(systemName: "captions.bubble").font(.system(size: 20, weight: .semibold))
@@ -542,7 +543,7 @@ private struct CarSubtitlePicker: View {
                 VStack(spacing: 0) {
                     row("Off", selected: subtitles.selectedId == nil) { onSelect(nil) }
                     ForEach(subtitles.tracks, id: \.id) { track in
-                        row(track.isExternal ? "Subtitle file" : track.label, selected: subtitles.selectedId == track.id) {
+                        row(track.label, selected: subtitles.selectedId == track.id) {
                             onSelect(track.id)
                         }
                     }

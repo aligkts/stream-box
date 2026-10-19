@@ -30,5 +30,7 @@ actual fun StreamPlayerSurface(
         update = { view ->
             view.player = exo
         },
+        // Detach so a disposed view does not keep the shared player's video output and listeners.
+        onRelease = { it.player = null },
     )
 }

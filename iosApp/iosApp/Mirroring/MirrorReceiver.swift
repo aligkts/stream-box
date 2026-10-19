@@ -2,7 +2,7 @@ import Foundation
 
 /// Transport-independent validation, also exercised by the standalone policy probe.
 struct MirrorReceivePolicy {
-    enum Action { case hello, video, audio, paused, resumed, finished, dropped }
+    enum Action { case hello, video, audio, paused, resumed, finished, metrics, dropped }
     enum Invalid: Error { case packet }
     private var authenticated = false
     private var paused = false
@@ -20,7 +20,9 @@ struct MirrorReceivePolicy {
     mutating func consume(_ packet: MirrorPacket, token: String, now: TimeInterval) throws -> Action {
         let h = packet.header
         guard h.token == token, !finished, packet.payload.count <= 1_048_576,
-              h.ptsMicros >= 0, h.ptsMicros <= Int64.max / 2 else { throw Invalid.packet }
+              h.ptsMicros >= 0, h.ptsMicros <= Int64.max / 2,
+              h.captureUptimeMicros >= 0, h.captureUptimeMicros <= Int64.max / 2,
+              h.footprintBytes >= 0, h.footprintBytes <= Int64.max / 2 else { throw Invalid.packet }
         if !authenticated {
             guard h.kind == .hello, packet.payload.isEmpty else { throw Invalid.packet }
             authenticated = true
@@ -38,6 +40,8 @@ struct MirrorReceivePolicy {
                 origin = nil; lastVideo = nil; lastAudio = nil; audioEnd = nil
                 return .resumed
             case "finished": finished = true; return .finished
+            // Content-free sender telemetry (footprint bytes only); valid while paused too.
+            case "metrics": return .metrics
             default: throw Invalid.packet
             }
         case .video, .audio:
@@ -114,6 +118,10 @@ final class MirrorReceiver: ObservableObject {
     @Published private(set) var paused = false
     @Published private(set) var failed = false
     @Published private(set) var carConnected = false
+    /// Content-free capture→enqueue latency and sender footprint for the current/last session.
+    @Published private(set) var metricsSummary: MirrorMetrics.Summary?
+    private var metrics = MirrorMetrics()
+    private static let metricsLogger = Logger(subsystem: "com.alicious.streambox.mirroring", category: "metrics")
     private var carSceneActive = false
     private var carVideoAllowed = false
     private var lifecycleObservers: [NSObjectProtocol] = []
@@ -224,6 +232,7 @@ final class MirrorReceiver: ObservableObject {
         discardNextMedia = false; recoveringForegroundClock = false
         audioEnabled = false
         maximumConsumeMillis = 0
+        metrics = MirrorMetrics(); metricsSummary = nil
         flushRenderers()
         renderer.setAudioEnabled(false)
         Self.useMixingAudioSession(true)
@@ -327,7 +336,14 @@ final class MirrorReceiver: ObservableObject {
 
     private func teardown() {
         session = UUID()
-        if running { Self.useMixingAudioSession(false) }
+        if running {
+            Self.useMixingAudioSession(false)
+            metricsSummary = metrics.summary()
+            if let m = metricsSummary {
+                // Numbers only: never content, dimensions, app names or titles.
+                Self.metricsLogger.notice("Mirror session metrics p50=\(m.p50Millis, format: .fixed(precision: 1), privacy: .public) p95=\(m.p95Millis, format: .fixed(precision: 1), privacy: .public) max=\(m.maxMillis, format: .fixed(precision: 1), privacy: .public) peakFootprintMB=\(Double(m.peakFootprintBytes) / 1_048_576, format: .fixed(precision: 1), privacy: .public) samples=\(m.samples, privacy: .public)")
+            }
+        }
         running = false
         timer?.invalidate(); timer = nil
         transport?.stop(); transport = nil
@@ -359,6 +375,7 @@ final class MirrorReceiver: ObservableObject {
             }
             switch action {
             case .dropped: droppedPackets += 1
+            case .metrics: metrics.recordFootprint(packet.header.footprintBytes)
             case .hello: hasClient = true; status = "Waiting for video"
             case .paused:
                 paused = true; flushRenderers(); lastVideo = nil; awaitingVideoSince = nil
@@ -380,6 +397,8 @@ final class MirrorReceiver: ObservableObject {
                 }
                 // Phone/PiP backpressure or a clock reset must not starve the independent car layer.
                 guard phoneAccepted || carAccepted else { droppedPackets += 1; return true }
+                metrics.recordLatency(captureMicros: packet.header.captureUptimeMicros,
+                                      enqueueMicros: Int64(ProcessInfo.processInfo.systemUptime * 1_000_000))
                 videoFrames += 1; lastVideo = now; stale = false; hasVideo = true
                 status = "Receiving preview"
             case .audio:
@@ -408,6 +427,8 @@ final class MirrorReceiver: ObservableObject {
             case .critical: thermal = "critical"
             @unknown default: thermal = "unknown"
             }
+            let summary = metrics.summary()
+            if summary != metricsSummary { metricsSummary = summary }
             diagnostics = "\(Int(size.width))×\(Int(size.height)) · queued V\(renderer.queuedVideoCount)/A\(renderer.queuedAudioCount) · max processing \(String(format: "%.1f", maximumConsumeMillis)) ms · thermal \(thermal)"
         }
         if now - endpointRefreshed >= 15 {

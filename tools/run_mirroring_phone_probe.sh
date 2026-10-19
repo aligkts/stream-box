@@ -7,6 +7,8 @@ export PYTHONDONTWRITEBYTECODE=1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$(mktemp -d /tmp/streambox-mirror-probe.XXXXXX)"
 APP="$BUILD/MirrorPhoneProbe.app"
+# Optional sustained memory soak after the first media phase (seconds, e.g. 600); 0 = off.
+export PROBE_SOAK_SECONDS="${PROBE_SOAK_SECONDS:-0}"
 export BUILD APP SIMULATOR_UDID
 export RESULT_PATH="${RESULT_PATH:-/tmp/streambox-mirroring-phone-results.json}"
 export SCREENSHOT_PATH="${SCREENSHOT_PATH:-/tmp/streambox-mirroring-phone.png}"
@@ -16,6 +18,7 @@ export SDKROOT="$SDK"
 xcrun --sdk iphonesimulator swiftc -D DEBUG -swift-version 5 -parse-as-library -sdk "$SDK" -target arm64-apple-ios15.3-simulator \
   "$ROOT/iosApp/MirroringShared/MirrorWire.swift" "$ROOT/iosApp/StreamBoxBroadcast/SampleHandler.swift" \
   "$ROOT/iosApp/iosApp/Mirroring/MirrorReceiver.swift" "$ROOT/iosApp/iosApp/Mirroring/MirrorRenderer.swift" \
+  "$ROOT/iosApp/iosApp/Mirroring/MirrorMetrics.swift" \
   "$ROOT/iosApp/iosApp/Mirroring/MirrorFloatingPreview.swift" "$ROOT/iosApp/iosApp/Mirroring/MirrorStatus.swift" \
   "$ROOT/iosApp/iosApp/Mirroring/MirrorSession.swift" "$ROOT/iosApp/iosApp/Dlna/DlnaReceiverDemand.swift" \
   "$ROOT/tools/mirroring_phone_probe.swift" -module-cache-path "$BUILD/module-cache" -o "$APP/MirrorPhoneProbe"
@@ -29,15 +32,18 @@ PYINFO
 codesign --force --sign - --entitlements "$BUILD/probe.entitlements" "$APP"
 python3 - <<'PYRUN'
 import json, os, pathlib, subprocess, time, uuid
+soak=float(os.environ.get('PROBE_SOAK_SECONDS') or 0)
+if soak<0 or soak>3600: raise SystemExit('PROBE_SOAK_SECONDS must be between 0 and 3600')
 udid=os.environ['SIMULATOR_UDID']; bundle='com.alicious.streambox.mirrorprobe'; run_id=str(uuid.uuid4())
+child_env=dict(os.environ, SIMCTL_CHILD_PROBE_SOAK_SECONDS=str(int(soak)))
 def sim(*args, check=True):
-    return subprocess.run(['xcrun','simctl',*args],check=check,text=True,capture_output=True,timeout=30)
+    return subprocess.run(['xcrun','simctl',*args],check=check,text=True,capture_output=True,timeout=30,env=child_env)
 launched=False
 try:
     sim('install',udid,os.environ['APP'])
     sim('launch','--terminate-running-process',udid,bundle,run_id);launched=True
     docs=pathlib.Path(sim('get_app_container',udid,bundle,'data').stdout.strip())/'Documents'
-    deadline=time.monotonic()+65; captured=False
+    deadline=time.monotonic()+65+soak; captured=False
     while time.monotonic()<deadline:
         ready=docs/'capture-ready'
         if not captured and ready.exists() and ready.read_text()==run_id:

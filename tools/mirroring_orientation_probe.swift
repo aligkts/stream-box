@@ -20,6 +20,8 @@ final class MirroringOrientationProbe: UIResponder, UIApplicationDelegate {
     private var connection: NWConnection?
     private var parser = MirrorParser()
     private var packets: [MirrorPacket] = []
+    private var metricsPackets = 0
+    private var lastMetricsAt: TimeInterval = 0
     private var received = 0
     private var networkFailure: String?
     private var rows: [[String: Any]] = []
@@ -90,9 +92,18 @@ final class MirroringOrientationProbe: UIResponder, UIApplicationDelegate {
                 do {
                     for packet in try self.parser.append(bytes ?? Data()) {
                         try self.require(packet.header.token == self.token, "packet authentication failed")
-                        self.received += 1
-                        try self.require(self.received <= 24 && self.packets.count < 4, "packet budget exceeded")
-                        self.packets.append(packet)
+                        // Periodic content-free sender metrics are ACKed but are not lifecycle or media packets.
+                        let metrics = packet.header.kind == .status && packet.header.message == "metrics"
+                        if metrics {
+                            try self.require(packet.payload.isEmpty && packet.header.footprintBytes > 0, "metrics packet carried content")
+                            self.metricsPackets += 1
+                            self.lastMetricsAt = ProcessInfo.processInfo.systemUptime
+                            try self.require(self.metricsPackets <= 64, "metrics budget exceeded")
+                        } else {
+                            self.received += 1
+                            try self.require(self.received <= 24 && self.packets.count < 4, "packet budget exceeded")
+                            self.packets.append(packet)
+                        }
                         let ack = try MirrorWire.encode(MirrorPacket(header: MirrorHeader(kind: .ack, token: self.token), payload: Data()))
                         connection.send(content: ack, completion: .contentProcessed { [weak self] error in
                             MainActor.assumeIsolated { if error != nil { self?.networkFailure = "ACK send failed" } }
@@ -119,12 +130,37 @@ final class MirroringOrientationProbe: UIResponder, UIApplicationDelegate {
         let packet = try await next(.status)
         try require(packet.header.message == message && packet.payload.isEmpty, "incorrect lifecycle status: \(message)")
     }
+    /// The sender is stop-and-wait: a callback that lands while its periodic metrics packet awaits
+    /// an ACK is dropped. Let any metrics exchange finish before invoking a one-shot callback.
+    private func settle() async throws {
+        while ProcessInfo.processInfo.systemUptime - lastMetricsAt < 0.1 { try await delay(0.02) }
+    }
+    /// Invokes a media callback; retried (same sample) only if a metrics exchange raced it.
+    private func media(_ kind: MirrorKind, _ callback: () throws -> Void) async throws -> MirrorPacket {
+        for _ in 0..<3 {
+            try await settle()
+            let metricsBefore = metricsPackets
+            try callback()
+            let deadline = ProcessInfo.processInfo.systemUptime + 0.6
+            while packets.isEmpty && ProcessInfo.processInfo.systemUptime < deadline { try await delay(0.02) }
+            if packets.isEmpty && metricsPackets != metricsBefore { continue }
+            break
+        }
+        return try await next(kind)
+    }
     private func silent(_ name: String, action: () throws -> Void) async throws {
         try require(packets.isEmpty, "unexpected pending packet before \(name)")
         let count = received
-        try action()
-        try await delay(0.4)
-        try require(received == count && packets.isEmpty, "\(name) emitted media")
+        // Repeat if a metrics exchange overlapped: silence must not come from a busy sender slot.
+        for attempt in 0..<3 {
+            try await settle()
+            let metricsBefore = metricsPackets
+            try action()
+            try await delay(0.4)
+            try require(received == count && packets.isEmpty, "\(name) emitted media")
+            if metricsPackets == metricsBefore { break }
+            try require(attempt < 2, "\(name) never observed without a metrics exchange")
+        }
         rows.append(["case": name, "passed": true])
     }
 
@@ -139,16 +175,16 @@ final class MirroringOrientationProbe: UIResponder, UIApplicationDelegate {
             let expected = [(1, [0, 1, 2, 3]), (3, [3, 2, 1, 0]), (6, [2, 0, 3, 1]), (8, [1, 3, 0, 2])]
             for (index, entry) in expected.enumerated() {
                 let pts = Int64(1_000_000 + index * 250_000)
-                handler.processSampleBuffer(try video(pts: pts, orientation: omit ? nil : entry.0), with: .video)
-                let packet = try await next(.video)
+                let sample = try video(pts: pts, orientation: omit ? nil : entry.0)
+                let packet = try await media(.video) { handler.processSampleBuffer(sample, with: .video) }
                 try checkVideo(packet, orientation: entry.0, corners: entry.1, pts: pts)
                 rows.append(["case": "EXIF\(entry.0)", "passed": true, "width": packet.header.width, "height": packet.header.height])
             }
             let audio = try pcm(pts: 2_125_000)
             try await silent("microphoneIgnored") { handler.processSampleBuffer(audio, with: .audioMic) }
-            handler.processSampleBuffer(audio, with: .audioApp)
-            try checkAudio(try await next(.audio), pts: 2_125_000)
+            try checkAudio(try await media(.audio) { handler.processSampleBuffer(audio, with: .audioApp) }, pts: 2_125_000)
             rows.append(["case": "appPCM", "passed": true])
+            try await settle()
             handler.broadcastPaused()
             try await status("pause")
             try await silent("pausedCallbacksIgnored") {
@@ -158,10 +194,10 @@ final class MirroringOrientationProbe: UIResponder, UIApplicationDelegate {
             handler.broadcastResumed()
             try await status("resume")
             // Rewind proves resume resets the video PTS throttle and audio history.
-            handler.processSampleBuffer(try video(pts: 125_000, orientation: 8), with: .video)
-            try checkVideo(try await next(.video), orientation: 8, corners: [1, 3, 0, 2], pts: 125_000)
-            handler.processSampleBuffer(try pcm(pts: 250_000), with: .audioApp)
-            try checkAudio(try await next(.audio), pts: 250_000)
+            let rewound = try video(pts: 125_000, orientation: 8)
+            try checkVideo(try await media(.video) { handler.processSampleBuffer(rewound, with: .video) }, orientation: 8, corners: [1, 3, 0, 2], pts: 125_000)
+            let rewoundAudio = try pcm(pts: 250_000)
+            try checkAudio(try await media(.audio) { handler.processSampleBuffer(rewoundAudio, with: .audioApp) }, pts: 250_000)
             rows.append(["case": "resumeVideoAndPCMWithRewoundPTS", "passed": true])
             handler.broadcastFinished()
             try await status("finished")

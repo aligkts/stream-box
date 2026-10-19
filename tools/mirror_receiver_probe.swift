@@ -51,6 +51,13 @@ struct MirrorReceiverProbe {
         rejects(packet(.audio, pts: 1_000_000, payload: Data(count: 8), frames: 1, channels: 2, rate: .nan), policy: policy)
         rejects(packet(.status, message: "unknown"), policy: policy)
         rejects(packet(.ack), policy: policy)
+        // Content-free sender metrics: accepted with a footprint, rejected when negative or with payload.
+        var metricsHeader = packet(.status, message: "metrics"); metricsHeader.header.footprintBytes = 20_000_000
+        if case .metrics = try policy.consume(metricsHeader, token: "test-token", now: 10) { checks += 1 }
+        else { fatalError("Metrics status was not accepted") }
+        var negativeFootprint = metricsHeader; negativeFootprint.header.footprintBytes = -1
+        rejects(negativeFootprint, policy: policy)
+        rejects(packet(.status, payload: Data([1]), message: "metrics"), policy: policy)
         _ = try policy.consume(packet(.audio, pts: 1_000_000, payload: Data(count: 3840), frames: 480, channels: 2, rate: 48000), token: "test-token", now: 10)
         rejects(packet(.audio, pts: 1_001_000, payload: Data(count: 3840), frames: 480, channels: 2, rate: 48000), policy: policy)
         // Host suspension: stale media is discarded with ACK semantics, then current samples recover.

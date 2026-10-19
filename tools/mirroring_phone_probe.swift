@@ -26,6 +26,12 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
     private var session: MirrorSession { MirrorSession.shared }
     private var demand = DlnaReceiverDemand()
     private var demandSubscription: AnyCancellable?
+    /// Optional sustained run (seconds) after the first media phase; 0 = off.
+    private let soakSeconds = max(0, Double(ProcessInfo.processInfo.environment["PROBE_SOAK_SECONDS"] ?? "") ?? 0)
+    private var soakMinuteFootprint: Int64?
+    private var soakMaxQueuedVideo = 0
+    private var soakMaxQueuedAudio = 0
+    private var expectedRows: Int { soakSeconds > 0 ? 26 : 25 }
     private var docs: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -66,9 +72,40 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
             if let audio = audioSample(seconds: now - origin) { handler?.processSampleBuffer(audio, with: .audioApp) }
             if elapsed > 3, receiver.videoFrames >= 3, receiver.audioPackets >= 2 {
                 rows.append(["case": "syntheticCaptureToPreview", "videoFrames": receiver.videoFrames, "audioPackets": receiver.audioPackets, "scope": "generated samples through real SampleHandler and loopback receiver"])
+                // Generated samples on the simulator: this is pipeline (capture→enqueue) latency only.
+                guard let m = receiver.metricsSummary, m.samples > 0, m.p95Millis < 150, m.peakFootprintBytes > 0 else {
+                    finish("pipeline latency not measured or too high: \(String(describing: receiver.metricsSummary))"); return
+                }
+                rows.append(["case": "pipelineLatencyMeasured", "passed": true, "samples": m.samples,
+                             "p50Millis": m.p50Millis, "p95Millis": m.p95Millis, "maxMillis": m.maxMillis,
+                             "peakFootprintBytes": m.peakFootprintBytes])
                 try? Data(runID.utf8).write(to: docs.appendingPathComponent("capture-ready"), options: .atomic)
-                transition("captureHold")
+                transition(soakSeconds > 0 ? "soak" : "captureHold")
             } else if elapsed > 15 { finish("synthetic samples did not reach renderer: \(receiver.status)") }
+        case "soak":
+            if now - lastSample >= 0.13 {
+                lastSample = now
+                if let video = videoSample(seconds: now - origin) { handler?.processSampleBuffer(video, with: .video) }
+            }
+            if let audio = audioSample(seconds: now - origin) { handler?.processSampleBuffer(audio, with: .audioApp) }
+            soakMaxQueuedVideo = max(soakMaxQueuedVideo, receiver.renderer.queuedVideoCount)
+            soakMaxQueuedAudio = max(soakMaxQueuedAudio, receiver.renderer.queuedAudioCount)
+            if soakMinuteFootprint == nil, elapsed >= 60 { soakMinuteFootprint = SampleHandler.currentFootprintBytes() }
+            if elapsed >= soakSeconds {
+                let end = SampleHandler.currentFootprintBytes()
+                let minute = soakMinuteFootprint ?? end
+                let growth = end - minute
+                guard minute > 0, growth < 5 * 1_048_576, soakMaxQueuedVideo <= 3, soakMaxQueuedAudio <= 12,
+                      receiver.status == "Receiving preview", let m = receiver.metricsSummary, m.samples > 0 else {
+                    finish("soak unstable: growth=\(growth) queues=V\(soakMaxQueuedVideo)/A\(soakMaxQueuedAudio) status=\(receiver.status)"); return
+                }
+                rows.append(["case": "soakFootprintStable", "passed": true, "seconds": soakSeconds,
+                             "footprintMinute1Bytes": minute, "footprintEndBytes": end, "growthBytes": growth,
+                             "maxQueuedVideo": soakMaxQueuedVideo, "maxQueuedAudio": soakMaxQueuedAudio,
+                             "p50Millis": m.p50Millis, "p95Millis": m.p95Millis, "maxMillis": m.maxMillis,
+                             "samples": m.samples, "peakFootprintBytes": m.peakFootprintBytes])
+                transition("captureHold")
+            }
         case "captureHold":
             if elapsed > 1.5 { handler?.broadcastPaused(); transition("pause") }
         case "pause":
@@ -341,7 +378,7 @@ final class MirrorPhoneProbe: UIResponder, UIApplicationDelegate {
     private func finish(_ failure: String? = nil) {
         timer?.invalidate(); timer = nil
         handler?.broadcastFinished(); receiver.stop()
-        var result: [String: Any] = ["runID": runID, "scope": "synthetic ReplayKit callback samples + real sender/TCP/decoder; not system broadcast, PiP or physical capture", "allPassed": failure == nil && rows.count == 24 && rows.allSatisfy { $0["passed"] as? Bool != false }, "results": rows, "states": states]
+        var result: [String: Any] = ["runID": runID, "scope": "synthetic ReplayKit callback samples + real sender/TCP/decoder; not system broadcast, PiP or physical capture", "allPassed": failure == nil && rows.count == expectedRows && rows.allSatisfy { $0["passed"] as? Bool != false }, "results": rows, "states": states]
         if let failure { result["failure"] = failure }
         if let data = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: docs.appendingPathComponent("results.json"), options: .atomic)

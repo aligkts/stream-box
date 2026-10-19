@@ -37,6 +37,12 @@ struct MirrorLabView: View {
                     Text("Dropped packets: \(receiver.droppedPackets)").font(.caption)
                     Text(receiver.diagnostics).font(.caption.monospacedDigit())
                     Text("Processing time is local; it does not measure screen-to-screen delay or audio sync.").font(.caption).foregroundColor(.secondary)
+                    if let m = receiver.metricsSummary {
+                        Text(String(format: "Capture→enqueue p50 %.1f · p95 %.1f · max %.1f ms (%d samples) · extension peak %.1f MB",
+                                    m.p50Millis, m.p95Millis, m.maxMillis, m.samples, Double(m.peakFootprintBytes) / 1_048_576))
+                            .font(.caption.monospacedDigit())
+                            .accessibilityIdentifier("mirrorMetrics")
+                    }
                     if receiver.running {
                         HStack {
                             SystemBroadcastButton().frame(width: 52, height: 52)

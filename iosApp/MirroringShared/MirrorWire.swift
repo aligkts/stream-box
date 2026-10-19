@@ -12,9 +12,14 @@ struct MirrorHeader: Codable {
     var channels: Int = 0
     var frames: Int = 0
     var message: String?
+    /// Sender `systemUptime` (µs) when ReplayKit delivered a video sample; 0 = unstamped/legacy.
+    var captureUptimeMicros: Int64 = 0
+    /// Sender `phys_footprint` in bytes, carried only by "metrics" status packets; 0 = absent.
+    var footprintBytes: Int64 = 0
 
     private enum CodingKeys: String, CodingKey {
         case kind, token, ptsMicros, width, height, sampleRate, channels, frames, message
+        case captureUptimeMicros, footprintBytes
     }
 
     init(from decoder: Decoder) throws {
@@ -28,6 +33,8 @@ struct MirrorHeader: Codable {
         channels = try c.decodeIfPresent(Int.self, forKey: .channels) ?? 0
         frames = try c.decodeIfPresent(Int.self, forKey: .frames) ?? 0
         message = try c.decodeIfPresent(String.self, forKey: .message)
+        captureUptimeMicros = try c.decodeIfPresent(Int64.self, forKey: .captureUptimeMicros) ?? 0
+        footprintBytes = try c.decodeIfPresent(Int64.self, forKey: .footprintBytes) ?? 0
     }
 
     init(kind: MirrorKind, token: String? = nil, ptsMicros: Int64 = 0,

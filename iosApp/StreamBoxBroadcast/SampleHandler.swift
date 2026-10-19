@@ -30,6 +30,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var lastVideoPTS: Int64?
     private var converter: AVAudioConverter?
     private var audioInputEnd: Double?
+    private var lastMetrics: TimeInterval?
+    private static let metricsInterval: TimeInterval = 5
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         lock.lock(); defer { lock.unlock() }
@@ -47,7 +49,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         active = true; token = endpoint.token; parser = MirrorParser()
         paused = false; finishing = false; pendingStatus = nil
-        lastVideoTime = nil; lastVideoPTS = nil; converter = nil
+        lastVideoTime = nil; lastVideoPTS = nil; converter = nil; lastMetrics = nil
         ready = false; outstanding = false; outstandingStatus = nil
         deadline = ProcessInfo.processInfo.systemUptime + 5
         // An explicit IPv4 loopback address prevents LAN/DNS transport.
@@ -75,10 +77,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
         clock.setEventHandler { [weak self] in
             guard let self else { return }
             self.lock.lock(); defer { self.lock.unlock() }
-            if self.active, let deadline = self.deadline,
-               ProcessInfo.processInfo.systemUptime >= deadline {
+            let now = ProcessInfo.processInfo.systemUptime
+            if self.active, let deadline = self.deadline, now >= deadline {
                 self.failLocked("The StreamBox mirroring preview stopped responding.")
+                return
             }
+            self.sendMetricsLocked(now: now)
         }
         timer = clock; clock.resume()
         c.start(queue: networkQueue)
@@ -111,6 +115,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
+        // Content-free timing: when ReplayKit handed us the sample, on the device-wide uptime clock.
+        let captureMicros = Int64(ProcessInfo.processInfo.systemUptime * 1_000_000)
         guard sampleBufferType != .audioMic, lock.try() else { return }
         defer { lock.unlock() }
         guard active, ready, !paused, !finishing, !outstanding, pendingStatus == nil,
@@ -121,7 +127,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 let now = ProcessInfo.processInfo.systemUptime
                 guard lastVideoTime.map({ now - $0 >= 0.125 }) ?? true,
                       lastVideoPTS.map({ pts >= $0 && pts - $0 >= 125_000 }) ?? true,
-                      let packet = videoPacket(sampleBuffer, pts: pts) else { return }
+                      var packet = videoPacket(sampleBuffer, pts: pts) else { return }
+                packet.header.captureUptimeMicros = captureMicros
                 lastVideoTime = now; lastVideoPTS = pts
                 sendLocked(packet)
             case .audioApp:
@@ -213,7 +220,31 @@ final class SampleHandler: RPBroadcastSampleHandler {
             payload: Data(bytes: audio, count: byteCount))
     }
 
+    /// This process's `phys_footprint` (the figure the ~50 MB extension limit applies to); 0 if unknown.
+    static func currentFootprintBytes() -> Int64 {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return 0 }
+        return Int64(clamping: info.phys_footprint)
+    }
+
     // These helpers require lock. Network callbacks never capture a media sample.
+    /// Every 5 s, a numbers-only status packet with the extension footprint. Never delays a
+    /// lifecycle status: it only goes out when nothing is outstanding or pending.
+    private func sendMetricsLocked(now: TimeInterval) {
+        guard active, ready, !outstanding, !finishing, pendingStatus == nil,
+              lastMetrics.map({ now - $0 >= Self.metricsInterval }) ?? true else { return }
+        lastMetrics = now
+        var header = MirrorHeader(kind: .status, token: token, message: "metrics")
+        header.footprintBytes = Self.currentFootprintBytes()
+        sendLocked(MirrorPacket(header: header, payload: Data()))
+    }
+
     private func flushStatusLocked() {
         guard active, ready, !outstanding, let message = pendingStatus else { return }
         pendingStatus = nil

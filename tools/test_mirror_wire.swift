@@ -73,6 +73,14 @@ import Foundation
             _ = try MirrorWire.encode(MirrorPacket(header: MirrorHeader(kind: .status,
                 message: String(repeating: "😀", count: 1100)), payload: Data()))
         }
+        // legacyHeaderDecodesWithoutCaptureTime
+        let legacy = try JSONDecoder().decode(MirrorHeader.self, from: Data("{\"kind\":\"video\",\"ptsMicros\":5}".utf8))
+        check(legacy.ptsMicros == 5 && legacy.captureUptimeMicros == 0 && legacy.footprintBytes == 0, "legacy header decodes without capture time")
+        var stamped = MirrorHeader(kind: .video, ptsMicros: 7)
+        stamped.captureUptimeMicros = 123; stamped.footprintBytes = 456
+        var stampedParser = MirrorParser()
+        let stampedOut = try stampedParser.append(MirrorWire.encode(MirrorPacket(header: stamped, payload: Data())))
+        check(stampedOut.first?.header.captureUptimeMicros == 123 && stampedOut.first?.header.footprintBytes == 456, "capture time round trip")
         let endpoint = MirrorEndpoint(port: 4321, token: "secret", createdAt: Date(timeIntervalSince1970: 100))
         let decoded = try JSONDecoder().decode(MirrorEndpoint.self, from: JSONEncoder().encode(endpoint))
         check(decoded.port == endpoint.port && decoded.createdAt == endpoint.createdAt, "endpoint round trip")

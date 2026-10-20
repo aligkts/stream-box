@@ -294,3 +294,25 @@ For this plan:
   - the car window;
   - the real car.
 - [ ] **Step 7: Commit:** `docs+tools: fake Xtream panel, P2.3 verification record (P2.3)`.
+
+## Execution record (2026-10-20)
+
+All 6 tasks plus one final fix wave (f9b3474..25fea58). Final review: with fixes; re-review: approved. 625 shared tests pass; Android, iOS Debug/Release (Xcode 26.5), packaging and Release inspection green. Verified against the repo fake Xtream panel on the iOS simulator and Android emulator (see ROADMAP P2.3 record).
+
+Rulings:
+- Ruling: plan-mandated empty-list behaviour amended — an object reply with user_info.auth==0 throws XtreamVodAuthException (T4 maps it to ACCOUNT_REJECTED) — reason: a wrong password must not look like an empty library — cost if wrong: one exception type T4 must map.
+- Ruling: Important #2 (domain literals) moves into Task 5 — the UI maps stable ids (vod/series, SEASON seasonNumber) to strings.xml; car Swift keeps literals — reason: Task 5 owns the UI and strings — cost if wrong: P3.6 must map them later.
+- Ruling: XtreamUrlBuilder.encode UTF-8 bug (pre-existing, reviewer said defer) pulled into the final wave — Turkish characters in Xtream credentials would break every URL for this owner's users — cost if wrong: a small, tested change to a shared helper.
+- Ruling: stop playback when deleting a playing Xtream source (reviewer said defer) pulled into the wave — one line plus test, mirrors P2.2 media-server rule — cost if wrong: none.
+
+Deferred minors (not fixed, low user impact):
+- Task 2: minor (deferred): asLooseString stringifies object ids; encode not UTF-8 correct for non-ASCII (pre-existing)
+- Task 2: minor (deferred): auth "0.0" not treated as 0; auth=0 tested on 2 of 5 endpoints (shared fetch); Android build not re-run after 985cadc (covered by T3 gate)
+- Task 3: minor (deferred): MAX(updated_at) full scan per save; positions() raw (T4 applies resumeFrom)
+- Task 3: minor (deferred): no test for stop-time null duration fallback; very short movie with no player duration before stop keeps 0
+- Task 4: minor (deferred): extension in id drops resume on container change (prefix fallback possible); get_series_info under the single mutex serializes; shared page cache MAX_LISTS=4 keyed by parent id; seriesName from parent; xtreamAccount() placement
+- Task 4: minor (deferred): no LRU-bound test
+- Task 5: minor (deferred): "server" naming leftovers in Swift; Channels→Library navigation not tested
+- Final review: duration-0 movie when the player never reports a duration; Debug Mirror lab button overlaps Movies & Series; Playlist toString prints xtreamPassword (pre-existing); late queue can open the player after leaving the Library screen.
+
+Owner checks still open: real Xtream panels and their JSON variants, large catalogs, a real MKV, live playback, car window Library tab with Xtream, iOS player back/Next taps during playback, physical devices.

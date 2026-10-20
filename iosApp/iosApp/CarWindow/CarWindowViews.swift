@@ -33,7 +33,7 @@ struct CarRootView: View {
                 VStack(spacing: 6) {
                     CarTabBar(tabs: model.visibleTabs, selection: $model.tab)
                     switch model.tab {
-                    case .channels: CarChannelsView(model: model)
+                    case .channels: CarChannelsView(model: model, gate: gate)
                     case .favorites: CarGrid(channels: model.favorites, empty: "Channels you favorite appear here") {
                         model.play($0, in: model.favorites, source: "favorites")
                     }
@@ -339,9 +339,33 @@ private struct CarLibraryRow: View {
 
 private struct CarChannelsView: View {
     @ObservedObject var model: CarWindowModel
+    @ObservedObject var gate: CarGate
 
     var body: some View {
+        if model.searchVisible {
+            CarSearchView(model: model, gate: gate)
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         VStack(spacing: 6) {
+            Button { model.searchVisible = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundColor(CarStyle.teal)
+                    Text(model.searchQuery.isEmpty ? "Search" : model.searchQuery)
+                        .font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(CarStyle.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Search")
             if model.playlists.count > 1 {
                 CarChips(titles: model.playlists.map(\.name),
                          selected: model.playlists.firstIndex { $0.id == model.selectedPlaylistId } ?? 0) {
@@ -356,6 +380,154 @@ private struct CarChannelsView: View {
                     empty: model.playlists.isEmpty ? "Add a playlist on your iPhone" : "No channels") {
                 model.play($0, in: model.channels, source: "channels")
             }
+        }
+    }
+}
+
+/// Search on the Channels tab: the query, large result rows (at most 50 channels) and the letter grid.
+/// The grid draws, and so takes taps, only while the park gate is open; a closing gate removes it in the same
+/// tick and keeps the query. Results stay readable, like the lists on other tabs.
+private struct CarSearchView: View {
+    @ObservedObject var model: CarWindowModel
+    @ObservedObject var gate: CarGate
+    /// Hides the grid so the results get the whole height; the query stays.
+    @State private var keysHidden = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            header
+            results
+            if gate.videoAllowed {
+                if !keysHidden {
+                    CarSearchGrid { model.press($0) }
+                }
+            } else {
+                Text("Search is available when parked")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(.gray)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(CarStyle.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+        }
+        .padding(.bottom, 4)
+    }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Button { model.searchVisible = false } label: {
+                Image(systemName: "chevron.left").font(.system(size: 20, weight: .semibold))
+                    .frame(width: 56, height: 56)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Back")
+            Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundColor(CarStyle.teal)
+            Text(model.searchQuery.isEmpty ? "Channels and videos" : model.searchQuery)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundColor(model.searchQuery.isEmpty ? .gray : .white)
+                .lineLimit(1)
+                .truncationMode(.head)
+            Spacer(minLength: 0)
+            if gate.videoAllowed {
+                Button(keysHidden ? "Show keys" : "Hide keys") { keysHidden.toggle() }
+                    .font(.system(size: 14, weight: .semibold))
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
+            }
+        }
+        .frame(minHeight: 56)
+        .background(CarStyle.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var results: some View {
+        if model.searchChannels.isEmpty && model.searchVideos.isEmpty {
+            Spacer(minLength: 0)
+            Text(hint).font(.system(size: 15)).foregroundColor(.gray).multilineTextAlignment(.center)
+            Spacer(minLength: 0)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    ForEach(Array(model.searchChannels.prefix(50)), id: \.id) { channel in
+                        CarLibraryRow(icon: "tv", title: channel.name, detail: playlistName(of: channel),
+                                      progress: nil, opens: false) {
+                            model.playSearchResult(channel)
+                        }
+                    }
+                    ForEach(model.searchVideos, id: \.id) { video in
+                        CarLibraryRow(
+                            icon: "film",
+                            title: video.title,
+                            detail: "My videos",
+                            progress: video.durationMillis > 0 && video.positionMillis > 0
+                                ? min(1, Double(video.positionMillis) / Double(video.durationMillis)) : nil,
+                            opens: false
+                        ) {
+                            model.play(video)
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    private var hint: String {
+        if model.searchQuery.isEmpty { return "Type a channel or video name" }
+        if model.searchPending { return "Searching…" }
+        // The grid types only A–Z, 0–9 and single spaces, so a word of two characters is searchable.
+        if !model.searchQuery.split(separator: " ").contains(where: { $0.count >= 2 }) { return "Type at least 2 letters" }
+        return "No matches"
+    }
+
+    /// The playlist name, only when there is more than one playlist to tell apart.
+    private func playlistName(of channel: Channel) -> String? {
+        guard model.playlists.count > 1 else { return nil }
+        return model.playlists.first { $0.id == channel.playlistId }?.name
+    }
+}
+
+/// The car letter grid from the shared layout: A–Z, 0–9, Space, ⌫ and Clear, each key at least 56 pt high.
+/// Callers draw it only inside `if gate.videoAllowed`.
+private struct CarSearchGrid: View {
+    let onKey: (String) -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ForEach(Array(CarSearchKeys.shared.rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 4) {
+                    ForEach(row, id: \.self) { key in
+                        Button { onKey(key) } label: {
+                            label(for: key)
+                                .font(.system(size: 20, weight: .semibold))
+                                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
+                                .background(CarStyle.surface)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Self.spoken(key))
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func label(for key: String) -> some View {
+        switch key {
+        case "⌫": Image(systemName: "delete.left")
+        case "␣": Text("Space")
+        default: Text(key)
+        }
+    }
+
+    private static func spoken(_ key: String) -> String {
+        switch key {
+        case "⌫": return "Delete"
+        case "␣": return "Space"
+        default: return key
         }
     }
 }

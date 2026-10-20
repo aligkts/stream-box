@@ -7,6 +7,7 @@ import com.alicious.streambox.di.initKoin
 import com.alicious.streambox.domain.playlist.ChannelHealthMonitor
 import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
+import com.alicious.streambox.domain.search.SearchCatalog
 import com.alicious.streambox.platform.KeychainSecretStore
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.IosStreamPlayer
@@ -73,6 +74,17 @@ object CarPlayBridge {
             sources = koin.get(),
             session = koin.get(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+        )
+    }
+
+    /** Car window search (channel names and own videos); the grid that feeds it types only while parked. */
+    val search: CarSearch by lazy {
+        ensureStarted()
+        val koin = KoinPlatform.getKoin()
+        CarSearch(
+            catalog = koin.get<SearchCatalog>(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            analytics = koin.get(),
         )
     }
 

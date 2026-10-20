@@ -188,20 +188,20 @@ For this plan:
   - `CarWindowModel`: `@Published var searchQuery`, `searchChannels`, `searchVideos`, `searchVisible`; `func press(_ key: String)`.
   - Views: the search view, with the grid only inside `if gate.videoAllowed` and otherwise the text "Search is available when parked".
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `CarSearchTest`:
     - `applyKeyAppendsDeletesClears`.
     - `capsAt40`.
     - `gridHasLettersAndDigits`.
     - `searchUsesLimit50AndDebounces`.
     - `cancelStopsCallback`.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.**
   - The grid never renders outside `if gate.videoAllowed`.
   - On a gate change mid-typing, the grid disappears and the query stays.
   - Playing a result uses `play(_:in:source: "search")` and `play(_ video:)`.
-- [ ] **Step 4: Run the shared suite and the iOS Debug build.** Expected: PASS.
-- [ ] **Step 5: Commit:** `feat(car): parked-only letter-grid search in the car window (P2.4)`.
+- [x] **Step 4: Run the shared suite and the iOS Debug build.** Expected: PASS.
+- [x] **Step 5: Commit:** `feat(car): parked-only letter-grid search in the car window (P2.4)`.
 
 ### Task 4: Template UI search (conditional) and verification and docs
 

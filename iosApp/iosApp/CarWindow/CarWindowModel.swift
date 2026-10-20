@@ -33,6 +33,13 @@ final class CarWindowModel: ObservableObject {
     /// A fixed English text from the shared library; never a URL, token or exception.
     @Published private(set) var libraryError: String?
     @Published private(set) var libraryLoading = false
+    /// The search view on the Channels tab. The query lives only here: never saved, logged or sent anywhere.
+    @Published var searchVisible = false
+    @Published private(set) var searchQuery = ""
+    @Published private(set) var searchChannels: [Channel] = []
+    @Published private(set) var searchVideos: [LocalVideo] = []
+    /// A search is waiting for its answer, so an empty list is not yet "no matches".
+    @Published private(set) var searchPending = false
 
     /// Tabs shown in the tab bar: Library only while a media server or Xtream source exists.
     var visibleTabs: [Tab] { Tab.allCases.filter { $0 != .library || !librarySources.isEmpty } }
@@ -49,6 +56,7 @@ final class CarWindowModel: ObservableObject {
     private var channelSubscription: Cancellable?
     private var castObserver: UUID?
     private var librarySubscription: Cancellable?
+    private var searchSubscription: Cancellable?
     /// The items of each level above the current one, shown again at once on back while it reloads.
     private var libraryStack: [[MediaNode]] = []
     /// Playback state of the previous snapshot; nil until the first one after `start()`.
@@ -89,8 +97,11 @@ final class CarWindowModel: ObservableObject {
     }
 
     func stop() {
-        (subscriptions + [categorySubscription, channelSubscription, librarySubscription].compactMap { $0 }).forEach { $0.cancel() }
+        (subscriptions + [categorySubscription, channelSubscription, librarySubscription, searchSubscription].compactMap { $0 })
+            .forEach { $0.cancel() }
         subscriptions = []
+        searchSubscription = nil
+        searchPending = false
         categorySubscription = nil
         channelSubscription = nil
         librarySubscription = nil
@@ -114,6 +125,26 @@ final class CarWindowModel: ObservableObject {
     func play(_ video: LocalVideo) {
         CarPlayBridge.shared.playLocalVideoFromCar(videoId: video.id)
         playerVisible = true
+    }
+
+    /// One key of the car search grid. The grid draws (and so takes taps) only while the park gate is open.
+    func press(_ key: String) {
+        let next = CarSearchKt.applyKey(query: searchQuery, key: key)
+        guard next != searchQuery else { return }
+        searchQuery = next
+        searchSubscription?.cancel()
+        searchPending = true
+        searchSubscription = CarPlayBridge.shared.search.search(query: next) { [weak self] channels, videos in
+            guard let self else { return }
+            self.searchChannels = Array(channels.prefix(50))
+            self.searchVideos = videos
+            self.searchPending = false
+        }
+    }
+
+    /// A search result: its queue is the shown channel results from the same playlist, in result order.
+    func playSearchResult(_ channel: Channel) {
+        play(channel, in: searchChannels.filter { $0.playlistId == channel.playlistId }, source: "search")
     }
 
     /// Opens one source from the source list.

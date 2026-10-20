@@ -156,8 +156,10 @@ final class CarWindowModel: ObservableObject {
     /// Plays a server item through the same player as the user's own videos; its picture stays behind the gate.
     func play(_ node: MediaNode) {
         guard node.playable, let serverId = libraryServerId else { return }
-        CarPlayBridge.shared.library.play(playlistId: serverId, items: libraryItems, node: node)
-        playerVisible = true
+        // The player opens only when the item plays or the playing item is adopted.
+        if CarPlayBridge.shared.library.play(playlistId: serverId, items: libraryItems, node: node) {
+            playerVisible = true
+        }
     }
 
     /// The car's "Screen mirroring" entry: takes the car for mirroring (stopping any playback)
@@ -206,7 +208,7 @@ final class CarWindowModel: ObservableObject {
         librarySubscription = CarPlayBridge.shared.library.load(playlistId: serverId, parent: libraryPath.last) { [weak self] result in
             guard let self else { return }
             self.libraryLoading = false
-            if let error = result.error, !kept.isEmpty, error != "Sign in again on your phone." {
+            if let error = result.error, !kept.isEmpty, error != CarLibrary.companion.SIGN_IN_AGAIN {
                 // A failed quiet reload keeps the list that is already shown.
                 return
             }

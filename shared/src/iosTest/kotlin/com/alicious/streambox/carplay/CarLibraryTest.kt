@@ -207,4 +207,34 @@ class CarLibraryTest {
         advanceUntilIdle()
         assertTrue(results.isEmpty())
     }
+
+    @Test fun playReportsWhetherItPlaysOrAdopts() = runTest(testDispatcher) {
+        val f = fixture()
+        val items = loadNow(f.library, node("s1", MediaNodeKind.SEASON)).items
+        val e2 = items.first { it.id == "e2" }
+
+        assertFalse(f.library.play("srv", items, items.first { it.id == "extras" })) // a folder does not play
+        assertFalse(f.library.play("srv", emptyList(), e2)) // not in the list it was tapped from
+        advanceUntilIdle()
+        assertNull(f.session.external.value)
+
+        assertTrue(f.library.play("srv", items, e2))
+        advanceUntilIdle()
+        assertEquals("e2", f.session.external.value?.serverItemId)
+        val calls = players.last().mediaCalls.size
+        assertTrue(f.library.play("srv", items, e2)) // adopts the playing item
+        advanceUntilIdle()
+        assertEquals(calls, players.last().mediaCalls.size)
+    }
+
+    @Test fun playUsesTheCurrentTokenNotACachedOne() = runTest(testDispatcher) {
+        val f = fixture()
+        val items = loadNow(f.library, node("s1", MediaNodeKind.SEASON)).items
+        secrets.set(mediaServerTokenKey("srv"), "tok2") // signed in again on the phone after the list loaded
+
+        assertTrue(f.library.play("srv", items, items.first { it.id == "e2" }))
+        advanceUntilIdle()
+        val connection = MediaServerConnection(MediaServerKind.JELLYFIN, "http://127.0.0.1:8096", "u1", "tok2", "dev1")
+        assertEquals(MediaServerUrls.direct(connection, "e2"), players.last().mediaCalls.last().first)
+    }
 }

@@ -7,6 +7,7 @@ import com.alicious.streambox.domain.mediaserver.MediaNode
 import com.alicious.streambox.domain.mediaserver.MediaNodeKind
 import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
 import com.alicious.streambox.domain.mediaserver.MediaServerConnection
+import com.alicious.streambox.domain.mediaserver.orderForPlayback
 import com.alicious.streambox.domain.mediaserver.playbackOrder
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.PlaybackSurface
@@ -36,9 +37,10 @@ class CarLibrary(
     private val scope: CoroutineScope,
     private val newPlaySessionId: () -> String = ::randomId,
 ) {
-    /** The last connection per server, so a tap plays at once. Touched only on [scope]'s dispatcher. */
-    private val connections = mutableMapOf<String, MediaServerConnection>()
-    /** The last root list per server. Its playable items are Continue watching, which play on their own. */
+    /**
+     * The last root list per server. Its playable items are Continue watching, which play on their own.
+     * Touched only on [scope]'s dispatcher.
+     */
     private val roots = mutableMapOf<String, List<MediaNode>>()
 
     /** [parent] null is the root: Continue watching first, then the libraries. */
@@ -47,10 +49,8 @@ class CarLibrary(
             val result = try {
                 val c = accounts.connection(playlistId)
                 if (c == null) {
-                    connections.remove(playlistId)
                     CarLibraryResult(emptyList(), SIGN_IN_AGAIN)
                 } else {
-                    connections[playlistId] = c
                     val items = if (parent == null) root(c).also { roots[playlistId] = it } else children(c, parent)
                     CarLibraryResult(items, null)
                 }
@@ -67,21 +67,20 @@ class CarLibrary(
 
     /**
      * Plays [node] with the playable items of [items] as its queue, in (season, episode, name) order, like the
-     * phone. A Continue watching item plays on its own; the item that is already playing is adopted.
+     * phone. A Continue watching item plays on its own; the item that is already playing is adopted. The
+     * connection is read fresh for every tap, so a token replaced by signing in again is used at once.
+     * True when it plays or adopts (the car then shows its player); false when [node] cannot play from [items].
      */
-    fun play(playlistId: String, items: List<MediaNode>, node: MediaNode) {
-        if (!node.playable || session.isPlayingServerItem(node.id)) return
+    fun play(playlistId: String, items: List<MediaNode>, node: MediaNode): Boolean {
+        if (!node.playable) return false
+        if (session.isPlayingServerItem(node.id)) return true
         val source = if (items == roots[playlistId]) listOf(node) else items
-        val cached = connections[playlistId]
-        if (cached != null) {
-            start(playlistId, cached, source, node)
-            return
-        }
+        if (orderForPlayback(source).none { it.id == node.id }) return false
         scope.launch {
             val c = accounts.connection(playlistId) ?: return@launch
-            connections[playlistId] = c
             start(playlistId, c, source, node)
         }
+        return true
     }
 
     private fun start(playlistId: String, c: MediaServerConnection, source: List<MediaNode>, node: MediaNode) {

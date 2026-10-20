@@ -252,6 +252,7 @@ private struct CarLibraryView: View {
             Button("Retry") { model.retryLibrary() }
                 .font(.system(size: 15, weight: .semibold))
                 .padding(.horizontal, 20).padding(.vertical, 8)
+                .frame(minHeight: 56)
                 .background(CarStyle.teal).foregroundColor(.black).clipShape(Capsule())
                 .buttonStyle(.plain)
                 .padding(.top, 8)

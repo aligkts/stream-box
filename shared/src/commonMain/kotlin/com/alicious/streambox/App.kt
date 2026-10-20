@@ -38,6 +38,7 @@ import com.alicious.streambox.presentation.screens.onboarding.OnboardingScreen
 import com.alicious.streambox.presentation.screens.paywall.PaywallScreen
 import com.alicious.streambox.presentation.screens.player.PlayerScreen
 import com.alicious.streambox.presentation.screens.privacy.PrivacyScreen
+import com.alicious.streambox.presentation.screens.search.SearchScreen
 import com.alicious.streambox.presentation.screens.settings.SettingsScreen
 import com.alicious.streambox.presentation.theme.StreamBoxColors
 import com.alicious.streambox.presentation.theme.StreamBoxTheme
@@ -70,6 +71,9 @@ data class AddSourceDestination(val tab: String = "m3u")
 
 @Serializable
 data object VideosDestination
+
+@Serializable
+data object SearchDestination
 
 @Serializable
 data class ChannelsDestination(val playlistId: String)
@@ -160,6 +164,7 @@ fun App() {
                                 } else {
                                     null
                                 },
+                                onOpenSearch = { navController.navigate(SearchDestination) },
                             )
                             MainTab.Favorites -> FavoritesScreen(
                                 onPlayChannel = { id ->
@@ -272,6 +277,16 @@ fun App() {
                     onBack = { navController.popBackStack() },
                     onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
                     onOpenChannel = { id -> navController.navigate(PlayerDestination(id)) },
+                    onOpenServerItem = { navController.navigate(PlayerDestination(resumeSession = true)) },
+                )
+            }
+            composable<SearchDestination> {
+                SearchScreen(
+                    onBack = { navController.popBackStack() },
+                    // The search screen already started the channel with its own queue; the player must not restart it.
+                    onPlayChannel = { id -> navController.navigate(PlayerDestination(id, resumeSession = true)) },
+                    onOpenChannel = { id -> navController.navigate(PlayerDestination(id)) },
+                    onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
                     onOpenServerItem = { navController.navigate(PlayerDestination(resumeSession = true)) },
                 )
             }

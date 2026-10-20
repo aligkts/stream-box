@@ -212,4 +212,10 @@
     <string name="videos_playing">Playing</string>
     <string name="videos_delete_body">Delete “%1$s” from StreamBox? The original in Files or Photos is not touched.</string>
     <string name="scan_qr">Scan QR code</string>
+    <string name="search_title">Search</string>
+    <string name="search_hint">Channels and your videos</string>
+    <string name="search_channels">Channels</string>
+    <string name="search_videos">My videos</string>
+    <string name="search_empty">No matches</string>
+    <string name="search_too_short">Type at least 2 letters</string>
 </resources>

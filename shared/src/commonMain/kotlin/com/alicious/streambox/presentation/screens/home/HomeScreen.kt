@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -50,6 +51,7 @@ import com.alicious.streambox.resources.delete_playlist_body
 import com.alicious.streambox.resources.delete_playlist_title
 import com.alicious.streambox.resources.media_library
 import com.alicious.streambox.resources.my_playlists
+import com.alicious.streambox.resources.search_title
 import com.alicious.streambox.resources.videos_entry_body
 import com.alicious.streambox.resources.videos_title
 import com.alicious.streambox.resources.no_playlists_body
@@ -65,6 +67,8 @@ fun HomeScreen(
     onOpenLibrary: (playlistId: String) -> Unit,
     /** Null hides the My videos entry (platforms without local videos). */
     onOpenVideos: (() -> Unit)? = null,
+    /** Null hides the search icon in the top bar. */
+    onOpenSearch: (() -> Unit)? = null,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -111,7 +115,17 @@ fun HomeScreen(
                     text = stringResource(Res.string.app_name),
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = StreamBoxColors.Text,
+                    modifier = Modifier.weight(1f),
                 )
+                onOpenSearch?.let { open ->
+                    IconButton(onClick = open) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = stringResource(Res.string.search_title),
+                            tint = StreamBoxColors.Text,
+                        )
+                    }
+                }
             }
 
             onOpenVideos?.let { open -> VideosEntryRow(onClick = open) }

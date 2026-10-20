@@ -49,6 +49,7 @@ import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.domain.repository.XtreamResumeRepository
 import com.alicious.streambox.domain.search.ChannelSearchBackfill
 import com.alicious.streambox.domain.search.SearchCatalog
+import com.alicious.streambox.presentation.screens.search.SearchViewModel
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
 import com.alicious.streambox.platform.SecretStore
 import com.alicious.streambox.player.PlaybackSession
@@ -204,6 +205,7 @@ fun appModule(
     viewModelOf(::CastViewModel)
     // Explicit: viewModelOf would try to resolve the deleteFile function parameter from Koin and crash.
     viewModel { VideosViewModel(repository = get(), session = get()) }
+    viewModel { SearchViewModel(catalog = get(), session = get(), analytics = get()) }
     viewModel { parameters ->
         val initialTab = runCatching { parameters.get<AddSourceTab>() }
             .getOrDefault(AddSourceTab.M3U)

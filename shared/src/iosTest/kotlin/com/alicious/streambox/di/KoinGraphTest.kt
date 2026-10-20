@@ -17,6 +17,7 @@ import com.alicious.streambox.presentation.screens.library.MediaLibraryViewModel
 import com.alicious.streambox.presentation.screens.main.MainViewModel
 import com.alicious.streambox.presentation.screens.paywall.PaywallViewModel
 import com.alicious.streambox.presentation.screens.player.PlayerViewModel
+import com.alicious.streambox.presentation.screens.search.SearchViewModel
 import com.alicious.streambox.presentation.screens.settings.SettingsViewModel
 import com.alicious.streambox.presentation.screens.videos.VideosViewModel
 import io.ktor.client.HttpClient
@@ -59,6 +60,7 @@ class KoinGraphTest {
         HomeViewModel::class, MainViewModel::class, FavoritesViewModel::class, PaywallViewModel::class,
         SettingsViewModel::class, NowPlayingBarViewModel::class, CastViewModel::class, VideosViewModel::class,
         AddSourceViewModel::class, ChannelsViewModel::class, PlayerViewModel::class, MediaLibraryViewModel::class,
+        SearchViewModel::class,
     )
 
     @Test fun everyDefinitionResolves() {

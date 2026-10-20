@@ -19,6 +19,8 @@ object AnalyticsEvents {
     const val CHANNEL_PLAY_FAILED = "channel_play_failed"
     const val FAVORITE_TOGGLED = "favorite_toggled"
     const val SEARCH_USED = "search_used"
+    /** Params: [PARAM_SURFACE] and [PARAM_RESULT_COUNT] (a [countBucket]). Never the query. */
+    const val SEARCH_PERFORMED = "search_performed"
     const val PRIVACY_OPENED = "privacy_opened"
     const val PAYWALL_SHOWN = "paywall_shown"
     const val PURCHASE_STARTED = "purchase_started"
@@ -41,6 +43,14 @@ object AnalyticsEvents {
     const val PARAM_SURFACE = "surface"
     const val PARAM_SOURCE = "source"
     const val PARAM_VIDEO_SUPPORTED = "video_supported"
+    const val PARAM_RESULT_COUNT = "result_count"
+
+    /** A coarse result count, so analytics never learns how specific a search was. */
+    fun countBucket(count: Int): String = when {
+        count <= 0 -> "0"
+        count <= 10 -> "1-10"
+        else -> ">10"
+    }
 }
 
 class LoggingAnalytics : Analytics {

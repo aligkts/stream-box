@@ -156,6 +156,38 @@ class XtreamLibrarySourceTest {
         assertEquals(1, requests.count { it == "get_series_info" })
     }
 
+    @Test fun seriesOpenRefetchesAndSeasonsUseIt() = runTest {
+        val s = source()
+        val show = node("series:42", MediaNodeKind.SERIES, "Show")
+        val seasons = s.children(show, 0).items
+        s.children(seasons[0], 0)
+        s.children(seasons[1], 0)
+        assertEquals(1, requests.count { it == "get_series_info" })
+        // Opening (or refreshing) the series asks the panel again; its seasons then read that copy.
+        val again = s.children(show, 0).items
+        s.children(again[0], 0)
+        assertEquals(2, requests.count { it == "get_series_info" })
+    }
+
+    @Test fun emptySeriesInfoIsNotCached() = runTest {
+        val s = source()
+        val show = node("series:42", MediaNodeKind.SERIES, "Show")
+        bodyOverride = "{}"
+        assertEquals(emptyList(), s.children(show, 0).items)
+        // A season opened from an older list must not be stuck on the empty reply.
+        bodyOverride = null
+        val episodes = s.children(node("season:42:1", MediaNodeKind.SEASON).copy(seriesName = "Show"), 0).items
+        assertEquals(listOf("ep:501.mp4", "ep:502.mp4"), episodes.map { it.id })
+        assertEquals(2, requests.count { it == "get_series_info" })
+    }
+
+    @Test fun failedPositionsReadStillListsItems() = runTest {
+        resume.failPositions = true
+        val movies = source().path("vod", "vodcat:3")
+        assertEquals(listOf("vod:11.mkv", "vod:12.mp4"), movies.map { it.id })
+        assertTrue(movies.all { it.positionMillis == 0L })
+    }
+
     @Test fun pagesLargeCategory() = runTest {
         val s = source()
         val big = s.path("vod").first { it.id == "vodcat:big" }
@@ -342,6 +374,7 @@ class XtreamLibrarySourceTest {
     /** title, position, duration per item id; newest last-inserted first like the real table. */
     private class FakeResume : XtreamResumeRepository {
         val rows = linkedMapOf<String, Triple<String, Long, Long>>()
+        var failPositions = false
 
         override suspend fun save(playlistId: String, itemId: String, title: String, positionMillis: Long, durationMillis: Long) {
             val stored = rows[itemId]?.third ?: 0L
@@ -349,7 +382,7 @@ class XtreamLibrarySourceTest {
         }
 
         override suspend fun positions(playlistId: String): Map<String, Pair<Long, Long>> =
-            if (playlistId == "pl") rows.mapValues { (_, v) -> v.second to v.third } else emptyMap()
+            if (failPositions) throw IllegalStateException("db closed") else if (playlistId == "pl") rows.mapValues { (_, v) -> v.second to v.third } else emptyMap()
 
         override suspend fun continueWatching(playlistId: String, limit: Int): List<XtreamResumeRow> =
             if (playlistId != "pl") emptyList() else rows.entries

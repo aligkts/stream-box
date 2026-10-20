@@ -82,7 +82,8 @@ class XtreamLibrarySource(
 ) : LibrarySource {
 
     private val lock = Mutex()
-    private val seriesInfo = mutableMapOf<String, XtreamSeriesInfo>()
+    /** Series info by series id, most recently used last. Bounded and refreshed on each series open. */
+    private val seriesInfo = LinkedHashMap<String, XtreamSeriesInfo>()
 
     /** The last few whole lists by parent id, for pages after the first. Bounded: panels list thousands. */
     private val lists = LinkedHashMap<String, List<MediaNode>>()
@@ -112,7 +113,7 @@ class XtreamLibrarySource(
 
     override suspend fun children(parent: MediaNode, startIndex: Int): MediaPage {
         val start = startIndex.coerceAtLeast(0)
-        val all = (if (start > 0) lock.withLock { lists[parent.id] } else null) ?: load(parent).also { remember(parent.id, it) }
+        val all = (if (start > 0) lock.withLock { lists[parent.id] } else null) ?: load(parent, refresh = start == 0).also { remember(parent.id, it) }
         val page = all.drop(start).take(PAGE_SIZE)
         return MediaPage(withPositions(page), all.size)
     }
@@ -149,8 +150,11 @@ class XtreamLibrarySource(
 
     override fun toString(): String = "XtreamLibrarySource(playlistId=$playlistId)"
 
-    /** Every child of [parent], unpaged and without resume positions. */
-    private suspend fun load(parent: MediaNode): List<MediaNode> {
+    /**
+     * Every child of [parent], unpaged and without resume positions. [refresh] (a first page) fetches a series'
+     * info again; its seasons then read the fresh copy, so series → season is still one call.
+     */
+    private suspend fun load(parent: MediaNode, refresh: Boolean): List<MediaNode> {
         val id = parent.id
         return when {
             id == MOVIES_ID -> api.vodCategories(requireAccount()).map { folder(VOD_CATEGORY, it) }
@@ -163,7 +167,7 @@ class XtreamLibrarySource(
             }
             id.startsWith(SERIES) -> {
                 val seriesId = id.removePrefix(SERIES)
-                val info = info(seriesId)
+                val info = info(seriesId, refresh)
                 info.seasons.filter { n -> info.episodes.any { it.season == n } }.map { n ->
                     container("$SEASON$seriesId:$n", "Season $n", MediaNodeKind.SEASON)
                         .copy(seasonNumber = n, seriesName = parent.name)
@@ -186,8 +190,15 @@ class XtreamLibrarySource(
         }
     }
 
-    private suspend fun info(seriesId: String): XtreamSeriesInfo = lock.withLock {
-        seriesInfo[seriesId] ?: api.seriesInfo(requireAccount(), seriesId).also { seriesInfo[seriesId] = it }
+    /** An info without episodes is never cached, so a panel that answered empty is asked again next time. */
+    private suspend fun info(seriesId: String, refresh: Boolean = false): XtreamSeriesInfo = lock.withLock {
+        val cached = seriesInfo.remove(seriesId)?.takeUnless { refresh }
+        val info = cached ?: api.seriesInfo(requireAccount(), seriesId)
+        if (info.episodes.isNotEmpty()) {
+            seriesInfo[seriesId] = info
+            while (seriesInfo.size > MAX_SERIES) seriesInfo.remove(seriesInfo.keys.first())
+        }
+        info
     }
 
     private suspend fun remember(parentId: String, list: List<MediaNode>) = lock.withLock {
@@ -202,7 +213,13 @@ class XtreamLibrarySource(
      */
     private suspend fun withPositions(page: List<MediaNode>): List<MediaNode> {
         if (page.none { it.playable }) return page
-        val saved = resume.positions(playlistId)
+        val saved = try {
+            resume.positions(playlistId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyMap() // Positions are extra, like Continue watching: the list still shows.
+        }
         return page.map { node ->
             if (!node.playable) return@map node
             val (position, stored) = saved[node.id] ?: (0L to 0L)
@@ -241,6 +258,7 @@ class XtreamLibrarySource(
     companion object {
         const val PAGE_SIZE = 100
         private const val MAX_LISTS = 4
+        private const val MAX_SERIES = 32
         const val MOVIES_ID = "vod"
         const val SERIES_ID = "series"
         private const val VOD_CATEGORY = "vodcat:"

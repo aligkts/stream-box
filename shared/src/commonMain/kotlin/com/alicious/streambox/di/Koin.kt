@@ -14,6 +14,8 @@ import com.alicious.streambox.data.mediaserver.MediaServerApi
 import com.alicious.streambox.domain.library.DefaultLibrarySources
 import com.alicious.streambox.domain.library.LibrarySources
 import com.alicious.streambox.domain.library.MediaServerLibrarySource
+import com.alicious.streambox.domain.library.RoutingProgressReporter
+import com.alicious.streambox.domain.library.XtreamResumeReporter
 import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
 import com.alicious.streambox.domain.mediaserver.MediaServerProgressReporter
 import com.alicious.streambox.platform.platformAppVersion
@@ -26,6 +28,7 @@ import com.alicious.streambox.data.repository.SqlDelightChannelHealthRepository
 import com.alicious.streambox.data.repository.SqlDelightLocalVideoRepository
 import com.alicious.streambox.data.repository.SqlDelightPlaylistRepository
 import com.alicious.streambox.data.repository.SqlDelightSettingsRepository
+import com.alicious.streambox.data.repository.SqlDelightXtreamResumeRepository
 import com.alicious.streambox.data.xtream.XtreamApi
 import com.alicious.streambox.db.StreamBoxDatabase
 import com.alicious.streambox.dlna.CastQuota
@@ -40,6 +43,7 @@ import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.platform.LocalVideoFiles
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
+import com.alicious.streambox.domain.repository.XtreamResumeRepository
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
 import com.alicious.streambox.platform.SecretStore
 import com.alicious.streambox.player.PlaybackSession
@@ -92,6 +96,7 @@ fun appModule(
     single<SettingsRepository> { SqlDelightSettingsRepository(get()) }
     single<ChannelHealthRepository> { SqlDelightChannelHealthRepository(get()) }
     single<LocalVideoRepository> { SqlDelightLocalVideoRepository(get()) }
+    single<XtreamResumeRepository> { SqlDelightXtreamResumeRepository(get()) }
     single<StreamProbe> { HttpStreamProbe(get()) }
     single { XtreamHealthOptIn(get()) }
     single {
@@ -123,7 +128,7 @@ fun appModule(
             localVideoUrl = LocalVideoFiles::url,
             localSubtitleText = LocalVideoFiles::readSubtitle,
             health = get(),
-            serverProgress = get<MediaServerProgressReporter>(),
+            serverProgress = get<RoutingProgressReporter>(),
         )
     }
     single { MediaServerApi(get(), appVersion = platformAppVersion(), deviceName = platformDeviceModel()) }
@@ -143,6 +148,15 @@ fun appModule(
         MediaServerProgressReporter(
             accounts = get(),
             api = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
+    }
+    single { XtreamResumeReporter(repo = get(), scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+    single {
+        RoutingProgressReporter(
+            playlists = get(),
+            mediaServer = get<MediaServerProgressReporter>(),
+            xtream = get<XtreamResumeReporter>(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         )
     }

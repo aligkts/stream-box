@@ -50,8 +50,8 @@ class MigrationTest {
     }
 
     @Test
-    fun schemaVersionIsSix() {
-        assertEquals(6, StreamBoxDatabase.Schema.version)
+    fun schemaVersionIsSeven() {
+        assertEquals(7, StreamBoxDatabase.Schema.version)
     }
 
     @Test
@@ -127,5 +127,23 @@ class MigrationTest {
         assertNull(row.media_server_url)
         assertNull(row.media_server_user_id)
         assertNull(row.media_server_user_name)
+    }
+
+    @Test
+    fun migrate6to7_addsResumeTable() {
+        val driver = inMemoryDriver(EmptySchema)
+        schemaV1.forEach { driver.execute(null, it, 0) }
+        StreamBoxDatabase.Schema.migrate(driver, 1, 6)
+        val database = StreamBoxDatabase(driver)
+
+        StreamBoxDatabase.Schema.migrate(driver, 6, 7)
+
+        val row = database.playlistQueries.selectById("p1").executeAsOne()
+        assertEquals("List", row.name)
+        assertEquals("M3U", row.source_type)
+        assertEquals(listOf("a"), database.channelQueries.selectFavorites().executeAsList().map { it.id })
+        assertTrue(database.xtreamResumeQueries.selectByPlaylist("p1").executeAsList().isEmpty())
+        database.xtreamResumeQueries.upsert("p1", "vod:1", "Movie", 60_000, 7_200_000, 5)
+        assertEquals(listOf("vod:1"), database.xtreamResumeQueries.selectByPlaylist("p1").executeAsList().map { it.item_id })
     }
 }

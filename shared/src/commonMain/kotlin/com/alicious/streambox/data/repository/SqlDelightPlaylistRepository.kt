@@ -161,6 +161,7 @@ class SqlDelightPlaylistRepository(
                 queries.channelHealthQueries.deleteByPlaylist(id)
                 queries.channelQueries.deleteByPlaylist(id)
                 queries.categoryQueries.deleteByPlaylist(id)
+                queries.xtreamResumeQueries.deleteByPlaylist(id)
                 queries.playlistQueries.deleteById(id)
             }
         }

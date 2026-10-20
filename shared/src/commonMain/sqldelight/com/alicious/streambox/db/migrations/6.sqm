@@ -1,0 +1,9 @@
+CREATE TABLE xtream_resume (
+  playlist_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  position_ms INTEGER NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (playlist_id, item_id)
+);

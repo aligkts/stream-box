@@ -1,0 +1,19 @@
+upsert:
+INSERT OR REPLACE INTO xtream_resume(playlist_id, item_id, title, position_ms, duration_ms, updated_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+selectOne:
+SELECT * FROM xtream_resume
+WHERE playlist_id = ? AND item_id = ?;
+
+selectByPlaylist:
+SELECT * FROM xtream_resume
+WHERE playlist_id = ?
+ORDER BY updated_at DESC;
+
+selectMaxUpdatedAt:
+SELECT MAX(updated_at) FROM xtream_resume;
+
+deleteByPlaylist:
+DELETE FROM xtream_resume
+WHERE playlist_id = ?;

@@ -24,6 +24,7 @@ data class CarNowPlaying(
     val isExternal: Boolean,
     /** One of the user's own videos or a media-server item (external media, but not a cast). */
     val isLocalVideo: Boolean = false,
+    val isBrowser: Boolean = false,
     val renderRevision: Int = 0,
     val compatibilityAvailable: Boolean = false,
     val usingCompatibility: Boolean = false,
@@ -68,6 +69,7 @@ class CarPlayback(
                     hasPrevious = queue.first,
                     hasNext = queue.second,
                     isExternal = external != null,
+                    isBrowser = external?.isBrowser == true,
                     isLocalVideo = external?.localVideoId != null || external?.serverItemId != null,
                     renderRevision = revision,
                     compatibilityAvailable = session.compatibilityEngineAvailable,

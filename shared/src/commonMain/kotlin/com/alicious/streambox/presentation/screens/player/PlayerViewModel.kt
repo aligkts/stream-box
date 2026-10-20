@@ -156,6 +156,7 @@ class PlayerViewModel(
 
     private val _ui = MutableStateFlow(
         PlayerUiState(
+            watchOnPhone = resumeSession && session.watchOnPhone,
             pipSupported = isPictureInPictureSupported(),
             muted = session.activePlayerOrNull?.isMuted() ?: false,
             compatibilityAvailable = session.compatibilityEngineAvailable,

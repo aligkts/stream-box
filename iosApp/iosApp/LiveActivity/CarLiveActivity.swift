@@ -34,7 +34,7 @@ final class CarLiveActivity {
         }
         let state = CarPlaybackAttributes.ContentState(
             title: title,
-            kind: snapshot.isLocalVideo ? "video" : (snapshot.isExternal ? "cast" : "channel"),
+            kind: (snapshot.isLocalVideo || snapshot.isBrowser) ? "video" : (snapshot.isExternal ? "cast" : "channel"),
             isPlaying: snapshot.state == "playing" || snapshot.state == "buffering"
         )
         guard state != lastState else { return }

@@ -57,6 +57,8 @@
 		EAA85A7F0979757D08D184FB /* StreamBoxLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BBD01E7972BF4B9E707CC421 /* StreamBoxLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F1A2B3C52AD83DDC00CB74D6 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = F1A2B3C42AD83DDC00CB74D6 /* GoogleService-Info.plist */; };
 		F604FCF1F33AB38D7AFE0CC6 /* CarPlaybackAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */; };
+		B20510000000000000000001 /* BrowserController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20500000000000000000001 /* BrowserController.swift */; };
+		B20510000000000000000002 /* BrowserPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20500000000000000000002 /* BrowserPage.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -146,6 +148,8 @@
 		F8B77E21388D626E8B1AB122 /* MirrorRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorRenderer.swift; sourceTree = "<group>"; };
 		FC8788141025D6EED819FC3C /* MirrorStatus.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorStatus.swift; sourceTree = "<group>"; };
 		F9C669F806BE8DA8B09AAC79 /* MirrorMetrics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorMetrics.swift; sourceTree = "<group>"; };
+		B20500000000000000000001 /* BrowserController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Browser/BrowserController.swift; sourceTree = "<group>"; };
+		B20500000000000000000002 /* BrowserPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Browser/BrowserPage.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -274,6 +278,8 @@
 				C0A1002027A0000000CA0001 /* InfoPlist.strings */,
 				C0A1004027A0000000CA0001 /* CarPlay.strings */,
 				7555FF82242A565900829871 /* ContentView.swift */,
+				B20500000000000000000002 /* BrowserPage.swift */,
+				B20500000000000000000001 /* BrowserController.swift */,
 				C0A1000027A0000000CA0002 /* iosApp.entitlements */,
 				C0A1000027A0000000CA0003 /* iosApp-simulator.entitlements */,
 				F1A2B3C42AD83DDC00CB74D6 /* GoogleService-Info.plist */,
@@ -580,6 +586,8 @@
 				C0A1001127A0000000CA0003 /* DlnaReceiver.swift in Sources */,
 				C0A1006127A0000000CA0001 /* LocalInterfaces.swift in Sources */,
 				7555FF83242A565900829871 /* ContentView.swift in Sources */,
+				B20510000000000000000002 /* BrowserPage.swift in Sources */,
+				B20510000000000000000001 /* BrowserController.swift in Sources */,
 				93ABDA6F262AF3BEEE57D512 /* CarPlaybackAttributes.swift in Sources */,
 				C0A100A127A0000000CA0002 /* CarPlaybackIntents.swift in Sources */,
 				8131502ABF8267A22F9A2F3F /* CarLiveActivity.swift in Sources */,

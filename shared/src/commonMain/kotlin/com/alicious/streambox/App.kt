@@ -19,6 +19,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.alicious.streambox.platform.BrowserControl
 import com.alicious.streambox.platform.CastReceiverControl
 import com.alicious.streambox.platform.LocalVideoFiles
 import com.alicious.streambox.presentation.screens.videos.VideosScreen
@@ -165,6 +166,9 @@ fun App() {
                                     null
                                 },
                                 onOpenSearch = { navController.navigate(SearchDestination) },
+                                onOpenBrowser = if (BrowserControl.isSupported) {
+                                    { BrowserControl.open?.invoke { navController.navigate(PlayerDestination(resumeSession = true)) } }
+                                } else null,
                             )
                             MainTab.Favorites -> FavoritesScreen(
                                 onPlayChannel = { id ->

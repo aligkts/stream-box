@@ -1,0 +1,32 @@
+// Tests the exact bundled isolated-world extraction body; does not access any external site.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const swift = fs.readFileSync(new URL('../iosApp/iosApp/Browser/BrowserPage.swift', import.meta.url), 'utf8');
+const body = swift.match(/static let scanScript = #"""\n([\s\S]*?)\n    """#/)[1];
+const scan = new Function('window', 'document', body);
+const makeVideo = (src, extra={}) => ({currentSrc:src, mediaKeys:null, getAttribute:()=>null, querySelectorAll:()=>[], ...extra});
+const win = {location:{origin:'http://127.0.0.1:8766'}, __streamboxEncrypted:new WeakSet()};
+const videos = [makeVideo('/clip.mp4'), makeVideo('http://127.0.0.1:8766/clip.mp4'), makeVideo('blob:http://127.0.0.1:8766/a'), makeVideo('javascript:alert(1)'), makeVideo('https://user:pass@example.test/a')];
+const encrypted = makeVideo('/protected.mp4'); win.__streamboxEncrypted.add(encrypted); videos.push(encrypted);
+videos.push(makeVideo('/keys.mp4', {mediaKeys:{}}));
+videos.push(makeVideo('', {querySelectorAll:()=>[{getAttribute:()=> 'relative.mp4'}]}));
+const child = {defaultView:win, baseURI:'http://127.0.0.1:8766/child/', querySelectorAll:s=>s==='video'?[makeVideo('/iframe.mp4')]:[]};
+const cross = {get contentWindow(){throw new Error('cross-origin');}};
+const doc = {defaultView:win, baseURI:'http://127.0.0.1:8766/path/', querySelectorAll:s=>s==='video'?videos:[{contentWindow:win,contentDocument:child},cross]};
+assert.deepEqual(scan(win,doc), ['http://127.0.0.1:8766/clip.mp4','http://127.0.0.1:8766/path/relative.mp4','http://127.0.0.1:8766/iframe.mp4']);
+videos.push(makeVideo('/dynamic.mp4'));
+assert(scan(win,doc).includes('http://127.0.0.1:8766/dynamic.mp4'));
+videos.push(...Array.from({length:100},(_,i)=>makeVideo(`/extra-${i}.mp4`)));
+assert.equal(scan(win,doc).length,16);
+console.log('browser extraction: relative/dedup/unsupported/userinfo/encrypted/same-origin/cross-origin/dynamic/cap passed');
+
+const protection = swift.match(/static let protectionScript = #"""\n([\s\S]*?)\n    """#/)[1];
+const handlers = {};
+new Function('window','document',protection)(win,{addEventListener:(name,handler)=>handlers[name]=handler});
+let prevented=false,stopped=false;
+handlers.click({target:{closest:()=>({type:'file'})},preventDefault:()=>prevented=true,stopImmediatePropagation:()=>stopped=true});
+assert(prevented && stopped);
+const input={type:'file',value:'selected-file'};
+handlers.change({target:input,stopImmediatePropagation:()=>{}});
+assert.equal(input.value,'');
+console.log('browser file-input UI suppression: passed');

@@ -48,6 +48,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         IosScreenMirrorViews.shared.makeBroadcastButton = { MirrorBroadcastButton() }
         LocalVideoImporter.shared.install()
         QrScannerController.install()
+        BrowserController.install()
         orientationObserver = NotificationCenter.default.addObserver(
             forName: NSNotification.Name("StreamBoxOrientationLockChanged"),
             object: nil,

@@ -443,8 +443,11 @@ with the usual native → compatibility → next-candidate recovery. Next/previo
 item was started from (a season's episodes or a library's playable items). `MediaServerProgressReporter`
 sends `/Sessions/Playing` at start, `/Sessions/Playing/Progress` every 10 s and on pause, and
 `/Sessions/Playing/Stopped` on leave (ticks: 10,000 per ms). Failures are dropped silently, and playback
-never waits for the server. The library reloads when the player is closed, so resume bars and Continue
-watching show the reported position.
+never waits for the server. On the phone, the library reloads when the player is closed, and a level
+shown again by going back is quietly reloaded, so resume bars and Continue watching show the reported
+position. The car window has no player-close reload: it reloads a level when going back to it and when
+the Library tab is shown again. Removing a source whose item is playing stops playback first (the stop is
+reported while the token still works), then logs out.
 
 **Car window.** A "Library" tab appears only when a media-server source exists. It drills down server →
 (Continue watching | libraries) → … → playable items with the existing large car rows. Video plays only

@@ -24,6 +24,7 @@ StreamBox plays media playlists you provide. Add an M3U URL or XTREAM Codes cred
 - Hosted URL: `AppConfig.PRIVACY_POLICY_URL` (GitHub raw privacy policy)
 - No account system in v1
 - Data stored on device: playlist URLs, XTREAM credentials, favorites
+- Jellyfin/Emby (P2.2): the server address, user name and user id are stored on the device only, and the access token only in the Keychain (iOS) / Android Keystore-encrypted storage. The password is sent once to the user's own server to sign in and is never stored. Removing the server signs out and deletes the token. Nothing is sent to StreamBox or to analytics beyond `source_type = media_server`.
 - Soft-launch analytics: local logging + Firebase Analytics when `androidApp/google-services.json` is present (see `docs/FIREBASE.md`)
 - Crash reporting: Firebase Crashlytics when configured (Android); iOS Firebase TBD
 - Contact: `alicious.apps@gmail.com`

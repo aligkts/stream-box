@@ -406,6 +406,55 @@ picker and the overlay text both sit inside the
 `if gate.videoAllowed` branch of `CarWindowViews.swift`. They disappear in the same gate tick as the
 picture, and an open picker closes when the gate closes.
 
+### Media servers: Jellyfin & Emby (P2.2, 2026-10-20)
+
+**Source and storage.** A media server is a playlist row with `SourceType.MEDIA_SERVER` and the columns
+`media_server_kind`, `media_server_url`, `media_server_user_id` and `media_server_user_name`
+(schema v6, `migrations/5.sqm`). It holds no channels. It is left out of channel browsing: Home channel
+counts, the car window Channels tab, the CarPlay template browser, refresh-all and the health check. Home
+shows a `JELLYFIN`/`EMBY` badge and opens `MediaLibraryScreen` instead of Channels.
+
+**Token, never the password.** `MediaServerAccounts` signs in with `POST /Users/AuthenticateByName`
+(`Username`/`Pw` in the JSON body only). Only the access token is stored, through `SecretStore` under
+`media_server_token:<playlistId>`. On iOS this is `KeychainSecretStore` (generic password,
+`AfterFirstUnlockThisDeviceOnly`). On Android it is `KeystoreSecretStore` (AES-256-GCM with a
+non-exportable AndroidKeyStore key, ciphertext in private prefs). The password lives only in the add-source
+and sign-in-again form state and is cleared after each attempt. A 401 while browsing shows "Sign in again"
+for the same source. Removing the source calls `POST /Sessions/Logout` (best effort, 5 s), then deletes
+the secret, then the row. The device id is a random install id in settings (`media_server_device_id`).
+
+**One client, both servers** (`data/mediaserver/MediaServerApi.kt`). The kind is detected from
+`GET /System/Info/Public` `ProductName`. Every request sends the same `MediaBrowser Client=…, Device=…,
+DeviceId=…, Version=…[, Token=…]` value in `Authorization` and `X-Emby-Authorization`, plus
+`X-Emby-Token` once signed in. Values are URL-encoded so non-ASCII device names (Turkish) cannot break
+the header. Browsing is `GET /Users/{id}/Views`, `/Items?ParentId=…` (pages of 100) and
+`/Items/Resume`. Episodes are also sorted on the client by (season, episode, name), so a server that
+ignores `SortBy` still gives the right order. Every error is mapped to a fixed-message exception, so
+no URL, user id or token reaches a message or a log.
+
+**Stream URLs** (`MediaServerUrls.kt`) carry the token as a query parameter, because the players cannot be
+relied on to send headers: `ApiKey` for Jellyfin, `api_key` for Emby. Direct play is
+`{base}/Videos/{id}/stream?static=true&{key}={token}`. The fallback is the HLS transcode
+`/Videos/{id}/master.m3u8?...`. These strings are secret and never logged.
+
+**Playback and progress.** A server item plays through the local-video path of `PlaybackSession`
+(`ExternalMedia.serverItemId`). It uses the same resume rules, and its candidates are `[direct, transcode]`
+with the usual native → compatibility → next-candidate recovery. Next/previous move through the list the
+item was started from (a season's episodes or a library's playable items). `MediaServerProgressReporter`
+sends `/Sessions/Playing` at start, `/Sessions/Playing/Progress` every 10 s and on pause, and
+`/Sessions/Playing/Stopped` on leave (ticks: 10,000 per ms). Failures are dropped silently, and playback
+never waits for the server. The library reloads when the player is closed, so resume bars and Continue
+watching show the reported position.
+
+**Car window.** A "Library" tab appears only when a media-server source exists. It drills down server →
+(Continue watching | libraries) → … → playable items with the existing large car rows. Video plays only
+inside the existing `if gate.videoAllowed` player. The CarPlay template UI is not extended (P3.1).
+Design intent; not verified on the CarPlay display or in a car.
+
+**Testing.** `tools/fake_media_server.py` is a standard-library fake on `127.0.0.1:8096`
+(`--kind jellyfin|emby`, `--expire-tokens`, `--selftest`) with a fixture user and libraries. It never
+prints tokens or passwords. Real or public servers are never used for testing.
+
 ### Live Activity (Phase 8d)
 
 While a car is connected, `CarLiveActivity` (iOS 16.2+) mirrors `CarPlayback` into a Live Activity
@@ -501,6 +550,7 @@ Simple sealed routes (Compose Navigation):
 ## Security / privacy
 
 - Do not log XTREAM passwords or full stream URLs with credentials
+- Media servers: never log the password, access token, user id, server URL or stream URL; only the token is stored (Keychain / Android Keystore), the password is never stored
 - Clear “user-provided content” disclaimer in onboarding + store listing
 - HTTPS preferred, but user-supplied sources are often plain HTTP, so cleartext is allowed on both platforms: Android `usesCleartextTraffic`, iOS `NSAllowsArbitraryLoads` (see `docs/STORE.md` for the review justification)
 

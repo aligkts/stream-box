@@ -53,6 +53,7 @@ class MediaLibraryViewModelTest {
     private var unreachable = false
     private var authStatus = HttpStatusCode.OK
     private var e2PositionMs = 120_000L
+    private var resumeName = "Later"
     private val secrets = InMemorySecretStore()
     private val repository = FakePlaylistRepository(
         playlists = listOf(
@@ -89,7 +90,7 @@ class MediaLibraryViewModelTest {
                 path.endsWith("/Users/u1/Views") ->
                     page(listOf(item("shows", "CollectionFolder", "Shows"), item("mixed", "CollectionFolder", "Mixed"), item("big", "CollectionFolder", "Big")))
                 path.endsWith("/Users/u1/Items/Resume") ->
-                    page(listOf(item("e9", "Episode", "Later", season = 2, episode = 1, positionMs = 60_000)))
+                    page(listOf(item("e9", "Episode", resumeName, season = 2, episode = 1, positionMs = 60_000)))
                 path.endsWith("/Users/u1/Items") -> when (params["ParentId"]) {
                     "shows" -> page(listOf(item("show", "Series", "Show")))
                     "show" -> page(listOf(item("s1", "Season", "Season 1", episode = 1)))
@@ -392,5 +393,21 @@ class MediaLibraryViewModelTest {
         assertEquals(listOf("shows"), vm.ui.value.path.map { it.id })
         assertTrue(vm.back())
         assertFalse(vm.back())
+    }
+
+    @Test fun backToRootRefetchesContinueWatching() = runTest(testDispatcher) {
+        signIn()
+        val vm = model()
+        vm.open(vm.ui.value.items.first { it.id == "mixed" })
+        advanceUntilIdle()
+        resumeName = "Later, further on" // watched something while inside the library
+        val before = requests.size
+
+        assertTrue(vm.back())
+        assertEquals(3, vm.ui.value.items.size) // the cached root shows at once
+        assertFalse(vm.ui.value.loading)
+        advanceUntilIdle()
+        assertTrue(requests.drop(before).any { it.url.encodedPath.endsWith("/Items/Resume") })
+        assertEquals("Later, further on", vm.ui.value.continueWatching.single().name)
     }
 }

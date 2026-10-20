@@ -48,7 +48,7 @@ data class MediaLibraryUi(
 
 /**
  * Browses one Jellyfin/Emby source and plays its items in order through the [PlaybackSession].
- * Each visited level is kept, so going back shows it again without a reload. Nothing here logs:
+ * Each visited level is kept, so going back shows it again at once, then quietly refreshes it. Nothing here logs:
  * the connection and the stream URLs carry the token.
  */
 class MediaLibraryViewModel(
@@ -107,6 +107,8 @@ class MediaLibraryViewModel(
         if (levels.last().loaded) {
             publish()
             _ui.update { it.copy(loading = false, error = if (it.signInRequired) it.error else null) }
+            // Shown at once from the cache, then quietly brought up to date (e.g. Continue watching at the root).
+            refresh()
         } else {
             load(append = false)
         }

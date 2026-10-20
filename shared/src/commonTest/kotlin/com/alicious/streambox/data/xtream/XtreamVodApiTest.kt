@@ -85,4 +85,27 @@ class XtreamVodApiTest {
             }
         }
     }
+
+    @Test fun authZeroThrowsAuthException() = runTest {
+        val body = """{"user_info":{"auth":0}}"""
+        val e = assertFailsWith<XtreamVodAuthException> { api(body = body).vodStreams(account, "1") }
+        assertClean(e)
+        assertFailsWith<XtreamVodAuthException> { api(body = """{"user_info":{"auth":"0"}}""").seriesInfo(account, "1") }
+    }
+
+    @Test fun otherExceptionsAreSanitized() = runTest {
+        val e = assertFailsWith<XtreamVodUnreachableException> {
+            throwingApi(IllegalStateException("boom secret-host hunter2-pass")).vodCategories(account)
+        }
+        assertClean(e)
+    }
+
+    @Test fun falseAndEmptyObjectReadAsEmpty() = runTest {
+        for (body in listOf("false", "{}")) {
+            assertEquals(emptyList(), api(body = body).vodCategories(account))
+            assertEquals(emptyList(), api(body = body).vodStreams(account, "1"))
+            assertEquals(emptyList(), api(body = body).seriesCategories(account))
+            assertEquals(emptyList(), api(body = body).series(account, "1"))
+        }
+    }
 }

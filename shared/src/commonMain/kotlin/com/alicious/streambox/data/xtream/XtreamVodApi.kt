@@ -11,9 +11,13 @@ import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /** Message carries only the status code: never a URL or credential. */
 class XtreamVodHttpException(val code: Int) : Exception("Xtream HTTP $code")
+
+/** The panel answered 200 but rejected the account (`user_info.auth` 0). Fixed message, no cause. */
+class XtreamVodAuthException : Exception("Xtream account rejected")
 
 /** Network failure or timeout. Fixed message and no cause: transport errors name the host and path. */
 class XtreamVodUnreachableException : Exception("Xtream server unreachable")
@@ -47,7 +51,10 @@ class XtreamVodApi(private val httpClient: HttpClient) {
             if (extra != null) url += "&${extra.first}=${XtreamUrlBuilder.encode(extra.second)}"
             val response = httpClient.get(url)
             if (!response.status.isSuccess()) throw XtreamVodHttpException(response.status.value)
-            json.parseToJsonElement(response.bodyAsText())
+            val root = json.parseToJsonElement(response.bodyAsText())
+            val auth = ((root as? JsonObject)?.get("user_info") as? JsonObject)?.get("auth").asLooseString()
+            if (auth == "0") throw XtreamVodAuthException()
+            root
         }
 
     private suspend inline fun <T> guarded(crossinline block: suspend () -> T): T = try {
@@ -64,6 +71,13 @@ class XtreamVodApi(private val httpClient: HttpClient) {
         throw XtreamVodProtocolException()
     } catch (_: IllegalArgumentException) {
         throw XtreamVodProtocolException()
+    } catch (e: XtreamVodHttpException) {
+        throw e
+    } catch (e: XtreamVodAuthException) {
+        throw e
+    } catch (_: Exception) {
+        // Any other platform error may quote the URL; never let it escape.
+        throw XtreamVodUnreachableException()
     }
 
     private companion object {

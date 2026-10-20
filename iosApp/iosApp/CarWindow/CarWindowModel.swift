@@ -209,8 +209,9 @@ final class CarWindowModel: ObservableObject {
         librarySubscription = CarPlayBridge.shared.library.load(playlistId: serverId, parent: libraryPath.last) { [weak self] result in
             guard let self else { return }
             self.libraryLoading = false
-            if let error = result.error, !kept.isEmpty, error != CarLibrary.companion.SIGN_IN_AGAIN {
-                // A failed quiet reload keeps the list that is already shown.
+            if let error = result.error, !kept.isEmpty, error != CarLibrary.companion.SIGN_IN_AGAIN,
+               error != CarLibrary.companion.ACCOUNT_REJECTED {
+                // A failed quiet reload keeps the list that is already shown; an account problem is shown.
                 return
             }
             self.libraryItems = Array(result.items.prefix(200))

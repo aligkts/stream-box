@@ -48,6 +48,10 @@ class HomeViewModelTest {
                 mediaServerUserId = "u1", mediaServerUserName = "demo", createdAt = 0, updatedAt = 0,
             ),
             Playlist(id = "m3u", name = "TV", sourceType = SourceType.M3U, createdAt = 0, updatedAt = 0),
+            Playlist(
+                id = "xt", name = "Panel", sourceType = SourceType.XTREAM, xtreamServerUrl = "http://127.0.0.1:9",
+                xtreamUsername = "alice", xtreamPassword = "hunter2", createdAt = 0, updatedAt = 0,
+            ),
         ),
     )
     private val secrets = InMemorySecretStore().apply { set(mediaServerTokenKey("srv"), "tok") }
@@ -114,6 +118,37 @@ class HomeViewModelTest {
         assertEquals(listOf("stopped:e1", "logout"), events)
         assertNull(repository.getPlaylist("srv"))
         assertNull(secrets.get(mediaServerTokenKey("srv")))
+    }
+
+    @Test fun deletingTheXtreamSourceThatPlaysStopsPlayback() = runTest(testDispatcher) {
+        val session = session()
+        val vm = model(session)
+        playServerItem(session, "xt")
+        assertEquals("xt", session.currentServerPlaylistId)
+
+        vm.requestDelete(playlist("xt"))
+        vm.confirmDelete()
+        advanceUntilIdle()
+
+        assertEquals(PlaybackState.Idle, session.state.value)
+        assertNull(session.external.value)
+        assertNull(session.currentServerPlaylistId)
+        assertEquals(listOf("stopped:e1"), events) // no logout: Xtream has no server session
+        assertNull(repository.getPlaylist("xt"))
+    }
+
+    @Test fun deletingAnotherXtreamSourceKeepsPlayback() = runTest(testDispatcher) {
+        val session = session()
+        val vm = model(session)
+        playServerItem(session, "srv")
+
+        vm.requestDelete(playlist("xt"))
+        vm.confirmDelete()
+        advanceUntilIdle()
+
+        assertEquals("srv", session.currentServerPlaylistId)
+        assertEquals("e1", session.external.value?.serverItemId)
+        assertNull(repository.getPlaylist("xt"))
     }
 
     @Test fun mediaServerDeleteGoesThroughRemove() = runTest(testDispatcher) {

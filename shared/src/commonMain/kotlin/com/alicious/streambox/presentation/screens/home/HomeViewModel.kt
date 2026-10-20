@@ -42,8 +42,9 @@ class HomeViewModel(
         // Taken and cleared at once, so a second tap cannot start a second removal.
         val playlist = _pendingDelete.value ?: return
         _pendingDelete.value = null
-        if (playlist.sourceType == SourceType.MEDIA_SERVER && session.currentServerPlaylistId == playlist.id) {
-            // Its item stops (and reports where) while the token still works, instead of a dead session.
+        val hasServerItems = playlist.sourceType == SourceType.MEDIA_SERVER || playlist.sourceType == SourceType.XTREAM
+        if (hasServerItems && session.currentServerPlaylistId == playlist.id) {
+            // Its item stops (and reports where) while the token or account still works, instead of a dead session.
             session.stop()
         }
         viewModelScope.launch {

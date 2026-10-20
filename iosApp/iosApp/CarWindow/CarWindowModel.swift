@@ -127,9 +127,9 @@ final class CarWindowModel: ObservableObject {
         playerVisible = true
     }
 
-    /// One key of the car search grid. The grid draws (and so takes taps) only while the park gate is open.
-    func press(_ key: String) {
-        let next = CarSearchKt.applyKey(query: searchQuery, key: key)
+    /// Recheck the current gate on every key press, including a tap queued before the grid disappeared.
+    func press(_ key: String, videoAllowed: Bool) {
+        let next = CarSearchKt.applyParkedKey(query: searchQuery, key: key, videoAllowed: videoAllowed)
         guard next != searchQuery else { return }
         searchQuery = next
         searchSubscription?.cancel()

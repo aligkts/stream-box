@@ -49,6 +49,10 @@ fun applyKey(query: String, key: String): String = when (key) {
         }
 }
 
+/** Recheck the current park gate when a tap arrives, including queued taps after a gate change. */
+fun applyParkedKey(query: String, key: String, videoAllowed: Boolean): String =
+    if (videoAllowed) applyKey(query, key) else query
+
 /**
  * Callback-based search for the car window: channel names across playlists and the user's own video titles,
  * at most [SearchCatalog.CAR_LIMIT] channels, after a [DEBOUNCE_MILLIS] pause. Callbacks run on [scope]'s

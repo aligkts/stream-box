@@ -11,6 +11,7 @@ import com.alicious.streambox.domain.search.searchKey
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.PlaybackSurface
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -26,6 +27,8 @@ data class SearchUi(
     val videos: List<LocalVideo> = emptyList(),
     val searching: Boolean = false,
 ) {
+    override fun toString(): String = "SearchUi(query=<redacted>, channels=${channels.size}, videos=${videos.size}, searching=$searching)"
+
     /** Something is typed, but no word is long enough to search for. */
     val tooShort: Boolean get() = query.isNotBlank() && !isSearchable(query)
 }
@@ -58,7 +61,15 @@ class SearchViewModel(
         _ui.update { it.copy(query = q, searching = true) }
         searchJob = viewModelScope.launch {
             delay(DEBOUNCE_MILLIS)
-            val results = catalog.search(q, SearchCatalog.PHONE_LIMIT)
+            val results = try {
+                catalog.search(q, SearchCatalog.PHONE_LIMIT)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ensureActive()
+                _ui.update { it.copy(channels = emptyList(), videos = emptyList(), searching = false) }
+                return@launch
+            }
             ensureActive()
             _ui.update { it.copy(channels = results.channels, videos = results.videos, searching = false) }
             analytics.track(

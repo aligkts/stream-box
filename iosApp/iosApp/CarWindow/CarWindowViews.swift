@@ -399,7 +399,7 @@ private struct CarSearchView: View {
             results
             if gate.videoAllowed {
                 if !keysHidden {
-                    CarSearchGrid { model.press($0) }
+                    CarSearchGrid { model.press($0, videoAllowed: gate.videoAllowed) }
                 }
             } else {
                 Text("Search is available when parked")
@@ -489,7 +489,7 @@ private struct CarSearchView: View {
     }
 }
 
-/// The car letter grid from the shared layout: A–Z, 0–9, Space, ⌫ and Clear, each key at least 56 pt high.
+/// Fixed 56 pt keys scroll horizontally on narrow displays rather than shrinking their tap targets.
 /// Callers draw it only inside `if gate.videoAllowed`.
 private struct CarSearchGrid: View {
     let onKey: (String) -> Void
@@ -497,18 +497,20 @@ private struct CarSearchGrid: View {
     var body: some View {
         VStack(spacing: 4) {
             ForEach(Array(CarSearchKeys.shared.rows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 4) {
-                    ForEach(row, id: \.self) { key in
-                        Button { onKey(key) } label: {
-                            label(for: key)
-                                .font(.system(size: 20, weight: .semibold))
-                                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
-                                .background(CarStyle.surface)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .contentShape(Rectangle())
+                ScrollView(.horizontal) {
+                    HStack(spacing: 4) {
+                        ForEach(row, id: \.self) { key in
+                            Button { onKey(key) } label: {
+                                label(for: key)
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .frame(width: 56, height: 56)
+                                    .background(CarStyle.surface)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Self.spoken(key))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Self.spoken(key))
                     }
                 }
             }

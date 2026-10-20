@@ -65,6 +65,14 @@ class CarSearchTest {
     }
 
     @Test
+    fun blockedKeyPreservesQuery() {
+        for (key in CarSearchKeys.rows.flatten()) {
+            assertEquals("SKY", applyParkedKey("SKY", key, false))
+        }
+        assertEquals("SKYA", applyParkedKey("SKY", "A", true))
+    }
+
+    @Test
     fun capsAt40() {
         val full = "A".repeat(40)
         assertEquals(full, applyKey(full, "B"))

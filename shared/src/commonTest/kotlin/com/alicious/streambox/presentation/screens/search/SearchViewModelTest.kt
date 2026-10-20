@@ -48,9 +48,11 @@ class SearchViewModelTest {
     )
 
     /** Every token list the catalog asked the repository for, in order. */
+    private var failSearch = false
     private val searches = mutableListOf<List<String>>()
     private val repository: PlaylistRepository = object : PlaylistRepository by fake {
         override suspend fun searchChannels(tokens: List<String>, limit: Int, hideUnavailable: Boolean): List<Channel> {
+            if (failSearch) error("private provider detail")
             searches += tokens
             return fake.searchChannels(tokens, limit, hideUnavailable)
         }
@@ -162,6 +164,31 @@ class SearchViewModelTest {
         } finally {
             Dispatchers.resetMain()
         }
+    }
+
+    @Test fun failedSearchClearsLoadingAndCanRetry() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val model = model()
+            model.onQuery("sports")
+            advanceUntilIdle()
+            failSearch = true
+            model.onQuery("news")
+            advanceUntilIdle()
+            assertFalse(model.ui.value.searching)
+            assertTrue(model.ui.value.channels.isEmpty())
+            assertTrue(model.ui.value.videos.isEmpty())
+            failSearch = false
+            model.onQuery("sports")
+            advanceUntilIdle()
+            assertEquals(3, model.ui.value.channels.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun stateDescriptionRedactsTypedText() {
+        assertFalse(SearchUi(query = "private-search-text").toString().contains("private-search-text"))
     }
 
     @Test fun countBuckets() {

@@ -46,11 +46,11 @@ For this plan:
    - Insert fills it.
    - `ChannelSearchBackfill` runs once at app start in the background. It fills NULL rows in batches of 500 inside transactions and makes no UI wait.
    - Reason: SQL cannot express the accent folding, and large playlists (100k channels) need an indexed-free but cheap `LIKE` on a precomputed column rather than in-memory scans.
-3. **Matching.** The query is normalized with `searchKey` and split on spaces. Every token must appear in `search_name` (AND of `LIKE '%'||token||'%'`), with at most 4 tokens.
+3. **Matching.** The query is normalized with `searchKey` and split on spaces. Tokens shorter than two characters are dropped (review ruling in Task 1, commit `4173464`); every remaining token must appear in `search_name` (AND of `LIKE '%'||token||'%'`), with at most 4 tokens.
    - Results are ordered: prefix match first, then favorites, then name.
    - Limits: 200 on the phone and 50 in the car.
    - Health-hidden channels are left out when "Hide unavailable" is on, as in channel lists.
-   - The minimum query is 2 characters after normalization; below that, results are empty.
+   - At least one normalized token must have 2 characters; otherwise results are empty. `BBC 1` matches both BBC 1 and BBC 2; `A B` has no searchable token.
    - Reason: predictable and fast.
 4. **Own videos** match on `searchKey(title)` in memory. The list is small.
 5. **Phone UI.**
@@ -61,7 +61,7 @@ For this plan:
    - The query is kept in view-model state only and is not saved.
 6. **Car window.**
    - A "Search" button at the top of the Channels tab opens a search view: the current query, a results list (large rows, max 50), and a letter grid.
-   - The grid has A–Z and 0–9, plus Space, ⌫ and Clear. Keys are at least 56 pt.
+   - The grid has A–Z and 0–9, plus Space, ⌫ and Clear. Keys are fixed 56 x 56 pt with horizontal scrolling per row on narrow displays.
    - The grid is shown and accepts taps only while `gate.videoAllowed`. Otherwise "Search is available when parked" replaces it.
    - Playing a result uses the existing `play(_:in:source:)` path with `source: "search"`.
 7. **Template UI (`CarPlayBrowser`).**
@@ -159,15 +159,15 @@ For this plan:
   - `fun playVideo(v: LocalVideo)`
   - Strings: `search_title` = "Search", `search_hint` = "Channels and your videos", `search_channels` = "Channels", `search_videos` = "My videos", `search_empty` = "No matches", `search_too_short` = "Type at least 2 letters"
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `debounceAndCancel`: typing "sp", then "spo", then "sport" within 250 ms makes one search, for "sport".
   - `queueIsSamePlaylistHits`.
   - `analyticsCarryNoQuery`: tracked params contain only `surface` and the count bucket.
   - `tooShortShowsHint`.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Use existing list-row components. Tapping a channel opens `PlayerDestination(channelId)` in the existing way; tapping a video opens `PlayerDestination(localVideoId = id)`.
-- [ ] **Step 4: Run the full suite, the Android build and the iOS Debug build.** Expected: PASS.
-- [ ] **Step 5: Commit:** `feat(search): phone search across playlists and own videos (P2.4)`.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** Use existing list-row components. Tapping a channel opens `PlayerDestination(channelId)` in the existing way; tapping a video opens `PlayerDestination(localVideoId = id)`.
+- [x] **Step 4: Run the full suite, the Android build and the iOS Debug build.** Expected: PASS.
+- [x] **Step 5: Commit:** `feat(search): phone search across playlists and own videos (P2.4)`.
 
 ### Task 3: Car window search (parked only)
 
@@ -209,26 +209,70 @@ For this plan:
 - Modify (only if Decision 7 allows): `iosApp/iosApp/CarPlay/CarPlayBrowser.swift`, `iosApp/iosApp/en.lproj/<car strings file>`
 - Modify: `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, the master plan P2.4 cell, `docs/STORE.md` (privacy: search text stays on the device and is not stored)
 
-- [ ] **Step 1: Check whether `CPSearchTemplate` is permitted.** Check the SDK (`CPSearchTemplate.h` availability and documentation comments in the Xcode 26.5 iOS SDK) and Apple's CarPlay App Programming Guide template table for audio/video apps. Write the evidence in the report.
+- [x] **Step 1: Check whether `CPSearchTemplate` is permitted.** Check the SDK (`CPSearchTemplate.h` availability and documentation comments in the Xcode 26.5 iOS SDK) and Apple's CarPlay App Programming Guide template table for audio/video apps. Write the evidence in the report.
   - **If not permitted:** skip Step 2 and record the reason in the docs.
   - **If permitted:**
     - Add a search template pushed from a leading bar button on the Channels list template.
     - `updatedSearchText` calls `CarPlayBridge.shared.search` with a limit of 12.
     - `selectedResult` plays the channel with `source: "search"`.
-- [ ] **Step 2: Build iOS Debug.** Expected: `** BUILD SUCCEEDED **`.
-- [ ] **Step 3: Verify on the iOS simulator** (Debug), with an M3U test playlist that contains accented names (e.g. "Café TV"). Use a local fixture file under `build/` served by `python3 -m http.server --bind 127.0.0.1` or added via the existing file import; never the owner's gist.
+- [x] **Step 2: Build iOS Debug.** Expected: `** BUILD SUCCEEDED **`.
+- [x] **Step 3: Verify on the iOS simulator** (Debug), with an M3U test playlist that contains accented names (e.g. "Café TV"). Use a local fixture file under `build/` served by `python3 -m http.server --bind 127.0.0.1` or added via the existing file import; never the owner's gist.
   1. Home → search: typing "cafe" finds "Café TV" and "sky sports" finds "SKY-SPORTS HD".
   2. Results show the playlist name; tap one and it plays; Next follows the result queue.
   3. "My videos" results appear for a video title.
   4. Typing "%" shows "No matches".
 - [ ] **Step 4: Verify on the Android emulator.** Repeat 1 and 2.
-- [ ] **Step 5: Record the car window and template UI as "not verified, owner check"** unless StreamBox is already open on the CarPlay display.
-- [ ] **Step 6: Run all the gates:**
+- [x] **Step 5: Record the car window and template UI as "not verified, owner check"** unless StreamBox is already open on the CarPlay display.
+- [x] **Step 6: Run all the gates:**
   - full shared suite;
   - Android build;
   - iOS Debug and Release builds;
   - both packaging checks;
   - Release inspection;
   - logging grep: no query text in logs or analytics.
-- [ ] **Step 7: Write the docs.** Mark only what was observed as verified, and list the rest under "not verified".
-- [ ] **Step 8: Commit:** `docs: P2.4 verification record; template search <added|not available> (P2.4)`.
+- [x] **Step 7: Write the docs.** Mark only what was observed as verified, and list the rest under "not verified".
+- [x] **Step 8: Commit:** `docs: P2.4 verification record; template search <added|not available> (P2.4)`.
+
+## Execution record — continuation in Codex, 2026-10-20
+
+Tasks 1–3 were committed by the prior Claude session. Task 3 final review was interrupted by its
+usage limit. Codex resumed the same `main` checkout and performed the remaining review, hardening
+and available verification. No push, merge, distribution upload or owner approval gate was performed.
+The prior plan's Claude co-author footer applies to Claude-authored commits, not this continuation.
+
+Task 3 hardening: current gate checked again when accepting a key; fixed-width horizontally scrollable
+56 pt keys. Phone hardening: recover from lookup errors and redact SearchUi descriptions.
+Regression run first failed on missing park helper; after adding it, both phone regressions failed;
+after fixes the full suite passed (656 tests, zero failures). Final fresh-context review found no
+Critical/Important issues; token filtering behavior is now documented explicitly.
+
+Task 4 Step 1: complete. Read Xcode 26.5 CPSearchTemplate.h (iOS 12 API availability, no category
+permission) and Apple's official CarPlay Developer Guide dated 2026-10-13, printed page 15 / PDF
+page 16. Rendered and inspected the category table: Audio/video Search is footnote *5 (iOS 27+).
+Template search is not available for this app category on iOS 26.5. Step 2 template implementation
+is intentionally skipped; no unsupported template is pushed.
+
+Verification: `./gradlew :shared:iosSimulatorArm64Test :androidApp:assembleDebug` passed (656/0/0),
+iOS Debug and Release simulator xcodebuild passed with Xcode 26.5 and destination
+F520B1B3-FDE5-48FD-92AC-C15A6EA7FD37. `tools/test_vlc_packaging.py` (11) and
+`tools/test_mirror_packaging.py` (3) passed; `tools/inspect_release_app.py
+build/ios-release-dd/Build/Products/Release-iphonesimulator/StreamBox.app` passed.
+Search logging/analytics call sites reviewed: no query values are passed to either.
+
+Step 3 complete (with the wildcard expectation corrected below): imported `build/search-smoke/1` from a loopback-only fixture server on port 8765.
+iOS UI confirmed cafe/Café, sky sports/SKY-SPORTS, playlist-name subtitles, opening a result,
+and Next reaching the second matching result then disabling. Picture/audio not claimed: this
+MP4-over-channel fixture triggered compatibility mode. The `clip` query showed both existing test clips under My videos. The `%` query showed
+“Type at least 2 letters” and no result rows. A wildcard-only query displays the minimum-token
+hint, not the plan's originally specified “No matches”; it cannot perform a match-all query.
+Step 4 unverified: Android debug build passed, but Android Studio exposed no running device UI to
+CUA; its initial accessibility call also stalled. No emulator UI pass is claimed.
+Step 5: car window/gate changes/narrow layout and physical devices remain owner acceptance.
+Steps 6–7 automated gates and documentation complete. Existing compiler warnings remain (expect/actual
+beta APIs, existing KeychainSecretStore cast warning, Xcode script output declarations).
+
+Deferred minors: car local-video play-start analytics still labels source=videos; duplicated search-row
+styling; stale results remain visible during debounce. Unverified large-library performance and
+in-flight repository cancellation are recorded in ROADMAP. No later roadmap item was started.
+
+Continuation code commit: `c2d4da9` (parked input, 56 pt key targets, failure recovery, redaction and regression tests). Documentation saved in the following verification-record commit.

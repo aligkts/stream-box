@@ -605,3 +605,32 @@ Simple sealed routes (Compose Navigation):
 ## Explicit exclusions
 
 No EPG stack, no VOD modules, no remote config server unless ROADMAP adds them.
+
+### Search across playlists and own videos (P2.4, 2026-10-20)
+
+`SearchCatalog` searches channel names across playlists and local-video titles, without contacting
+providers or downloading remote catalogs. Channel inserts fill `search_name`; migration `7.sqm`
+(schema v8) leaves existing rows NULL for `ChannelSearchBackfill`, launched off the main thread
+in batches of 500 using a rowid cursor. Bound SQLDelight queries match up to four normalized tokens
+and filter health-hidden channels before LIMIT (phone 200, car 50). Latin accents and combining
+marks are folded, punctuation becomes spaces, and tokens under two characters are dropped.
+Every remaining token must match. Thus `BBC 1` searches `bbc`, while `A B` returns empty.
+
+Phone `SearchViewModel` debounces by 250 ms, cancels superseded work and checks cancellation before
+publishing results. Lookup failures clear results/loading and allow another query. `SearchUi.toString`
+redacts the query. A channel tap starts the same-playlist visible-result queue; the player route adopts
+that existing session (`resumeSession = true`) rather than replacing its queue. Own videos use the
+existing local-video playback path.
+
+The Swift car window uses callback-based `CarSearch`, a 40-character letter grid, and the same catalog.
+The view hides keys outside `CarGate.videoAllowed`; every tap also passes the current gate to
+`applyParkedKey`, which preserves the query when blocked. Keys are fixed 56 x 56 pt, with horizontal
+scrolling per row on narrow displays; results and the query remain readable when blocked. Actual car
+layout and gate transitions remain unverified. Query text is held only in memory and is never logged,
+saved or included in analytics; `search_performed` contains only surface and result-count bucket.
+
+No `CPSearchTemplate` is pushed on the iOS 26.5 target. The Xcode 26.5 header declares general
+API availability from iOS 12 but does not authorize categories; Apple's
+[CarPlay Developer Guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf)
+(2026-10-13, printed page 15) limits audio/video Search to iOS 27+. Unsupported templates throw at
+runtime. Reconsider template search only with an explicitly opened SDK/target update.

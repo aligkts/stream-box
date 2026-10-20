@@ -256,3 +256,11 @@ Owner gates:
 App Review wording (DRAFT, pending owner approval, OG2; not submitted):
 
 > Screen mirroring: the user starts an iOS screen broadcast from StreamBox's Cast tab using Apple's broadcast picker. While a CarPlay car is connected, StreamBox shows the broadcast on the car display only when the vehicle appears parked (based on location speed and the car's interface limits); video is hidden immediately otherwise and sound continues. It is meant for passengers and for use while parked. Apps that protect their content (DRM) cannot be mirrored and appear black; StreamBox does not bypass this. Nothing is recorded, stored or uploaded; the microphone is not used.
+
+## Search privacy (P2.4)
+
+Search runs against channel names and imported-video titles already on the device. It does not query
+providers, media servers, or remote movie catalogs. Typed text lives in memory only; StreamBox does
+not save search history, log the text, or send it to analytics. Search analytics contains only the
+phone/car surface and a result-count bucket (`0`, `1-10`, `>10`). This does not change OS keyboard
+behavior or a user's third-party keyboard settings.

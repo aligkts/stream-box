@@ -85,6 +85,38 @@ class ServerPlaybackTest {
 
     private val player get() = players.last()
 
+    private class DurationReporter : ServerProgressReporter {
+        val durations = mutableListOf<String>()
+        override fun started(entry: ServerEntry, positionMillis: Long) { durations += "started:${entry.durationMillis}" }
+        override fun progress(entry: ServerEntry, positionMillis: Long, paused: Boolean) {
+            durations += "progress:${entry.durationMillis}"
+        }
+        override fun stopped(entry: ServerEntry, positionMillis: Long) { durations += "stopped:${entry.durationMillis}" }
+    }
+
+    @Test fun reportsPlayerDurationWhenEntryHasNone() = runTest {
+        val durations = DurationReporter()
+        val session = session(progress = durations)
+        session.playServerItem(listOf(entry(1, startMillis = 0, durationMillis = 0)), 0, PlaybackSurface.PHONE)
+        player.duration = 7_200_000
+        player.play()
+        player.position = 70_000
+        advanceTimeBy(10_001)
+        runCurrent()
+        session.stop()
+        assertEquals(listOf("started:7200000", "progress:7200000", "stopped:7200000"), durations.durations)
+    }
+
+    @Test fun entryDurationKeptWhenPlayerKnowsNone() = runTest {
+        val durations = DurationReporter()
+        val session = session(progress = durations)
+        session.playServerItem(listOf(entry(1, durationMillis = 600_000)), 0, PlaybackSurface.PHONE)
+        player.duration = null
+        player.play()
+        session.stop()
+        assertEquals(listOf("started:600000", "stopped:600000"), durations.durations)
+    }
+
     @Test fun resumesFromServerPosition() = runTest {
         val session = session()
         val e = entry(1, startMillis = 60_000, durationMillis = 7_200_000)

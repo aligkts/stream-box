@@ -190,7 +190,7 @@ class PlaybackSession internal constructor(
     /** The last position of the current local video known to be good (the resume spot or the last periodic save). */
     private var savedLocalPositionMillis = 0L
     private var positionJob: Job? = null
-    private val server = ServerQueue(serverProgress)
+    private val server = ServerQueue(serverProgress) { activePlayer?.durationMillis() }
 
     /** The media-server source whose item is loaded; null when none is. Read-only: removing a source checks it. */
     val currentServerPlaylistId: String? get() = server.current?.playlistId

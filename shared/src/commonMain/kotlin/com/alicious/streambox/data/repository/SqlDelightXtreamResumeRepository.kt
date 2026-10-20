@@ -27,6 +27,8 @@ class SqlDelightXtreamResumeRepository(
     ) {
         withContext(io) {
             database.transaction {
+                // A report still queued when the playlist was removed must not bring its rows back.
+                database.playlistQueries.selectById(playlistId).executeAsOneOrNull() ?: return@transaction
                 val stored = queries.selectOne(playlistId, itemId).executeAsOneOrNull()?.duration_ms ?: 0L
                 // Strictly increasing so "newest first" holds even within one clock tick.
                 val latest = queries.selectMaxUpdatedAt().executeAsOne().MAX ?: 0L

@@ -26,6 +26,18 @@ class XtreamResumeReporterTest {
     private var clock = 1_000L
     private val repo = SqlDelightXtreamResumeRepository(database, now = { clock }, io = testDispatcher)
 
+    init {
+        // Saves only land for a playlist that exists.
+        listOf("x1", "p1", "p2").forEach { id ->
+            database.playlistQueries.insert(
+                id = id, name = id, source_type = SourceType.XTREAM.name, m3u_url = null, user_agent = null,
+                xtream_server_url = null, xtream_username = null, xtream_password = null, media_server_kind = null,
+                media_server_url = null, media_server_user_id = null, media_server_user_name = null,
+                created_at = 0, updated_at = 0,
+            )
+        }
+    }
+
     /** Not backgroundScope: advanceUntilIdle skips background work. Cancelled after each test. */
     private val reporterJob = Job()
 
@@ -122,5 +134,29 @@ class XtreamResumeReporterTest {
         advanceUntilIdle()
 
         assertEquals(600_000L, repo.positions("x1")["vod:1"]?.first)
+    }
+
+    @Test fun stoppingNearTheLearnedEndDropsFromContinueWatching() = runTest(testDispatcher) {
+        val reporter = reporter()
+        // The panel gave no duration; the session reports the player's once it is known.
+        val unknown = entry().copy(durationMillis = 0)
+        reporter.started(unknown, 0)
+        reporter.progress(unknown.copy(durationMillis = 7_200_000), 600_000, paused = false)
+        reporter.stopped(unknown.copy(durationMillis = 7_200_000), 7_195_000)
+        advanceUntilIdle()
+
+        assertEquals(7_195_000L to 7_200_000L, repo.positions("x1")["vod:1"])
+        assertTrue(repo.continueWatching("x1").isEmpty())
+    }
+
+    @Test fun saveAfterPlaylistDeletedWritesNothing() = runTest(testDispatcher) {
+        val playlists = SqlDelightPlaylistRepository(database)
+        playlists.upsertPlaylist(Playlist(id = "p1", name = "p1", sourceType = SourceType.XTREAM, createdAt = 0, updatedAt = 0))
+        repo.save("p1", "vod:1", "Movie One", 600_000, 7_200_000)
+
+        playlists.deletePlaylist("p1")
+        repo.save("p1", "vod:1", "Movie One", 650_000, 7_200_000)
+
+        assertTrue(repo.positions("p1").isEmpty())
     }
 }

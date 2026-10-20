@@ -32,9 +32,13 @@ internal const val SERVER_PROGRESS_INTERVAL_MILLIS = 10_000L
 
 /**
  * The session's media-server queue and report bookkeeping. Owned by [PlaybackSession]; every reporter call
- * is guarded, so a failing reporter never touches playback.
+ * is guarded, so a failing reporter never touches playback. Reports carry the larger of the entry's duration
+ * and [playerDuration], so a source that does not know the length (Xtream movies) still reports one.
  */
-internal class ServerQueue(private val reporter: ServerProgressReporter?) {
+internal class ServerQueue(
+    private val reporter: ServerProgressReporter?,
+    private val playerDuration: () -> Long? = { null },
+) {
     var entries: List<ServerEntry> = emptyList()
         private set
     var index: Int = -1
@@ -56,7 +60,7 @@ internal class ServerQueue(private val reporter: ServerProgressReporter?) {
 
     /** A player state after the resume seek: reports the start once, then play/pause changes. */
     fun onState(state: PlaybackState, positionMillis: () -> Long) {
-        val entry = current ?: return
+        val entry = withDuration(current ?: return)
         when {
             !started && (state is PlaybackState.Playing || state == PlaybackState.Ready) -> {
                 started = true
@@ -73,17 +77,26 @@ internal class ServerQueue(private val reporter: ServerProgressReporter?) {
     }
 
     fun tick(positionMillis: Long, paused: Boolean) {
-        val entry = current ?: return
+        val entry = withDuration(current ?: return)
         if (started) report { progress(entry, positionMillis, paused) }
     }
 
     /** The item is left (stop or other media): reports where it stopped and forgets the queue. */
     fun leave(positionMillis: () -> Long) {
         val entry = current
-        if (entry != null && started) report { stopped(entry, positionMillis()) }
+        if (entry != null && started) report { stopped(withDuration(entry), positionMillis()) }
         entries = emptyList()
         index = -1
         started = false
+    }
+
+    private fun withDuration(entry: ServerEntry): ServerEntry {
+        val known = try {
+            playerDuration() ?: 0
+        } catch (_: Throwable) {
+            0
+        }
+        return if (known > entry.durationMillis) entry.copy(durationMillis = known) else entry
     }
 
     private inline fun report(call: ServerProgressReporter.() -> Unit) {

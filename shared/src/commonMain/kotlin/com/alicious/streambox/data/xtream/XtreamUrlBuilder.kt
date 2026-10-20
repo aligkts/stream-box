@@ -53,7 +53,28 @@ object XtreamUrlBuilder {
         return "$base/live/${encode(username)}/${encode(password)}/$streamId.$ext"
     }
 
-    private fun encode(value: String): String = buildString(value.length) {
+    /** `{base}/movie/{user}/{pass}/{streamId}.{ext}`; a blank [extension] means `mp4`. */
+    fun movieUrl(baseUrl: String, username: String, password: String, streamId: String, extension: String?): String =
+        vodUrl("movie", baseUrl, username, password, streamId, extension)
+
+    /** `{base}/series/{user}/{pass}/{episodeId}.{ext}`; a blank [extension] means `mp4`. */
+    fun episodeUrl(baseUrl: String, username: String, password: String, episodeId: String, extension: String?): String =
+        vodUrl("series", baseUrl, username, password, episodeId, extension)
+
+    private fun vodUrl(
+        kind: String,
+        baseUrl: String,
+        username: String,
+        password: String,
+        id: String,
+        extension: String?,
+    ): String {
+        val base = normalizeBaseUrl(baseUrl) ?: baseUrl.trim().trimEnd('/')
+        val ext = extension.orEmpty().trim().removePrefix(".").ifEmpty { "mp4" }
+        return "$base/$kind/${encode(username)}/${encode(password)}/${encode(id)}.${encode(ext)}"
+    }
+
+    internal fun encode(value: String): String = buildString(value.length) {
         for (ch in value) {
             when {
                 ch.isLetterOrDigit() || ch in ".-*_" -> append(ch)

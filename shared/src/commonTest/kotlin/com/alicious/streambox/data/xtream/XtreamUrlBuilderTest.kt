@@ -50,4 +50,28 @@ class XtreamUrlBuilderTest {
     fun rejectsBlank() {
         assertNull(XtreamUrlBuilder.normalizeBaseUrl("   "))
     }
+
+    @Test
+    fun buildsMovieAndEpisodeUrls() {
+        assertEquals(
+            "http://panel.example:8080/movie/user/pass/5.mkv",
+            XtreamUrlBuilder.movieUrl("http://panel.example:8080/", "user", "pass", "5", "mkv"),
+        )
+        assertEquals(
+            "http://panel.example:8080/series/user/pass/9.mp4",
+            XtreamUrlBuilder.episodeUrl("http://panel.example:8080", "user", "pass", "9", "mp4"),
+        )
+    }
+
+    @Test
+    fun vodUrlsEncodeCredentialsAndDefaultExtension() {
+        assertEquals(
+            "http://h/movie/a%20b/p%2Fq/5.mp4",
+            XtreamUrlBuilder.movieUrl("http://h", "a b", "p/q", "5", "  "),
+        )
+        assertEquals(
+            "http://h/series/a%20b/p%2Fq/9.mp4",
+            XtreamUrlBuilder.episodeUrl("http://h", "a b", "p/q", "9", ""),
+        )
+    }
 }

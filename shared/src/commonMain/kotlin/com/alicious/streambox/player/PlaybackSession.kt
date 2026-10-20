@@ -192,6 +192,9 @@ class PlaybackSession internal constructor(
     private var positionJob: Job? = null
     private val server = ServerQueue(serverProgress)
 
+    /** The media-server source whose item is loaded; null when none is. Read-only: removing a source checks it. */
+    val currentServerPlaylistId: String? get() = server.current?.playlistId
+
     private val _subtitleTracks = MutableStateFlow<List<SubtitleTrack>>(emptyList())
     /** The engine's embedded tracks, then the external file (when one is loaded). */
     val subtitleTracks: StateFlow<List<SubtitleTrack>> = _subtitleTracks.asStateFlow()

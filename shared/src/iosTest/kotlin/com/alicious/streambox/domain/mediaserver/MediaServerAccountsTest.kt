@@ -20,6 +20,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -206,6 +208,40 @@ class MediaServerAccountsTest {
         assertEquals(first, again.deviceId())
     }
 
+    @Test fun removeFinishesDeletesWhenCancelledMidway() = runTest(testDispatcher) {
+        val id = (accounts.add("http://h:8096", "demo", password) as AddResult.Added).playlistId
+        val gate = DeleteGate()
+        repository.deleteGate = gate
+        events.clear()
+
+        val job = launch { accounts.remove(id) }
+        gate.entered.await() // logged out, secret deleted, row delete in flight
+        assertEquals(listOf("logout", "secret", "playlist"), events)
+        job.cancel()
+        gate.release.complete(Unit)
+        job.join()
+
+        assertNull(secrets.get(mediaServerTokenKey(id)))
+        assertNull(repository.getPlaylist(id), "row left behind after cancellation")
+    }
+
+    @Test fun addFailsWithoutRowWhenSecretWriteFails() = runTest(testDispatcher) {
+        val throwing = MediaServerAccounts(
+            api = api,
+            repository = repository,
+            secrets = object : SecretStore {
+                override fun get(key: String): String? = null
+                override fun set(key: String, value: String) = throw IllegalStateException("Keychain write failed (OSStatus -25299)")
+                override fun remove(key: String) = Unit
+            },
+            settings = settings,
+            clock = { 42L },
+        )
+
+        assertEquals(AddResult.Failed(MediaServerError.FAILED), throwing.add("http://h:8096", "demo", password))
+        assertTrue(repository.observePlaylists().first().isEmpty())
+    }
+
     private suspend fun assertNoPasswordStored() {
         repository.observePlaylists().first().forEach {
             assertFalse(it.toString().contains(password), "password in playlist row")
@@ -246,8 +282,20 @@ private class RecordingRepository(
     private val inner: PlaylistRepository,
     private val events: MutableList<String>,
 ) : PlaylistRepository by inner {
+    /** When set, the row delete waits for the gate first, as a slow database would. */
+    var deleteGate: DeleteGate? = null
+
     override suspend fun deletePlaylist(id: String) {
         events += "playlist"
+        deleteGate?.let { gate ->
+            gate.entered.complete(Unit)
+            gate.release.await()
+        }
         inner.deletePlaylist(id)
     }
+}
+
+private class DeleteGate {
+    val entered = CompletableDeferred<Unit>()
+    val release = CompletableDeferred<Unit>()
 }

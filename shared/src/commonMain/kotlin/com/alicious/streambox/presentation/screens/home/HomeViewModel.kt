@@ -6,6 +6,7 @@ import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
 import com.alicious.streambox.domain.model.Playlist
 import com.alicious.streambox.domain.model.SourceType
 import com.alicious.streambox.domain.repository.PlaylistRepository
+import com.alicious.streambox.player.PlaybackSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 class HomeViewModel(
     private val repository: PlaylistRepository,
     private val mediaServerAccounts: MediaServerAccounts,
+    private val session: PlaybackSession,
 ) : ViewModel() {
     val playlists: StateFlow<List<Playlist>> = repository
         .observePlaylists()
@@ -37,7 +39,13 @@ class HomeViewModel(
     }
 
     fun confirmDelete() {
+        // Taken and cleared at once, so a second tap cannot start a second removal.
         val playlist = _pendingDelete.value ?: return
+        _pendingDelete.value = null
+        if (playlist.sourceType == SourceType.MEDIA_SERVER && session.currentServerPlaylistId == playlist.id) {
+            // Its item stops (and reports where) while the token still works, instead of a dead session.
+            session.stop()
+        }
         viewModelScope.launch {
             // A media server is logged out first and its token deleted before the row.
             if (playlist.sourceType == SourceType.MEDIA_SERVER) {
@@ -45,7 +53,6 @@ class HomeViewModel(
             } else {
                 repository.deletePlaylist(playlist.id)
             }
-            _pendingDelete.value = null
         }
     }
 }

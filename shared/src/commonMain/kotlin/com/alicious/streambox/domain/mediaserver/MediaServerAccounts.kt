@@ -14,10 +14,12 @@ import com.alicious.streambox.platform.mediaServerTokenKey
 import com.alicious.streambox.util.nowEpochMs
 import com.alicious.streambox.util.randomId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface AddResult {
@@ -130,8 +132,11 @@ class MediaServerAccounts(
                 // Best effort: the source is removed either way, and nothing is logged.
             }
         }
-        secrets.remove(mediaServerTokenKey(playlistId))
-        repository.deletePlaylist(playlistId)
+        // Once logged out, both deletes finish even if the caller is cancelled: no token or row is left behind.
+        withContext(NonCancellable) {
+            secrets.remove(mediaServerTokenKey(playlistId))
+            repository.deletePlaylist(playlistId)
+        }
     }
 
     /** A random id created once and kept in settings; servers use it to tell this install's sessions apart. */

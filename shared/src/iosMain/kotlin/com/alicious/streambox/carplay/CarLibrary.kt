@@ -69,7 +69,7 @@ class CarLibrary(
      */
     fun play(playlistId: String, items: List<MediaNode>, node: MediaNode): Boolean {
         if (!node.playable) return false
-        if (session.isPlayingServerItem(node.id)) return true
+        if (session.isPlayingServerItem(playlistId, node.id)) return true
         val source = if (items == roots[playlistId]) listOf(node) else items
         if (orderForPlayback(source).none { it.id == node.id }) return false
         scope.launch {

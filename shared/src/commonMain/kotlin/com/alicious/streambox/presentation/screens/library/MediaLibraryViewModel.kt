@@ -190,7 +190,7 @@ class MediaLibraryViewModel(
     fun play(node: MediaNode): Boolean {
         if (!node.playable) return false
         val src = source ?: return false
-        if (session.isPlayingServerItem(node.id)) return true
+        if (session.isPlayingServerItem(playlistId, node.id)) return true
         val top = levels.last()
         val nodes = if (top.items.none { it.id == node.id } && top.continueWatching.any { it.id == node.id }) {
             listOf(node)

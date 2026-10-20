@@ -192,7 +192,7 @@ class PlaybackSession internal constructor(
     private var positionJob: Job? = null
     private val server = ServerQueue(serverProgress) { activePlayer?.durationMillis() }
 
-    /** The media-server source whose item is loaded; null when none is. Read-only: removing a source checks it. */
+    /** The media-server or Xtream source whose item is loaded; null when none is. Read-only: removing a source checks it. */
     val currentServerPlaylistId: String? get() = server.current?.playlistId
 
     private val _subtitleTracks = MutableStateFlow<List<SubtitleTrack>>(emptyList())
@@ -356,7 +356,8 @@ class PlaybackSession internal constructor(
         playJob = scope.launch {
             stopBarrier?.await()
             // The list may still hold the old resume spot of an item that just played to its end.
-            val restartFromBeginning = _external.value?.serverItemId == entry.itemId && isLocalVideoFinished()
+            val restartFromBeginning = currentServerPlaylistId == entry.playlistId &&
+                _external.value?.serverItemId == entry.itemId && isLocalVideoFinished()
             leaveLocalVideo()
             resetSubtitles() // a reload may have finished for the old video while this request waited
             resetCandidates()

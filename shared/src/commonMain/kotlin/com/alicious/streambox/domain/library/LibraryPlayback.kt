@@ -9,14 +9,14 @@ import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.ServerEntry
 
 /**
- * True while [itemId] is the session's server item and has not failed, ended or played to its end (AVPlayer
- * reports that as Paused): tapping it again adopts it instead of restarting. The session does not expose the
- * item's source, so only the item id is compared.
+ * True while [playlistId]'s [itemId] is the session's server item and has not failed, ended or played to its end
+ * (AVPlayer reports that as Paused): tapping it again adopts it instead of restarting. The playlist is compared
+ * too, since two sources can use the same item id.
  */
-internal fun PlaybackSession.isPlayingServerItem(itemId: String): Boolean {
+internal fun PlaybackSession.isPlayingServerItem(playlistId: String, itemId: String): Boolean {
     val current = state.value
-    return external.value?.serverItemId == itemId && current !is PlaybackState.Error && current != PlaybackState.Ended &&
-        !isLocalVideoFinished()
+    return currentServerPlaylistId == playlistId && external.value?.serverItemId == itemId &&
+        current !is PlaybackState.Error && current != PlaybackState.Ended && !isLocalVideoFinished()
 }
 
 /**

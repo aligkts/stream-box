@@ -384,9 +384,9 @@ class ServerPlaybackTest {
         val e = entry(1, startMillis = 60_000, durationMillis = 600_000)
         session.playServerItem(listOf(e), 0, PlaybackSurface.PHONE)
         player.play()
-        assertTrue(session.isPlayingServerItem("item1"))
+        assertTrue(session.isPlayingServerItem("srv", "item1"))
         player.finishAsPaused(600_000)
-        assertFalse(session.isPlayingServerItem("item1")) // a re-tap starts it fresh instead of adopting it
+        assertFalse(session.isPlayingServerItem("srv", "item1")) // a re-tap starts it fresh instead of adopting it
 
         // The list may still hold the old resume spot; the finished item starts from the beginning.
         val seeksBefore = player.seeks.size
@@ -394,6 +394,21 @@ class ServerPlaybackTest {
         assertEquals(2, player.mediaCalls.size)
         player.mutableState.value = PlaybackState.Ready
         assertEquals(seeksBefore, player.seeks.size)
+    }
+
+    @Test fun finishedItemOfAnotherPlaylistWithTheSameIdResumesAtItsOwnSpot() = runTest {
+        val session = session()
+        session.playServerItem(listOf(entry(1, startMillis = 60_000, durationMillis = 600_000)), 0, PlaybackSurface.PHONE)
+        player.play()
+        player.finishAsPaused(600_000)
+
+        assertFalse(session.isPlayingServerItem("other", "item1"))
+        // Same item id, other playlist: not "the item that just ended", so its own resume spot applies.
+        val other = entry(1, startMillis = 90_000, durationMillis = 600_000).copy(playlistId = "other")
+        session.playServerItem(listOf(other), 0, PlaybackSurface.PHONE)
+        assertEquals("other", session.currentServerPlaylistId)
+        player.mutableState.value = PlaybackState.Ready
+        assertEquals(90_000L, player.seeks.last())
     }
 
     @Test fun pausedServerItemMidwayIsStillAdopted() = runTest {
@@ -404,6 +419,7 @@ class ServerPlaybackTest {
         player.position = 300_000
         player.pause()
         assertFalse(session.isLocalVideoFinished())
-        assertTrue(session.isPlayingServerItem("item1"))
+        assertTrue(session.isPlayingServerItem("srv", "item1"))
+        assertFalse(session.isPlayingServerItem("other", "item1")) // same id from another source is not adopted
     }
 }

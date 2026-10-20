@@ -3,6 +3,7 @@ package com.alicious.streambox.di
 import app.cash.sqldelight.driver.native.inMemoryDriver
 import com.alicious.streambox.data.local.DatabaseDriverFactory
 import com.alicious.streambox.db.StreamBoxDatabase
+import com.alicious.streambox.domain.library.LibrarySources
 import com.alicious.streambox.platform.InMemorySecretStore
 import com.alicious.streambox.player.StreamPlayerFactory
 import com.alicious.streambox.presentation.components.NowPlayingBarViewModel
@@ -90,6 +91,8 @@ class KoinGraphTest {
             if (failures.isNotEmpty()) fail("Unresolvable Koin definitions:\n" + failures.joinToString("\n"))
             val missing = expectedViewModels - resolved
             assertTrue(missing.isEmpty(), "View models not registered: ${missing.map { it.simpleName }}")
+            // The phone Library screen and the car window both resolve their sources through this.
+            assertTrue(LibrarySources::class in resolved, "LibrarySources not registered")
             assertTrue(definitions.any { it.kind == Kind.Singleton }, "No singles found")
         } finally {
             runCatching { koin.get<HttpClient>().close() }

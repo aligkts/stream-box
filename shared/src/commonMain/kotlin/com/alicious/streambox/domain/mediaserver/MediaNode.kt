@@ -28,6 +28,8 @@ data class MediaNode(
     val seasonNumber: Int?,
     val episodeNumber: Int?,
     val seriesName: String?,
+    /** The file extension an Xtream movie or episode is served with; null for media servers. */
+    val containerExtension: String? = null,
 )
 
 data class MediaPage(val items: List<MediaNode>, val total: Int)

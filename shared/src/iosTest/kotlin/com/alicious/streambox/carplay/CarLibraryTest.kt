@@ -2,6 +2,8 @@ package com.alicious.streambox.carplay
 
 import com.alicious.streambox.data.mediaserver.MediaServerApi
 import com.alicious.streambox.data.mediaserver.MediaServerUrls
+import com.alicious.streambox.domain.library.LibrarySources
+import com.alicious.streambox.domain.library.MediaServerLibrarySource
 import com.alicious.streambox.domain.mediaserver.MediaNode
 import com.alicious.streambox.domain.mediaserver.MediaNodeKind
 import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
@@ -116,7 +118,8 @@ class CarLibraryTest {
             scope = scope,
         )
         var n = 0
-        return Fixture(CarLibrary(accounts, api, session, scope, newPlaySessionId = { "psid${++n}" }), session)
+        val sources = LibrarySources { id -> MediaServerLibrarySource(id, accounts, api, newPlaySessionId = { "psid${++n}" }) }
+        return Fixture(CarLibrary(sources, session, scope), session)
     }
 
     private fun node(id: String, kind: MediaNodeKind) = MediaNode(

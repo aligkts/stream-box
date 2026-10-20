@@ -11,6 +11,9 @@ import com.alicious.streambox.crash.CrashReporter
 import com.alicious.streambox.crash.createPlatformCrashReporter
 import com.alicious.streambox.data.local.DatabaseDriverFactory
 import com.alicious.streambox.data.mediaserver.MediaServerApi
+import com.alicious.streambox.domain.library.DefaultLibrarySources
+import com.alicious.streambox.domain.library.LibrarySources
+import com.alicious.streambox.domain.library.MediaServerLibrarySource
 import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
 import com.alicious.streambox.domain.mediaserver.MediaServerProgressReporter
 import com.alicious.streambox.platform.platformAppVersion
@@ -127,6 +130,15 @@ fun appModule(
     single {
         MediaServerAccounts(api = get(), repository = get(), secrets = get(), settings = get())
     }
+    single<LibrarySources> {
+        val accounts = get<MediaServerAccounts>()
+        val api = get<MediaServerApi>()
+        DefaultLibrarySources(
+            playlists = get(),
+            mediaServer = { playlistId -> MediaServerLibrarySource(playlistId, accounts, api) },
+            xtream = { null },
+        )
+    }
     single {
         MediaServerProgressReporter(
             accounts = get(),
@@ -196,8 +208,7 @@ fun appModule(
     viewModel { (playlistId: String) ->
         MediaLibraryViewModel(
             playlistId = playlistId,
-            accounts = get(),
-            api = get(),
+            sources = get(),
             session = get(),
             playlists = get(),
         )

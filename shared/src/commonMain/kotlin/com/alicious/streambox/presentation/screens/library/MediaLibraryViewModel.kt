@@ -2,12 +2,12 @@ package com.alicious.streambox.presentation.screens.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.alicious.streambox.data.mediaserver.MediaServerApi
 import com.alicious.streambox.data.mediaserver.MediaServerError
 import com.alicious.streambox.data.mediaserver.MediaServerUrls
 import com.alicious.streambox.data.mediaserver.mediaServerErrorText
+import com.alicious.streambox.domain.library.LibrarySource
+import com.alicious.streambox.domain.library.LibrarySources
 import com.alicious.streambox.domain.mediaserver.MediaNode
-import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
 import com.alicious.streambox.domain.mediaserver.MediaServerConnection
 import com.alicious.streambox.domain.mediaserver.orderForPlayback
 import com.alicious.streambox.domain.repository.PlaylistRepository
@@ -15,7 +15,6 @@ import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.PlaybackSurface
 import com.alicious.streambox.player.ServerEntry
-import com.alicious.streambox.util.randomId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,17 +46,15 @@ data class MediaLibraryUi(
 }
 
 /**
- * Browses one Jellyfin/Emby source and plays its items in order through the [PlaybackSession].
+ * Browses one on-demand library (its [LibrarySource]) and plays its items in order through the [PlaybackSession].
  * Each visited level is kept, so going back shows it again at once, then quietly refreshes it. Nothing here logs:
- * the connection and the stream URLs carry the token.
+ * the stream URLs carry credentials.
  */
 class MediaLibraryViewModel(
     private val playlistId: String,
-    private val accounts: MediaServerAccounts,
-    private val api: MediaServerApi,
+    private val sources: LibrarySources,
     private val session: PlaybackSession,
     private val playlists: PlaylistRepository? = null,
-    private val newPlaySessionId: () -> String = ::randomId,
 ) : ViewModel() {
 
     private data class Level(
@@ -73,7 +70,8 @@ class MediaLibraryViewModel(
 
     private var levels: List<Level> = listOf(Level(node = null))
     private var serverName = ""
-    private var connection: MediaServerConnection? = null
+    /** Resolved on the first load; null until then or when the playlist has no library. */
+    private var source: LibrarySource? = null
 
     /** Bumped by every navigation and load: a response for an older generation is dropped. */
     private var generation = 0
@@ -133,12 +131,11 @@ class MediaLibraryViewModel(
         val gen = generation
         loadJob = viewModelScope.launch {
             try {
-                val c = accounts.connection(playlistId) ?: return@launch
+                val src = source() ?: return@launch
                 if (gen != generation) return@launch
-                connection = c
-                var updated = fetch(c, top.copy(items = emptyList(), total = 0), append = false)
+                var updated = fetch(src, top.copy(items = emptyList(), total = 0), append = false)
                 while (updated.items.size < top.items.size && updated.items.size < updated.total) {
-                    val next = fetch(c, updated, append = true)
+                    val next = fetch(src, updated, append = true)
                     if (next.items.size == updated.items.size) break
                     updated = next
                 }
@@ -174,7 +171,8 @@ class MediaLibraryViewModel(
         _ui.update { it.copy(loading = true) }
         signInJob = viewModelScope.launch {
             val error = try {
-                accounts.signInAgain(playlistId, password)
+                val src = source()
+                if (src == null) MediaServerError.FAILED else src.signInAgain(password)
             } finally {
                 _ui.update { it.copy(password = "") }
             }
@@ -194,16 +192,27 @@ class MediaLibraryViewModel(
      */
     fun play(node: MediaNode): Boolean {
         if (!node.playable) return false
-        val c = connection ?: return false
+        val src = source ?: return false
         if (session.isPlayingServerItem(node.id)) return true
         val top = levels.last()
-        val source = if (top.items.none { it.id == node.id } && top.continueWatching.any { it.id == node.id }) {
+        val nodes = if (top.items.none { it.id == node.id } && top.continueWatching.any { it.id == node.id }) {
             listOf(node)
         } else {
             top.items
         }
-        val (entries, index) = serverQueue(playlistId, c, source, node, newPlaySessionId) ?: return false
-        session.playServerItem(entries, index, PlaybackSurface.PHONE)
+        if (orderForPlayback(nodes).none { it.id == node.id }) return false
+        // The source reads its connection fresh, so a token replaced by signing in again is used at once.
+        viewModelScope.launch {
+            val queue = try {
+                src.queue(nodes, node)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null // Quiet, like a missing session: nothing starts.
+            }
+            val (entries, index) = queue ?: return@launch
+            session.playServerItem(entries, index, PlaybackSurface.PHONE)
+        }
         return true
     }
 
@@ -233,14 +242,13 @@ class MediaLibraryViewModel(
         _ui.update { it.copy(loading = true, error = if (it.signInRequired) it.error else null) }
         loadJob = viewModelScope.launch {
             try {
-                val c = accounts.connection(playlistId)
+                val src = source()
                 if (gen != generation) return@launch
-                if (c == null) {
-                    _ui.update { it.copy(loading = false, signInRequired = true, error = MediaServerError.SIGN_IN_AGAIN) }
+                if (src == null) {
+                    _ui.update { it.copy(loading = false, error = MediaServerError.FAILED) }
                     return@launch
                 }
-                connection = c
-                val updated = fetch(c, target, append)
+                val updated = fetch(src, target, append)
                 if (gen != generation) return@launch
                 levels = levels.dropLast(1) + updated
                 failedAppend = false
@@ -250,36 +258,36 @@ class MediaLibraryViewModel(
                 throw e
             } catch (e: Exception) {
                 if (gen != generation) return@launch
-                val error = mediaServerErrorText(e)
+                val src = source
+                val error = src?.error(e) ?: mediaServerErrorText(e)
                 failedAppend = append
                 _ui.update {
                     it.copy(
                         loading = false,
                         error = error,
-                        signInRequired = it.signInRequired || error == MediaServerError.SIGN_IN_AGAIN,
+                        signInRequired = it.signInRequired ||
+                            (error == MediaServerError.SIGN_IN_AGAIN && src?.supportsSignInAgain == true),
                     )
                 }
             }
         }
     }
 
-    private suspend fun fetch(c: MediaServerConnection, target: Level, append: Boolean): Level {
+    private suspend fun source(): LibrarySource? = source ?: sources.forPlaylist(playlistId)?.also { source = it }
+
+    private suspend fun fetch(src: LibrarySource, target: Level, append: Boolean): Level {
         val parent = target.node
         if (parent == null) {
-            val libraries = api.libraries(c)
-            val resume = try {
-                api.continueWatching(c)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Continue watching is extra: only an ended session stops the root from showing.
-                if (mediaServerErrorText(e) == MediaServerError.SIGN_IN_AGAIN) throw e
-                emptyList()
-            }
-            return target.copy(items = libraries, continueWatching = resume, total = libraries.size, loaded = true)
+            val root = src.root()
+            return target.copy(
+                items = root.items,
+                continueWatching = root.continueWatching,
+                total = root.items.size,
+                loaded = true,
+            )
         }
         val base = if (append) target.items else emptyList()
-        val page = api.children(c, parent, startIndex = base.size)
+        val page = src.children(parent, startIndex = base.size)
         val seen = base.mapTo(HashSet()) { it.id }
         val fresh = page.items.filter { seen.add(it.id) }
         val items = base + fresh

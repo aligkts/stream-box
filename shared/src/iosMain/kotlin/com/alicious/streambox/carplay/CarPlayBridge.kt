@@ -70,8 +70,7 @@ object CarPlayBridge {
         ensureStarted()
         val koin = KoinPlatform.getKoin()
         CarLibrary(
-            accounts = koin.get(),
-            api = koin.get(),
+            sources = koin.get(),
             session = koin.get(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
         )

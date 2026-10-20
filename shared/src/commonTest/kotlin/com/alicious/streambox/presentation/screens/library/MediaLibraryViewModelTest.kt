@@ -3,6 +3,8 @@ package com.alicious.streambox.presentation.screens.library
 import com.alicious.streambox.data.mediaserver.MediaServerApi
 import com.alicious.streambox.data.mediaserver.MediaServerError
 import com.alicious.streambox.data.mediaserver.MediaServerUrls
+import com.alicious.streambox.domain.library.LibrarySources
+import com.alicious.streambox.domain.library.MediaServerLibrarySource
 import com.alicious.streambox.domain.mediaserver.MediaNode
 import com.alicious.streambox.domain.mediaserver.MediaNodeKind
 import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
@@ -140,11 +142,9 @@ class MediaLibraryViewModelTest {
         var n = 0
         return MediaLibraryViewModel(
             playlistId = "srv",
-            accounts = accounts,
-            api = api,
+            sources = LibrarySources { id -> MediaServerLibrarySource(id, accounts, api, newPlaySessionId = { "psid${++n}" }) },
             session = session,
             playlists = repository,
-            newPlaySessionId = { "psid${++n}" },
         ).also { advanceUntilIdle() }
     }
 

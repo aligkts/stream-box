@@ -234,7 +234,8 @@ class MediaServerApi(
     }
 }
 
-enum class MediaServerError { WRONG_CREDENTIALS, NOT_A_SERVER, UNREACHABLE, SIGN_IN_AGAIN, FAILED }
+/** [ACCOUNT_REJECTED]: an Xtream panel refused the stored account; it is fixed in the source settings. */
+enum class MediaServerError { WRONG_CREDENTIALS, NOT_A_SERVER, UNREACHABLE, SIGN_IN_AGAIN, ACCOUNT_REJECTED, FAILED }
 
 /** Maps a failure to a fixed category; the exception's message (which may hold a URL) is never used. */
 fun mediaServerErrorText(e: Throwable, duringSignIn: Boolean = false): MediaServerError = when (e) {

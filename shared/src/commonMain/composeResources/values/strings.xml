@@ -37,6 +37,7 @@
     <string name="media_server_error_credentials">Wrong username or password.</string>
     <string name="media_server_error_not_server">This isn't a Jellyfin or Emby server.</string>
     <string name="media_server_error_unreachable">Can't reach the server. Check the address and your network.</string>
+    <string name="media_server_error_account_rejected">The server rejected this account. Check it in the source settings.</string>
     <string name="media_server_error_failed">Something went wrong. Try again.</string>
     <string name="media_server_sign_in">Sign in</string>
     <string name="media_library">Library</string>

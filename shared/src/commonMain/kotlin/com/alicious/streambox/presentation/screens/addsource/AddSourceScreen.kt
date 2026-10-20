@@ -48,6 +48,7 @@ import com.alicious.streambox.resources.connect_xtream
 import com.alicious.streambox.resources.hide
 import com.alicious.streambox.resources.import_playlist
 import com.alicious.streambox.resources.m3u_url
+import com.alicious.streambox.resources.media_server_error_account_rejected
 import com.alicious.streambox.resources.media_server_error_credentials
 import com.alicious.streambox.resources.media_server_error_failed
 import com.alicious.streambox.resources.media_server_error_not_server
@@ -315,6 +316,7 @@ internal fun mediaServerErrorText(error: MediaServerError): String = stringResou
         MediaServerError.WRONG_CREDENTIALS -> Res.string.media_server_error_credentials
         MediaServerError.NOT_A_SERVER -> Res.string.media_server_error_not_server
         MediaServerError.UNREACHABLE -> Res.string.media_server_error_unreachable
+        MediaServerError.ACCOUNT_REJECTED -> Res.string.media_server_error_account_rejected
         MediaServerError.SIGN_IN_AGAIN, MediaServerError.FAILED -> Res.string.media_server_error_failed
     },
 )

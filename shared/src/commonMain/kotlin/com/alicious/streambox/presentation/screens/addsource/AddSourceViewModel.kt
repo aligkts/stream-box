@@ -89,8 +89,9 @@ class AddSourceViewModel(
         }
     }
 
+    /** Leaving or entering a tab drops a typed media-server password: it only lives for one attempt. */
     fun onTabChange(tab: AddSourceTab) =
-        _state.update { it.copy(tab = tab, errorMessage = null, mediaServerError = null) }
+        _state.update { it.copy(tab = tab, errorMessage = null, mediaServerError = null, mediaServerPassword = "") }
 
     fun onNameChange(value: String) = _state.update { it.copy(name = value, errorMessage = null) }
     fun onM3uUrlChange(value: String) = _state.update { it.copy(m3uUrl = value, errorMessage = null) }

@@ -135,4 +135,15 @@ class AddSourceMediaServerTest {
         model.onMediaServerUsernameChange(" ")
         assertFalse(model.state.value.canSubmit)
     }
+
+    @Test fun tabChangeClearsMediaServerPassword() = runTest(testDispatcher) {
+        val model = model()
+        model.fill()
+        assertEquals("s3cret-pw", model.state.value.mediaServerPassword)
+        model.onTabChange(AddSourceTab.M3U)
+        assertEquals("", model.state.value.mediaServerPassword)
+        model.onTabChange(AddSourceTab.MEDIA_SERVER)
+        assertEquals("", model.state.value.mediaServerPassword)
+        assertEquals("http://192.168.1.5:8096", model.state.value.mediaServerUrl) // only the password is dropped
+    }
 }

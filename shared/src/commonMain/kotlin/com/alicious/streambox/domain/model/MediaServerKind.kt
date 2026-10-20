@@ -6,8 +6,7 @@ enum class MediaServerKind {
     ;
 
     companion object {
-        fun fromStorage(value: String): MediaServerKind =
-            entries.firstOrNull { it.name == value }
-                ?: error("Unknown MediaServerKind: $value")
+        /** Null for a value this version does not know (e.g. written by a newer app), instead of a crash. */
+        fun fromStorage(value: String): MediaServerKind? = entries.firstOrNull { it.name == value }
     }
 }

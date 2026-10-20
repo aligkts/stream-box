@@ -8,7 +8,7 @@ import com.alicious.streambox.fakes.FakePlaylistRepository
 import com.alicious.streambox.fakes.FakeSettingsRepository
 import com.alicious.streambox.fakes.FakeStreamPlayer
 import com.alicious.streambox.fakes.RecordingAnalytics
-import com.alicious.streambox.presentation.screens.library.isPlayingServerItem
+import com.alicious.streambox.domain.library.isPlayingServerItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope

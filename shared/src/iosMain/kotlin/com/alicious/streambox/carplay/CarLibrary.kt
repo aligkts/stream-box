@@ -9,7 +9,7 @@ import com.alicious.streambox.domain.mediaserver.orderForPlayback
 import com.alicious.streambox.domain.mediaserver.playbackOrder
 import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.PlaybackSurface
-import com.alicious.streambox.presentation.screens.library.isPlayingServerItem
+import com.alicious.streambox.domain.library.isPlayingServerItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ensureActive

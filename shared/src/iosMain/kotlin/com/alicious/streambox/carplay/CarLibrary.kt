@@ -12,6 +12,7 @@ import com.alicious.streambox.player.PlaybackSurface
 import com.alicious.streambox.domain.library.isPlayingServerItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
@@ -36,6 +37,9 @@ class CarLibrary(
      * Touched only on [scope]'s dispatcher.
      */
     private val roots = mutableMapOf<String, List<MediaNode>>()
+
+    /** The last tap's queue lookup; a newer tap cancels it. Touched only on [scope]'s dispatcher. */
+    private var playJob: Job? = null
 
     /** [parent] null is the root: Continue watching first, then the libraries. */
     fun load(playlistId: String, parent: MediaNode?, onResult: (CarLibraryResult) -> Unit): Cancellable {
@@ -65,14 +69,21 @@ class CarLibrary(
      * Plays [node] with the playable items of [items] as its queue, in (season, episode, name) order, like the
      * phone. A Continue watching item plays on its own; the item that is already playing is adopted. The source
      * reads its connection fresh for every tap, so a token replaced by signing in again is used at once.
-     * True when it plays or adopts (the car then shows its player); false when [node] cannot play from [items].
+     * [onStarted] (the car shows its player) runs at once for an adopted item, and otherwise on [scope]'s dispatcher
+     * once the session was asked to play it: not when no queue comes, and not for a tap that a later tap replaced
+     * (the last tap wins). False when [node] cannot play from [items].
      */
-    fun play(playlistId: String, items: List<MediaNode>, node: MediaNode): Boolean {
+    fun play(playlistId: String, items: List<MediaNode>, node: MediaNode, onStarted: () -> Unit = {}): Boolean {
         if (!node.playable) return false
-        if (session.isPlayingServerItem(playlistId, node.id)) return true
+        if (session.isPlayingServerItem(playlistId, node.id)) {
+            playJob?.cancel()
+            onStarted()
+            return true
+        }
         val source = if (items == roots[playlistId]) listOf(node) else items
         if (orderForPlayback(source).none { it.id == node.id }) return false
-        scope.launch {
+        playJob?.cancel()
+        playJob = scope.launch {
             val queue = try {
                 sources.forPlaylist(playlistId)?.queue(source, node)
             } catch (e: CancellationException) {
@@ -81,7 +92,9 @@ class CarLibrary(
                 null // Quiet, like a missing session: nothing starts.
             }
             val (entries, index) = queue ?: return@launch
+            ensureActive()
             session.playServerItem(entries, index, PlaybackSurface.CAR)
+            onStarted()
         }
         return true
     }

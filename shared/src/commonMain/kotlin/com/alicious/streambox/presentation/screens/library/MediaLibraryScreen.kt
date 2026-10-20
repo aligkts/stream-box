@@ -90,7 +90,7 @@ fun MediaLibraryScreen(
     // TODO: move to NavigationEventHandler (navigationevent-compose) once it resolves for iOS; BackHandler is deprecated.
     BackHandler(enabled = ui.path.isNotEmpty()) { viewModel.back() }
 
-    val play: (MediaNode) -> Unit = { node -> if (viewModel.play(node)) onPlay() }
+    val play: (MediaNode) -> Unit = { node -> viewModel.play(node, onPlaying = onPlay) }
     val open: (MediaNode) -> Unit = { node -> if (node.playable) play(node) else viewModel.open(node) }
 
     Column(

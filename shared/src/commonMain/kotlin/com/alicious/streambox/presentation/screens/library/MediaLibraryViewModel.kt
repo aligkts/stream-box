@@ -14,6 +14,7 @@ import com.alicious.streambox.player.PlaybackSession
 import com.alicious.streambox.player.PlaybackSurface
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,6 +75,8 @@ class MediaLibraryViewModel(
     private var generation = 0
     private var loadJob: Job? = null
     private var signInJob: Job? = null
+    /** The last tap's queue lookup; a newer tap cancels it. */
+    private var playJob: Job? = null
     /** The last failed load was a "Load more"; Retry repeats that instead of reloading the level. */
     private var failedAppend = false
     private var resumedOnce = false
@@ -185,12 +188,18 @@ class MediaLibraryViewModel(
     /**
      * Plays [node] with the playable items of the current list as its queue, in (season, episode, name)
      * order. A Continue watching item plays on its own. The item that is already playing is adopted
-     * instead of restarted. True when the screen should open the player.
+     * instead of restarted. [onPlaying] (the screen opens the player) runs at once for an adopted item, and
+     * otherwise only once the session was asked to play it: not when no queue comes, and not for a tap that a
+     * later tap replaced (the last tap wins). False when [node] cannot play from the current list.
      */
-    fun play(node: MediaNode): Boolean {
+    fun play(node: MediaNode, onPlaying: () -> Unit = {}): Boolean {
         if (!node.playable) return false
         val src = source ?: return false
-        if (session.isPlayingServerItem(playlistId, node.id)) return true
+        if (session.isPlayingServerItem(playlistId, node.id)) {
+            playJob?.cancel()
+            onPlaying()
+            return true
+        }
         val top = levels.last()
         val nodes = if (top.items.none { it.id == node.id } && top.continueWatching.any { it.id == node.id }) {
             listOf(node)
@@ -198,8 +207,9 @@ class MediaLibraryViewModel(
             top.items
         }
         if (orderForPlayback(nodes).none { it.id == node.id }) return false
+        playJob?.cancel()
         // The source reads its connection fresh, so a token replaced by signing in again is used at once.
-        viewModelScope.launch {
+        playJob = viewModelScope.launch {
             val queue = try {
                 src.queue(nodes, node)
             } catch (e: CancellationException) {
@@ -208,7 +218,9 @@ class MediaLibraryViewModel(
                 null // Quiet, like a missing session: nothing starts.
             }
             val (entries, index) = queue ?: return@launch
+            ensureActive()
             session.playServerItem(entries, index, PlaybackSurface.PHONE)
+            onPlaying()
         }
         return true
     }

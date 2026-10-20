@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Phone taps on playable items: which playlist's item plays, and when the player opens. */
@@ -87,6 +88,51 @@ class MediaLibraryPlayTest {
         players.last().play()
         advanceUntilIdle()
         assertTrue("B/vod:1" in saved, "B's resume row is written")
+    }
+
+    @Test fun twoQuickTapsPlayTheSecondItemAndOpenThePlayerOnce() = runTest(testDispatcher) {
+        val session = session()
+        val vm = model("A", session)
+        val gate = CompletableDeferred<Unit>().also { sources.getValue("A").gates["vod:1"] = it }
+        val opened = mutableListOf<String>()
+
+        assertTrue(vm.play(vm.ui.value.items.first { it.id == "vod:1" }) { opened += "vod:1" })
+        assertTrue(opened.isEmpty(), "the player opens only once something plays")
+        assertTrue(vm.play(vm.ui.value.items.first { it.id == "vod:2" }) { opened += "vod:2" })
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("vod:2", session.external.value?.serverItemId)
+        assertEquals(listOf("http://127.0.0.1:9/A/vod:2.mp4"), players.flatMap { p -> p.mediaCalls.map { it.first } })
+        assertEquals(listOf("vod:2"), opened)
+    }
+
+    @Test fun noQueueOpensNoPlayer() = runTest(testDispatcher) {
+        val session = session()
+        val vm = model("A", session)
+        sources.getValue("A").noQueue = true
+        val opened = mutableListOf<String>()
+
+        vm.play(vm.ui.value.items.first { it.id == "vod:1" }) { opened += "vod:1" }
+        advanceUntilIdle()
+
+        assertNull(session.external.value)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test fun adoptingThePlayingItemOpensThePlayerAtOnce() = runTest(testDispatcher) {
+        val session = session()
+        val vm = model("A", session)
+        val node = vm.ui.value.items.first { it.id == "vod:1" }
+        vm.play(node)
+        advanceUntilIdle()
+        players.last().play()
+        sources.getValue("A").gates["vod:1"] = CompletableDeferred() // a new queue would never come
+
+        val opened = mutableListOf<String>()
+        assertTrue(vm.play(node) { opened += "vod:1" })
+        assertEquals(listOf("vod:1"), opened)
+        assertEquals(1, players.last().mediaCalls.size)
     }
 }
 

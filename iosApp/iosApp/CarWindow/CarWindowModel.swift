@@ -157,9 +157,9 @@ final class CarWindowModel: ObservableObject {
     /// Plays a server item through the same player as the user's own videos; its picture stays behind the gate.
     func play(_ node: MediaNode) {
         guard node.playable, let serverId = libraryServerId else { return }
-        // The player opens only when the item plays or the playing item is adopted.
-        if CarPlayBridge.shared.library.play(playlistId: serverId, items: libraryItems, node: node) {
-            playerVisible = true
+        // The player opens only once the item was started or the playing item is adopted; a later tap wins.
+        _ = CarPlayBridge.shared.library.play(playlistId: serverId, items: libraryItems, node: node) { [weak self] in
+            self?.playerVisible = true
         }
     }
 

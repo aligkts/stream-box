@@ -82,6 +82,21 @@ class PlaybackSessionTest {
 
     private val player get() = players.last()
 
+    @Test fun browserMediaIsNotACast() = runTest {
+        val session = session()
+        session.play("a", queue, PlaybackSurface.PHONE)
+        session.playBrowser("https://browser.test/secret?token=private", PlaybackSurface.PHONE)
+        assertEquals("Browser video", session.external.value?.title)
+        assertTrue(session.external.value?.isBrowser == true)
+        assertNull(session.current.value)
+        assertFalse(session.hasNext.value)
+        assertFalse(session.hasPrevious.value)
+        players.last().mutableState.value = PlaybackState.Playing
+        players.last().mutableState.value = PlaybackState.Error("failed")
+        assertFalse(analytics.events.any { it.first == AnalyticsEvents.CAST_PLAY_SUCCEEDED || it.first == AnalyticsEvents.CAST_PLAY_FAILED })
+        assertFalse(analytics.events.any { it.second.values.any { value -> "private" in value || "browser.test" in value } })
+    }
+
     @Test
     fun play_setsCurrentAndStartsMedia() = runTest {
         val session = session()

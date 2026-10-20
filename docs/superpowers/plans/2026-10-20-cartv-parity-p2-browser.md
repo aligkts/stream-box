@@ -1,0 +1,60 @@
+# P2.5 Browser Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** iPhone-only temporary browser with explicit favorites and user-selected video transfer to the existing phone/car session.
+**Architecture:** Shared BrowserFavorites validates bounded JSON in app_setting; PlaybackSession distinguishes browser-origin external media from casts. An optional common BrowserControl hook presents a Swift UIKit WKWebView controller in the phone scene; an iOS BrowserBridge exposes shared storage/session operations. The Compose player adopts the handoff through its existing resume-session route.
+**Tech Stack:** Kotlin Multiplatform, kotlinx.serialization, Ktor URL parsing, Compose, Swift/UIKit/WebKit, Xcode 26.5.
+**Spec:** docs/superpowers/specs/2026-10-20-cartv-parity-p2-browser-design.md (approved by owner: “okey”).
+
+## Global Constraints
+
+- Main only, package com.alicious.streambox; no backend or later roadmap work.
+- Browser only on iPhone; optional hook is unset on Android. No browser on car display.
+- Never log browser text, URLs, titles, errors or page results; Now Playing title is Browser video.
+- Fresh nonPersistent data store per presentation; only explicit favorites persist.
+- Existing ParkGate/session stop barrier remain authoritative; browser playback never counts as a cast.
+- New strings English per current ROADMAP deferral; existing Turkish resources retained.
+- No new dependency. Public iOS15+ media suspension/close APIs verified in local26.5 headers.
+
+## Review Focus
+
+1. Navigation/background/car disconnect during asynchronous discovery/handoff must invalidate pending callbacks.
+2. Browser audio and native playback must never overlap; suspend/close media before native request.
+3. Untrusted page results, forbidden URL schemes, credentials and excessive input must be rejected natively.
+4. Browser Ready/Error must never invoke cast callbacks, quota or cast analytics.
+5. Temporary cookies/history and diagnostic descriptions must not leak after closing; favorite-save exact URL remains explicit.
+
+### Task 1: Shared favorites and browser media origin
+
+**Files:** create domain/browser/BrowserFavorites.kt and platform/BrowserControl.kt under commonMain; modify player/PlaybackSession.kt and di/Koin.kt; tests domain/browser/BrowserFavoritesTest.kt and player/PlaybackSessionTest.kt.
+**Interfaces:** BrowserFavorite(url:String,title:String), BrowserFavorites(settings) with suspend all():List<BrowserFavorite>, save(url,title):Boolean, remove(url); normalizeBrowserUrl(input):String?; MAX_BROWSER_URL=4096, MAX_BROWSER_TITLE=120, MAX_BROWSER_FAVORITES=50. JSON version1, at most256KiB, malformed/unknown-version resets read to empty. Exact normalized-URL dedup; userinfo/controls/unsupported scheme/empty host rejected; no implicit HTTP downgrade. BrowserControl.open:(((Boolean)->Unit)->Unit)? callback indicates watch-on-phone. PlaybackSession.playBrowser(url:String,surface:PlaybackSurface), ExternalMedia.isBrowser:Boolean=false; browser fixed title, no cast tracking, native-only recovery. Existing playExternal remains cast.
+
+- [x] Write failing tests: HTTPS default, HTTP allowed, schemes/userinfo/control/oversize denied; favorite save/dedup/remove/recreate/malformed-version/cap/redaction; browser queue reset, no cast events/callback, metadata generic.
+- [x] Run `./gradlew :shared:iosSimulatorArm64Test --tests '*Browser*'` → FAIL missing API.
+- [x] Implement bounded JSON validation with mutex around read-modify-write; preserve CancellationException. Refactor external setup through a private common method with explicit browser flag; retain existing cast behavior.
+- [x] Run full shared suite and Android assemble → PASS; commit Task1.
+
+### Task 2: iPhone browser, presentation, media handoff
+
+**Files:** new iosMain/browser/BrowserBridge.kt; new iosApp/iosApp/Browser/BrowserController.swift and BrowserPage.swift; add project source refs; modify iOSApp.swift, App.kt, HomeScreen.kt and PlayerViewModel.kt (read adopted session watchOnPhone intent).
+**Interfaces:** BrowserBridge singleton uses Koin BrowserFavorites and PlaybackSession; load/save/remove callbacks (fixed Boolean failure), prepare() pauses session, play(url,onCar):Boolean validates connection again, session watchOnPhone set by native callback route. Swift presenter installs BrowserControl.open before Compose UI, callback only after successful handoff. BrowserController owns WKWebView/ephemeral data store, controls, favorites/results sheets, native URL validation and generation counters. BrowserPage holds pure URL/result validation plus bounded detection script. Native allows only HTTP(S) navigation; direct recognized video/HLS MIME offered without autoplay. Reject custom schemes/downloads, default TLS handling, capture denied. User action scans currentSrc/src/source in main document/same-origin frames; mediaKeys/encrypted observation blocks protected candidates; generic labels; no privileged JS message handler.
+
+- [ ] Write a Swift executable policy harness for URL validation, dedup/cap, stale-generation invalidation, same-origin extraction script with owned fixture; observe FAIL before implementation.
+- [ ] Implement phone UI and platform hook. Native media paused on browser open. Suspend all page media and close presentations, invalidate page, dismiss/release webview, then play via bridge; recheck generation/app-active/car before final call. Background suspends page and cancels handoff; close cancels callbacks, releases delegates/observers/data store. No pending navigation restores content at reopen.
+- [ ] Register optional Browser Home entry only on iOS. Successful callback navigates PlayerDestination(resumeSession=true); route adopts watchOnPhone from session instead of restarting media.
+- [ ] Compile/test Swift harness, iOS Debug and shared tests → PASS; commit Task2.
+
+### Task 3: Owned fixture, verification and docs
+
+**Files:** tools/browser_fixture.py, tools/test_browser_policy.swift, docs/ARCHITECTURE.md, docs/STORE.md, docs/ROADMAP.md and master-plan row.
+
+- [ ] Serve owned loopback HTML/MP4; selftest relative/dynamic/duplicate/same-origin/cross-origin/blob/encrypted candidate pages, navigation/cookie/failure cases. Fixture never logs request paths or headers.
+- [ ] Observe iOS entry/navigation/favorite save/open/remove/discovery/transfer/close/reopen/failure when UI automation permits. Record every unobserved criterion explicitly, particularly audio, car gate, physical devices.
+- [ ] Run shared full tests, Android assembleDebug, iOS Debug+Release26.5, VLC/mirror packaging, Release inspector and logging/diagnostic review → PASS.
+- [ ] Fresh independent whole-change code review, fix Important/Critical findings with tests, record minors.
+- [ ] Update docs/ROADMAP evidence; local commits on main; no push or distribution upload.
+
+## Execution rulings
+
+Owner approved the full design and asked to implement in this ongoing session. Continue inline (same method as P2.4), with final independent review; no second approval for routine execution details. The single-main user instruction overrides worktree guidance. Design/plan docs do not constitute a promise of arbitrary-site transfer support.

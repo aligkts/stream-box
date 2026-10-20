@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
  * Media that is not a channel: a cast from another app, one of the user's own videos ([localVideoId] set),
  * or a media-server item ([serverItemId] set). The URL is never exposed.
  */
-data class ExternalMedia(val title: String?, val localVideoId: String? = null, val serverItemId: String? = null)
+data class ExternalMedia(val title: String?, val localVideoId: String? = null, val serverItemId: String? = null, val isBrowser: Boolean = false)
 
 /** Where to start one of the user's videos: the saved spot, unless it was barely started or nearly done. */
 internal fun resumeFrom(positionMillis: Long, durationMillis: Long): Long =
@@ -258,6 +258,17 @@ class PlaybackSession internal constructor(
      * not added to recently watched. [onFirstPlaying] fires once, when it actually starts.
      */
     fun playExternal(title: String?, url: String, onFirstPlaying: () -> Unit = {}) {
+        startExternal(title, url, false, onFirstPlaying)
+    }
+
+    /** Browser-selected media is not an incoming DLNA cast. No quota, page metadata or analytics. */
+    fun playBrowser(url: String, surface: PlaybackSurface) {
+        val safe = com.alicious.streambox.domain.browser.normalizeBrowserUrl(url) ?: return
+        this.surface = surface
+        startExternal("Browser video", safe, true) {}
+    }
+
+    private fun startExternal(title: String?, url: String, browser: Boolean, onFirstPlaying: () -> Unit) {
         resetSubtitles()
         resetCandidates()
         recoveryArmed = false
@@ -276,7 +287,7 @@ class PlaybackSession internal constructor(
             resetTracking()
             onExternalPlaying = onFirstPlaying
             _current.value = null
-            _external.value = ExternalMedia(title)
+            _external.value = ExternalMedia(title, isBrowser = browser)
             _hasPrevious.value = false
             _hasNext.value = false
             val settingsUa = settingsRepository.getDefaultUserAgent().trim().takeIf { it.isNotEmpty() }
@@ -702,6 +713,7 @@ class PlaybackSession internal constructor(
 
     private fun onExternalState(state: PlaybackState) {
         val external = _external.value
+        if (external?.isBrowser == true) return // browser media never triggers receiver quota/cast analytics
         if (external?.localVideoId != null || external?.serverItemId != null) {
             var seekedTo: Long? = null
             if ((state is PlaybackState.Playing || state == PlaybackState.Ready) && pendingSeekMillis > 0) {

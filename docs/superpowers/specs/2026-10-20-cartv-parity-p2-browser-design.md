@@ -1,6 +1,6 @@
 # P2.5 — Phone browser and video handoff
 
-Status: proposed design, awaiting owner approval. No product implementation started.
+Status: approved by owner (“okey”); implementation proceeds under the corresponding P2.5 plan.
 
 ## Intent and authority
 

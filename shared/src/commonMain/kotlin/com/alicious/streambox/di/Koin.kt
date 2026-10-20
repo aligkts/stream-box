@@ -106,6 +106,7 @@ fun appModule(
     single<LocalVideoRepository> { SqlDelightLocalVideoRepository(get()) }
     single<XtreamResumeRepository> { SqlDelightXtreamResumeRepository(get()) }
     single { ChannelSearchBackfill(database = get(), io = Dispatchers.IO) }
+    single { com.alicious.streambox.domain.browser.BrowserFavorites(get()) }
     single { SearchCatalog(repository = get(), localVideos = get(), settings = get()) }
     single<StreamProbe> { HttpStreamProbe(get()) }
     single { XtreamHealthOptIn(get()) }

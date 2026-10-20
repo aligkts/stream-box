@@ -74,13 +74,20 @@ object XtreamUrlBuilder {
         return "$base/$kind/${encode(username)}/${encode(password)}/${encode(id)}.${encode(ext)}"
     }
 
+    /**
+     * Percent-encodes [value] for a URL path segment or query value: unreserved ASCII (`A-Z a-z 0-9 . - * _`) stays
+     * as is, a space becomes `%20`, and every other character becomes the `%XX` escapes of its UTF-8 bytes.
+     */
     internal fun encode(value: String): String = buildString(value.length) {
-        for (ch in value) {
+        for (byte in value.encodeToByteArray()) {
+            val b = byte.toInt() and 0xFF
+            val ch = b.toChar()
             when {
-                ch.isLetterOrDigit() || ch in ".-*_" -> append(ch)
-                ch == ' ' -> append("%20")
-                else -> append('%').append(ch.code.toString(16).uppercase().padStart(2, '0'))
+                ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch in ".-*_" -> append(ch)
+                else -> append('%').append(HEX[b shr 4]).append(HEX[b and 0x0F])
             }
         }
     }
+
+    private const val HEX = "0123456789ABCDEF"
 }

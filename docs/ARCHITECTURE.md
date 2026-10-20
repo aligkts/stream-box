@@ -449,7 +449,7 @@ position. The car window has no player-close reload: it reloads a level when goi
 the Library tab is shown again. Removing a source whose item is playing stops playback first (the stop is
 reported while the token still works), then logs out.
 
-**Car window.** A "Library" tab appears only when a media-server source exists. It drills down server →
+**Car window.** A "Library" tab appears when a media-server or Xtream source exists. It drills down server →
 (Continue watching | libraries) → … → playable items with the existing large car rows. Video plays only
 inside the existing `if gate.videoAllowed` player. The CarPlay template UI is not extended (P3.1).
 Design intent; not verified on the CarPlay display or in a car.
@@ -479,7 +479,8 @@ cause, as in P2.2.
 **Stream URLs** come from `XtreamUrlBuilder`: `{base}/movie/{user}/{pass}/{id}.{ext}` and
 `{base}/series/{user}/{pass}/{id}.{ext}` (`ext` from `container_extension`, `mp4` when missing). They carry
 the password and are never logged, shown or sent to analytics; analytics carries only `source_type = xtream`.
-Playback uses the local-video path with one candidate and native → compatibility recovery.
+Playback goes through the server-item path (`PlaybackSession.playServerItem`, as for media servers), not the
+local-video path, with one candidate per entry and native → compatibility recovery.
 
 **Local resume.** Xtream panels keep no watch position, so `XtreamResumeReporter` stores it in the
 `xtream_resume` table (`migrations/6.sqm`, key `playlist_id` + `item_id`) on start, progress and stop.

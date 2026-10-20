@@ -34,7 +34,10 @@ data class ChannelsUiState(
     val showingHidden: Boolean = false,
     /** Non-null only for Xtream playlists while hiding is on: the per-playlist opt-in switch. */
     val xtreamHealth: XtreamHealthToggle? = null,
-)
+) {
+    /** Xtream playlists also carry movies and series: the top bar offers "Movies & Series". */
+    val showsMoviesAndSeries: Boolean get() = playlist?.sourceType == SourceType.XTREAM
+}
 
 data class XtreamHealthToggle(val enabled: Boolean)
 

@@ -5,6 +5,14 @@ import com.alicious.streambox.data.mediaserver.MediaServerError
 import com.alicious.streambox.data.mediaserver.MediaServerUrls
 import com.alicious.streambox.domain.library.LibrarySources
 import com.alicious.streambox.domain.library.MediaServerLibrarySource
+import com.alicious.streambox.domain.library.XtreamLibrarySource
+import com.alicious.streambox.data.xtream.XtreamAccount
+import com.alicious.streambox.data.xtream.XtreamVodApi
+import com.alicious.streambox.domain.repository.XtreamResumeRepository
+import com.alicious.streambox.domain.repository.XtreamResumeRow
+import com.alicious.streambox.presentation.screens.addsource.mediaServerErrorRes
+import com.alicious.streambox.resources.Res
+import com.alicious.streambox.resources.media_library_account_rejected
 import com.alicious.streambox.domain.mediaserver.MediaNode
 import com.alicious.streambox.domain.mediaserver.MediaNodeKind
 import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
@@ -409,5 +417,45 @@ class MediaLibraryViewModelTest {
         advanceUntilIdle()
         assertTrue(requests.drop(before).any { it.url.encodedPath.endsWith("/Items/Resume") })
         assertEquals("Later, further on", vm.ui.value.continueWatching.single().name)
+    }
+
+    @Test fun xtreamRejectedShowsTextNoSignIn() = runTest(testDispatcher) {
+        val xtreamRequests = mutableListOf<HttpRequestData>()
+        val xtreamClient = HttpClient(
+            mockEngineOn(testDispatcher) { request ->
+                xtreamRequests += request
+                respond("", HttpStatusCode.Unauthorized, headersOf(HttpHeaders.ContentType, "application/json"))
+            },
+        ) { expectSuccess = false }
+        val noResume = object : XtreamResumeRepository {
+            override suspend fun save(playlistId: String, itemId: String, title: String, positionMillis: Long, durationMillis: Long) = Unit
+            override suspend fun positions(playlistId: String): Map<String, Pair<Long, Long>> = emptyMap()
+            override suspend fun continueWatching(playlistId: String, limit: Int): List<XtreamResumeRow> = emptyList()
+        }
+        repository.upsertPlaylist(
+            Playlist(
+                id = "xt", name = "Panel", sourceType = SourceType.XTREAM, xtreamServerUrl = "http://127.0.0.1:9",
+                xtreamUsername = "alice", xtreamPassword = "hunter2", createdAt = 0, updatedAt = 0,
+            ),
+        )
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val vm = MediaLibraryViewModel(
+            playlistId = "xt",
+            sources = LibrarySources { id ->
+                XtreamLibrarySource(id, { XtreamAccount("http://127.0.0.1:9", "alice", "hunter2") }, XtreamVodApi(xtreamClient), noResume)
+            },
+            session = session(),
+            playlists = repository,
+        )
+        advanceUntilIdle()
+        vm.open(vm.ui.value.items.first { it.id == XtreamLibrarySource.MOVIES_ID })
+        advanceUntilIdle()
+
+        val ui = vm.ui.value
+        assertTrue(xtreamRequests.isNotEmpty())
+        assertEquals(MediaServerError.ACCOUNT_REJECTED, ui.error)
+        assertFalse(ui.signInRequired)
+        assertEquals(Res.string.media_library_account_rejected, mediaServerErrorRes(ui.error!!))
+        assertFalse(ui.toString().contains("hunter2"))
     }
 }

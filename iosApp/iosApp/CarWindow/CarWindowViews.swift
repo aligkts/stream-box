@@ -218,7 +218,8 @@ private struct CarTabBar: View {
     }
 }
 
-/// Jellyfin/Emby browsing in large rows: the server list (more than one server), then each server's levels.
+/// Library browsing in large rows (Jellyfin/Emby servers and Xtream movies and series): the source list (more
+/// than one source), then each source's levels.
 /// It never draws video: playing opens the existing player, whose picture stays behind the park gate.
 private struct CarLibraryView: View {
     @ObservedObject var model: CarWindowModel
@@ -227,8 +228,9 @@ private struct CarLibraryView: View {
         VStack(spacing: 0) {
             if model.libraryShowsServers {
                 rows {
-                    ForEach(model.mediaServers, id: \.id) { server in
-                        CarLibraryRow(icon: "server.rack", title: server.name, detail: nil, progress: nil, opens: true) {
+                    ForEach(model.librarySources, id: \.id) { server in
+                        let icon = server.sourceType == .xtream ? "film" : "server.rack"
+                        CarLibraryRow(icon: icon, title: server.name, detail: nil, progress: nil, opens: true) {
                             model.openServer(server)
                         }
                     }

@@ -36,15 +36,19 @@ class CarCatalog(
     private val hiddenIds: Flow<Set<String>> = flowOf(emptySet()),
     private val localVideos: LocalVideoRepository? = null,
 ) {
-    /** Channel sources only; media servers are listed by [observeMediaServers]. */
+    /** Channel sources (Xtream included, for its live channels); media servers are listed by [observeLibrarySources]. */
     fun observePlaylists(onChange: (List<Playlist>) -> Unit): Cancellable =
         repository.observePlaylists()
             .map { list -> list.filter { it.sourceType != SourceType.MEDIA_SERVER } }
             .subscribe(onChange)
 
-    fun observeMediaServers(onChange: (List<Playlist>) -> Unit): Cancellable =
+    /** The car's Library tab: media servers and Xtream sources (their movies and series), by name. */
+    fun observeLibrarySources(onChange: (List<Playlist>) -> Unit): Cancellable =
         repository.observePlaylists()
-            .map { list -> list.filter { it.sourceType == SourceType.MEDIA_SERVER } }
+            .map { list ->
+                list.filter { it.sourceType == SourceType.MEDIA_SERVER || it.sourceType == SourceType.XTREAM }
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            }
             .subscribe(onChange)
 
     fun observeCategories(

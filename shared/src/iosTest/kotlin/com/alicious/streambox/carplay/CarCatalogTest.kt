@@ -112,4 +112,26 @@ class CarCatalogTest {
         repository.setFavorite("s1", true)
         assertEquals(1, calls)
     }
+
+    @Test
+    fun librarySourcesListServersAndXtream() = runTest {
+        fun playlist(id: String, name: String, type: SourceType) =
+            Playlist(id = id, name = name, sourceType = type, createdAt = 0, updatedAt = 0)
+        repository.playlists.value = listOf(
+            playlist("p1", "List", SourceType.M3U),
+            playlist("x1", "panel", SourceType.XTREAM),
+            playlist("s1", "Den", SourceType.MEDIA_SERVER),
+            playlist("x2", "Attic", SourceType.XTREAM),
+        )
+        var sources: List<Playlist>? = null
+        var channelSources: List<Playlist>? = null
+        catalog().observeLibrarySources { sources = it }
+        catalog().observePlaylists { channelSources = it }
+        assertEquals(listOf("x2", "s1", "x1"), sources?.map { it.id })
+        // Xtream sources keep their live channels in the Channels tab too.
+        assertEquals(setOf("p1", "x1", "x2"), channelSources?.map { it.id }?.toSet())
+
+        repository.deletePlaylist("s1")
+        assertEquals(listOf("x2", "x1"), sources?.map { it.id })
+    }
 }

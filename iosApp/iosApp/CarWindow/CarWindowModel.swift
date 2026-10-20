@@ -22,9 +22,10 @@ final class CarWindowModel: ObservableObject {
     @Published private(set) var subtitles: CarSubtitles?
     @Published private(set) var castStatus = "stopped"
     @Published var playerVisible = false
-    /// Jellyfin/Emby sources. The Library tab shows only while this is non-empty.
-    @Published private(set) var mediaServers: [Playlist] = [] { didSet { mediaServersChanged() } }
-    /// The server being browsed; nil shows the server list (only when there is more than one).
+    /// Jellyfin/Emby sources and Xtream sources (their movies and series), by name.
+    /// The Library tab shows only while this is non-empty.
+    @Published private(set) var librarySources: [Playlist] = [] { didSet { librarySourcesChanged() } }
+    /// The source being browsed; nil shows the source list (only when there is more than one).
     @Published private(set) var libraryServerId: String?
     /// The opened folders below the server root; empty at the root (Continue watching, then libraries).
     @Published private(set) var libraryPath: [MediaNode] = []
@@ -33,13 +34,13 @@ final class CarWindowModel: ObservableObject {
     @Published private(set) var libraryError: String?
     @Published private(set) var libraryLoading = false
 
-    /// Tabs shown in the tab bar: Library only while a media server exists.
-    var visibleTabs: [Tab] { Tab.allCases.filter { $0 != .library || !mediaServers.isEmpty } }
+    /// Tabs shown in the tab bar: Library only while a media server or Xtream source exists.
+    var visibleTabs: [Tab] { Tab.allCases.filter { $0 != .library || !librarySources.isEmpty } }
     /// The level above the current one exists: a folder, or the server list above a server's root.
-    var libraryCanGoBack: Bool { !libraryPath.isEmpty || (libraryServerId != nil && mediaServers.count > 1) }
-    var libraryShowsServers: Bool { libraryServerId == nil && mediaServers.count > 1 }
+    var libraryCanGoBack: Bool { !libraryPath.isEmpty || (libraryServerId != nil && librarySources.count > 1) }
+    var libraryShowsServers: Bool { libraryServerId == nil && librarySources.count > 1 }
     var libraryTitle: String {
-        libraryPath.last?.name ?? mediaServers.first { $0.id == libraryServerId }?.name ?? "Library"
+        libraryPath.last?.name ?? librarySources.first { $0.id == libraryServerId }?.name ?? "Library"
     }
 
     private let catalog = CarPlayBridge.shared.catalog
@@ -66,7 +67,7 @@ final class CarWindowModel: ObservableObject {
             catalog.observeFavorites { [weak self] in self?.favorites = $0 },
             catalog.observeRecents { [weak self] in self?.recents = $0 },
             catalog.observeLocalVideos { [weak self] in self?.videos = $0 },
-            catalog.observeMediaServers { [weak self] in self?.mediaServers = $0 },
+            catalog.observeLibrarySources { [weak self] in self?.librarySources = $0 },
             CarPlayBridge.shared.playback.observe { [weak self] snapshot in
                 guard let self else { return }
                 // Ordinary playback owns the car: starting it (idle → non-idle) stops mirroring
@@ -115,7 +116,7 @@ final class CarWindowModel: ObservableObject {
         playerVisible = true
     }
 
-    /// Opens one server from the server list.
+    /// Opens one source from the source list.
     func openServer(_ server: Playlist) {
         guard libraryServerId != server.id else { return }
         libraryServerId = server.id
@@ -134,12 +135,12 @@ final class CarWindowModel: ObservableObject {
         loadLibrary(keeping: [])
     }
 
-    /// Up one level: the parent folder, then the server root, then the server list (more than one server).
+    /// Up one level: the parent folder, then the source root, then the source list (more than one source).
     func libraryBack() {
         if !libraryPath.isEmpty {
             libraryPath.removeLast()
             loadLibrary(keeping: libraryStack.popLast() ?? [])
-        } else if mediaServers.count > 1 {
+        } else if librarySources.count > 1 {
             librarySubscription?.cancel()
             librarySubscription = nil
             libraryServerId = nil
@@ -177,8 +178,8 @@ final class CarWindowModel: ObservableObject {
         if tab == .library, libraryServerId != nil { loadLibrary(keeping: libraryItems) }
     }
 
-    private func mediaServersChanged() {
-        if let id = libraryServerId, !mediaServers.contains(where: { $0.id == id }) {
+    private func librarySourcesChanged() {
+        if let id = libraryServerId, !librarySources.contains(where: { $0.id == id }) {
             librarySubscription?.cancel()
             librarySubscription = nil
             libraryServerId = nil
@@ -188,11 +189,11 @@ final class CarWindowModel: ObservableObject {
             libraryError = nil
             libraryLoading = false
         }
-        if libraryServerId == nil, mediaServers.count == 1, let only = mediaServers.first {
+        if libraryServerId == nil, librarySources.count == 1, let only = librarySources.first {
             libraryServerId = only.id
             if tab == .library { loadLibrary(keeping: []) }
         }
-        if mediaServers.isEmpty, tab == .library { tab = .channels }
+        if librarySources.isEmpty, tab == .library { tab = .channels }
     }
 
     /// Loads the current level. [kept] stays on screen while it loads, and also when a reload of it fails.

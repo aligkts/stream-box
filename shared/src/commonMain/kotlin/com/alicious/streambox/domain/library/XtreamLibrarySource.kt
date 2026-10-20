@@ -264,6 +264,6 @@ class XtreamLibrarySource(
         private const val VOD_CATEGORY = "vodcat:"
         private const val SERIES_CATEGORY = "sercat:"
         private const val SERIES = "series:"
-        private const val SEASON = "season:"
+        const val SEASON = "season:"
     }
 }

@@ -239,6 +239,9 @@ fun App() {
                     playlistId = route.playlistId,
                     onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
                     onOpenServerItem = { navController.navigate(PlayerDestination(resumeSession = true)) },
+                    onOpenMoviesAndSeries = {
+                        navController.navigate(MediaLibraryDestination(route.playlistId)) { launchSingleTop = true }
+                    },
                     onBack = { navController.popBackStack() },
                     onPlayChannel = { channelId ->
                         navController.navigate(PlayerDestination(channelId))

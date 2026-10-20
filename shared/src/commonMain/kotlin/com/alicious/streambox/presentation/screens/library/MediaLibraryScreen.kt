@@ -65,7 +65,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** Browses one Jellyfin/Emby source. [onPlay] opens the player for what the session now plays. */
+/** Browses one on-demand library (Jellyfin/Emby, or an Xtream panel's movies and series). [onPlay] opens the player for what the session now plays. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Suppress("DEPRECATION") // BackHandler is the only common back hook in this Compose version.
 @Composable
@@ -105,7 +105,7 @@ fun MediaLibraryScreen(
         ) {
             StreamBoxBackButton(onClick = { if (!viewModel.back()) onBack() })
             Text(
-                text = ui.title,
+                text = ui.path.lastOrNull()?.let { displayName(it) } ?: ui.title,
                 style = MaterialTheme.typography.titleLarge,
                 color = StreamBoxColors.Text,
                 maxLines = 1,
@@ -256,7 +256,7 @@ private fun NodeRow(node: MediaNode, onClick: () -> Unit) {
         Spacer(modifier = Modifier.size(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = node.name,
+                text = displayName(node),
                 style = MaterialTheme.typography.titleMedium,
                 color = StreamBoxColors.Text,
                 maxLines = 1,

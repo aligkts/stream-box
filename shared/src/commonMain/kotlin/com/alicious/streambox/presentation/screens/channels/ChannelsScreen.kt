@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
@@ -29,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -47,6 +49,7 @@ import com.alicious.streambox.resources.category_all
 import com.alicious.streambox.resources.channels
 import com.alicious.streambox.resources.channels_count
 import com.alicious.streambox.resources.channels_hidden
+import com.alicious.streambox.resources.channels_movies_series
 import com.alicious.streambox.resources.channels_hidden_hide
 import com.alicious.streambox.resources.channels_hidden_show
 import com.alicious.streambox.resources.channels_hidden_showing
@@ -64,6 +67,7 @@ fun ChannelsScreen(
     onPlayChannel: (channelId: String) -> Unit,
     onOpenLocalVideo: (String) -> Unit = {},
     onOpenServerItem: () -> Unit = {},
+    onOpenMoviesAndSeries: () -> Unit = {},
     viewModel: ChannelsViewModel = koinViewModel { parametersOf(playlistId) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -92,6 +96,13 @@ fun ChannelsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = StreamBoxColors.Muted,
                 )
+            }
+            if (state.showsMoviesAndSeries) {
+                TextButton(onClick = onOpenMoviesAndSeries) {
+                    Icon(Icons.Filled.Movie, contentDescription = null, tint = StreamBoxColors.Teal, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = stringResource(Res.string.channels_movies_series), color = StreamBoxColors.Teal)
+                }
             }
         }
 

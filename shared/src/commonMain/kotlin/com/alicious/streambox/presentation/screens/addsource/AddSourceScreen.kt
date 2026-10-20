@@ -48,7 +48,7 @@ import com.alicious.streambox.resources.connect_xtream
 import com.alicious.streambox.resources.hide
 import com.alicious.streambox.resources.import_playlist
 import com.alicious.streambox.resources.m3u_url
-import com.alicious.streambox.resources.media_server_error_account_rejected
+import com.alicious.streambox.resources.media_library_account_rejected
 import com.alicious.streambox.resources.media_server_error_credentials
 import com.alicious.streambox.resources.media_server_error_failed
 import com.alicious.streambox.resources.media_server_error_not_server
@@ -64,6 +64,7 @@ import com.alicious.streambox.resources.tab_m3u
 import com.alicious.streambox.resources.tab_xtream
 import com.alicious.streambox.resources.user_agent_optional
 import com.alicious.streambox.resources.username
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -311,12 +312,12 @@ private fun PasswordField(
 
 /** The fixed text for a media-server failure; shared with the Library screen. */
 @Composable
-internal fun mediaServerErrorText(error: MediaServerError): String = stringResource(
-    when (error) {
-        MediaServerError.WRONG_CREDENTIALS -> Res.string.media_server_error_credentials
-        MediaServerError.NOT_A_SERVER -> Res.string.media_server_error_not_server
-        MediaServerError.UNREACHABLE -> Res.string.media_server_error_unreachable
-        MediaServerError.ACCOUNT_REJECTED -> Res.string.media_server_error_account_rejected
-        MediaServerError.SIGN_IN_AGAIN, MediaServerError.FAILED -> Res.string.media_server_error_failed
-    },
-)
+internal fun mediaServerErrorText(error: MediaServerError): String = stringResource(mediaServerErrorRes(error))
+
+internal fun mediaServerErrorRes(error: MediaServerError): StringResource = when (error) {
+    MediaServerError.WRONG_CREDENTIALS -> Res.string.media_server_error_credentials
+    MediaServerError.NOT_A_SERVER -> Res.string.media_server_error_not_server
+    MediaServerError.UNREACHABLE -> Res.string.media_server_error_unreachable
+    MediaServerError.ACCOUNT_REJECTED -> Res.string.media_library_account_rejected
+    MediaServerError.SIGN_IN_AGAIN, MediaServerError.FAILED -> Res.string.media_server_error_failed
+}

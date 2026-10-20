@@ -11,6 +11,7 @@ import com.alicious.streambox.domain.model.SourceType
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import app.cash.sqldelight.db.QueryResult
 import com.alicious.streambox.platform.SecretStore
+import com.alicious.streambox.platform.SecretStoreWriteException
 import com.alicious.streambox.platform.mediaServerTokenKey
 import io.ktor.client.HttpClient
 import com.alicious.streambox.fakes.mockEngineOn
@@ -231,7 +232,7 @@ class MediaServerAccountsTest {
             repository = repository,
             secrets = object : SecretStore {
                 override fun get(key: String): String? = null
-                override fun set(key: String, value: String) = throw IllegalStateException("Keychain write failed (OSStatus -25299)")
+                override fun set(key: String, value: String) = throw SecretStoreWriteException("Keychain write failed (OSStatus -25299)")
                 override fun remove(key: String) = Unit
             },
             settings = settings,

@@ -55,7 +55,8 @@ class KeychainSecretStore(
     }
 
     override fun set(key: String, value: String) {
-        addItem(key, value)
+        val status = addItem(key, value)
+        if (status != errSecSuccess) throw SecretStoreWriteException("Keychain write failed (OSStatus $status)")
     }
 
     /** Update in place, else add; the old value survives a failed write. Returns the OSStatus (never the value). */

@@ -3,6 +3,9 @@ package com.alicious.streambox.platform
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import kotlin.test.fail
 
@@ -50,5 +53,19 @@ class KeychainSecretStoreTest {
         store.remove(keyA)
         assertNull(store.get(keyA))
         assertEquals("2", store.get(keyB))
+    }
+
+    @Test fun failedWriteThrowsFixedMessage() {
+        if (keychainUsable()) {
+            // A usable keychain cannot be made to fail here; the failure path is covered when it is unavailable.
+            store.set(keyA, "secret-value")
+            assertEquals("secret-value", store.get(keyA))
+            return
+        }
+        val error = assertFailsWith<SecretStoreWriteException> { store.set(keyA, "secret-value") }
+        val message = error.message.orEmpty()
+        assertTrue(message.startsWith("Keychain write failed (OSStatus "), message)
+        assertFalse(message.contains("secret-value"))
+        assertFalse(message.contains(keyA))
     }
 }

@@ -31,16 +31,21 @@ class KeystoreSecretStore(context: Context) : SecretStore {
     }
 
     override fun set(key: String, value: String) {
-        val cipher = try {
-            encryptCipher()
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            resetKey()
-            encryptCipher()
-        } catch (_: UnrecoverableKeyException) {
-            resetKey()
-            encryptCipher()
+        val blob = try {
+            val cipher = try {
+                encryptCipher()
+            } catch (_: KeyPermanentlyInvalidatedException) {
+                resetKey()
+                encryptCipher()
+            } catch (_: UnrecoverableKeyException) {
+                resetKey()
+                encryptCipher()
+            }
+            cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        } catch (_: Exception) {
+            // Fixed text and no cause, like the Keychain store: nothing about the key or value travels on.
+            throw SecretStoreWriteException("Keystore write failed")
         }
-        val blob = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         prefs.edit().putString(key, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
     }
 

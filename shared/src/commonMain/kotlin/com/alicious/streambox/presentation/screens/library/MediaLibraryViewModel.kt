@@ -288,12 +288,14 @@ class MediaLibraryViewModel(
 }
 
 /**
- * True while [itemId] is the session's server item and has not failed or ended: tapping it again adopts it
- * instead of restarting. The session does not expose the item's source, so only the item id is compared.
+ * True while [itemId] is the session's server item and has not failed, ended or played to its end (AVPlayer
+ * reports that as Paused): tapping it again adopts it instead of restarting. The session does not expose the
+ * item's source, so only the item id is compared.
  */
 internal fun PlaybackSession.isPlayingServerItem(itemId: String): Boolean {
     val current = state.value
-    return external.value?.serverItemId == itemId && current !is PlaybackState.Error && current != PlaybackState.Ended
+    return external.value?.serverItemId == itemId && current !is PlaybackState.Error && current != PlaybackState.Ended &&
+        !isLocalVideoFinished()
 }
 
 /**

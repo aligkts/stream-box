@@ -352,6 +352,8 @@ class PlaybackSession internal constructor(
         playJob?.cancel()
         playJob = scope.launch {
             stopBarrier?.await()
+            // The list may still hold the old resume spot of an item that just played to its end.
+            val restartFromBeginning = _external.value?.serverItemId == entry.itemId && isLocalVideoFinished()
             leaveLocalVideo()
             resetSubtitles() // a reload may have finished for the old video while this request waited
             resetCandidates()
@@ -366,7 +368,7 @@ class PlaybackSession internal constructor(
             _external.value = ExternalMedia(entry.title, serverItemId = entry.itemId)
             _hasPrevious.value = server.hasPrevious
             _hasNext.value = server.hasNext
-            pendingSeekMillis = resumeFrom(entry.startMillis, entry.durationMillis)
+            pendingSeekMillis = if (restartFromBeginning) 0 else resumeFrom(entry.startMillis, entry.durationMillis)
             savedLocalPositionMillis = pendingSeekMillis
             streamCandidates = entry.candidates
             candidateIndex = 0
@@ -416,9 +418,14 @@ class PlaybackSession internal constructor(
         activePlayer?.pause()
     }
 
-    /** AVPlayer reports EOF as Paused. Reopening or Play should restart an exhausted local video. */
+    /**
+     * AVPlayer reports EOF as Paused. Reopening or Play should restart an exhausted own video or
+     * media-server item.
+     */
     fun isLocalVideoFinished(): Boolean {
-        if (_external.value?.localVideoId == null || (_state.value != PlaybackState.Paused && _state.value != PlaybackState.Ended)) return false
+        val external = _external.value
+        if (external?.localVideoId == null && external?.serverItemId == null) return false
+        if (_state.value != PlaybackState.Paused && _state.value != PlaybackState.Ended) return false
         val active = activePlayer ?: return false
         val duration = active.durationMillis()?.takeIf { it > 0 } ?: return false
         return active.positionMillis() >= duration - 250

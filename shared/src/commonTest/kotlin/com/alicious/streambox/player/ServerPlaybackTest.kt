@@ -8,6 +8,7 @@ import com.alicious.streambox.fakes.FakePlaylistRepository
 import com.alicious.streambox.fakes.FakeSettingsRepository
 import com.alicious.streambox.fakes.FakeStreamPlayer
 import com.alicious.streambox.fakes.RecordingAnalytics
+import com.alicious.streambox.presentation.screens.library.isPlayingServerItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -326,5 +327,51 @@ class ServerPlaybackTest {
         assertEquals(RecoveryStep.SwitchToCompatibility, nextRecoveryStep(input(0)))
         assertEquals(RecoveryStep.NextCandidate, nextRecoveryStep(input(0, onCompatibility = true)))
         assertEquals(RecoveryStep.GiveUp, nextRecoveryStep(input(1)))
+    }
+
+    /** AVPlayer reports the end of an item as Paused, not Ended. */
+    private fun FakeStreamPlayer.finishAsPaused(durationMillis: Long) {
+        duration = durationMillis
+        position = durationMillis
+        pause()
+    }
+
+    @Test fun finishedServerItemResumeSeeksToZero() = runTest {
+        val session = session()
+        session.playServerItem(listOf(entry(1, startMillis = 60_000, durationMillis = 600_000)), 0, PlaybackSurface.PHONE)
+        player.play()
+        player.finishAsPaused(600_000)
+        assertTrue(session.isLocalVideoFinished())
+        session.resume()
+        assertEquals(0L, player.seeks.last())
+        assertEquals(PlaybackState.Playing, session.state.value)
+    }
+
+    @Test fun finishedServerItemIsNotAdoptedAndRestartsFromZero() = runTest {
+        val session = session()
+        val e = entry(1, startMillis = 60_000, durationMillis = 600_000)
+        session.playServerItem(listOf(e), 0, PlaybackSurface.PHONE)
+        player.play()
+        assertTrue(session.isPlayingServerItem("item1"))
+        player.finishAsPaused(600_000)
+        assertFalse(session.isPlayingServerItem("item1")) // a re-tap starts it fresh instead of adopting it
+
+        // The list may still hold the old resume spot; the finished item starts from the beginning.
+        val seeksBefore = player.seeks.size
+        session.playServerItem(listOf(e), 0, PlaybackSurface.PHONE)
+        assertEquals(2, player.mediaCalls.size)
+        player.mutableState.value = PlaybackState.Ready
+        assertEquals(seeksBefore, player.seeks.size)
+    }
+
+    @Test fun pausedServerItemMidwayIsStillAdopted() = runTest {
+        val session = session()
+        session.playServerItem(listOf(entry(1, durationMillis = 600_000)), 0, PlaybackSurface.PHONE)
+        player.play()
+        player.duration = 600_000
+        player.position = 300_000
+        player.pause()
+        assertFalse(session.isLocalVideoFinished())
+        assertTrue(session.isPlayingServerItem("item1"))
     }
 }

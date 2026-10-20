@@ -15,7 +15,9 @@ import com.alicious.streambox.domain.library.DefaultLibrarySources
 import com.alicious.streambox.domain.library.LibrarySources
 import com.alicious.streambox.domain.library.MediaServerLibrarySource
 import com.alicious.streambox.domain.library.RoutingProgressReporter
+import com.alicious.streambox.domain.library.XtreamLibrarySource
 import com.alicious.streambox.domain.library.XtreamResumeReporter
+import com.alicious.streambox.domain.library.xtreamAccount
 import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
 import com.alicious.streambox.domain.mediaserver.MediaServerProgressReporter
 import com.alicious.streambox.platform.platformAppVersion
@@ -30,6 +32,7 @@ import com.alicious.streambox.data.repository.SqlDelightPlaylistRepository
 import com.alicious.streambox.data.repository.SqlDelightSettingsRepository
 import com.alicious.streambox.data.repository.SqlDelightXtreamResumeRepository
 import com.alicious.streambox.data.xtream.XtreamApi
+import com.alicious.streambox.data.xtream.XtreamVodApi
 import com.alicious.streambox.db.StreamBoxDatabase
 import com.alicious.streambox.dlna.CastQuota
 import com.alicious.streambox.dlna.DlnaRenderer
@@ -138,10 +141,20 @@ fun appModule(
     single<LibrarySources> {
         val accounts = get<MediaServerAccounts>()
         val api = get<MediaServerApi>()
+        val playlists = get<PlaylistRepository>()
+        val vodApi = get<XtreamVodApi>()
+        val resume = get<XtreamResumeRepository>()
         DefaultLibrarySources(
-            playlists = get(),
+            playlists = playlists,
             mediaServer = { playlistId -> MediaServerLibrarySource(playlistId, accounts, api) },
-            xtream = { null },
+            xtream = { playlistId ->
+                XtreamLibrarySource(
+                    playlistId = playlistId,
+                    account = { playlists.getPlaylist(playlistId)?.xtreamAccount() },
+                    api = vodApi,
+                    resume = resume,
+                )
+            },
         )
     }
     single {
@@ -171,6 +184,7 @@ fun appModule(
     }
     single { M3uParser() }
     single { XtreamApi(get()) }
+    single { XtreamVodApi(get()) }
     factoryOf(::ImportM3uPlaylistUseCase)
     factoryOf(::ImportXtreamPlaylistUseCase)
     factoryOf(::RefreshAllPlaylistsUseCase)

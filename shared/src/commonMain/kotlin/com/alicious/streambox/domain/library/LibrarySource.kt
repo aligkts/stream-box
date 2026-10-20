@@ -6,6 +6,8 @@ import com.alicious.streambox.domain.mediaserver.MediaPage
 import com.alicious.streambox.domain.model.SourceType
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.player.ServerEntry
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** The top level of a library: Continue watching first, then the libraries. */
 data class LibraryRoot(val continueWatching: List<MediaNode>, val items: List<MediaNode>)
@@ -40,17 +42,33 @@ fun interface LibrarySources {
     suspend fun forPlaylist(playlistId: String): LibrarySource?
 }
 
-/** Chooses by the playlist's [SourceType]: media servers and (from P2.3) Xtream sources have a library. */
+/**
+ * Chooses by the playlist's [SourceType]: media servers and (from P2.3) Xtream sources have a library.
+ *
+ * One Xtream source is kept per playlist, so its `get_series_info` cache survives the car's separate lookups per
+ * level. It is rebuilt when the playlist's Xtream URL, username or password change, and dropped once a lookup finds
+ * the playlist gone. Only a hash of the credentials is kept here, never the values.
+ */
 class DefaultLibrarySources(
     private val playlists: PlaylistRepository,
     private val mediaServer: (String) -> LibrarySource,
     private val xtream: (String) -> LibrarySource?,
 ) : LibrarySources {
+    private val lock = Mutex()
+    private val xtreamSources = mutableMapOf<String, Pair<Int, LibrarySource>>()
+
     override suspend fun forPlaylist(playlistId: String): LibrarySource? {
-        val playlist = playlists.getPlaylist(playlistId) ?: return null
-        return when (playlist.sourceType) {
+        val playlist = playlists.getPlaylist(playlistId)
+        if (playlist?.sourceType != SourceType.XTREAM) lock.withLock { xtreamSources.remove(playlistId) }
+        return when (playlist?.sourceType) {
+            null -> null
             SourceType.MEDIA_SERVER -> mediaServer(playlistId)
-            SourceType.XTREAM -> xtream(playlistId)
+            SourceType.XTREAM -> lock.withLock {
+                val key = listOf(playlist.xtreamServerUrl, playlist.xtreamUsername, playlist.xtreamPassword).hashCode()
+                xtreamSources[playlistId]?.takeIf { it.first == key }?.second
+                    ?: xtream(playlistId)?.also { xtreamSources[playlistId] = key to it }
+                    ?: run { xtreamSources.remove(playlistId); null }
+            }
             else -> null
         }
     }

@@ -450,3 +450,28 @@ For this plan:
   - Jellyfin 10.11 header handling;
   - physical devices; the real car.
 - [ ] **Step 7: Commit** with the message `docs+tools: fake media server, P2.2 verification record (P2.2)`.
+
+## Execution record (2026-10-20)
+
+All 8 tasks plus one final fix wave (191508f..d9e1052). Final review: with fixes; re-review: approved. 565 shared tests pass; Android, iOS Debug/Release (Xcode 26.5), packaging and Release inspection green. Verified against the repo fake server on the iOS simulator (Jellyfin and Emby) and Android emulator (Pixel_10_Pro).
+
+Rulings:
+- Ruling: Keychain round trip unverifiable in the simulator test process (-25291) — Task 8 makes the in-app Keychain round trip an explicit acceptance step (add, kill app, relaunch, still signed in) — cost if wrong: a Keychain bug surfaces only at Task 8.
+- Ruling: header-encoding Minor promoted to Important — OkHttp's IllegalArgumentException message prints the header value (with token) and Turkish device names are the norm for this owner — cost if wrong: one small extra change.
+
+Deferred minors (not fixed, low user impact):
+- Task 1: minor (deferred): Android catch-all removes entry on transient Keystore failure; exclude streambox_secrets.xml from Auto Backup
+- Task 1: minor (deferred): Keychain set discards final OSStatus (silent failed write); SecItemUpdate keeps old kSecAttrAccessible; Keystore doFinal outside lock vs resetKey race; get catch-all doesn't reset key
+- Task 2: minor (deferred): refresh test asserts Empty||Success loosely; redundant pre-filter + no-op when branch
+- Task 3: minor (deferred): normalizeBaseUrl cuts at first "web" segment anywhere; MediaServerErrorTextTest builds 401 directly; unused kind param (brief-mandated); 403 → FAILED
+- Task 3: minor (deferred): exceptions not in guarded's list pass raw (UI maps to FAILED w/o message); IllegalArgumentException catches unresolved-address → FAILED not UNREACHABLE; redundant branches in mediaServerErrorText
+- Task 4: minor (deferred): Retry stays on transcode (never re-tries direct); playServerItem near-duplicates playLocalVideo (+82 lines); no auto-advance at end
+- Task 5: minor (deferred): no HomeViewModel test for media-server delete routing; connection() re-reads deviceId per call
+- Task 6: minor (deferred): mini player shows no progress; Continue watching plays single item; deprecated BackHandler (ui-backhandler) — Release build + inspect at T8 gate
+- Task 6: minor (deferred): refresh dropped while loading/cancelled by loadMore; quiet refresh doesn't clear old error/failedAppend; iOS nav resume lifecycle unverified (T8 check)
+- Task 7: minor (deferred): car library plays send no analytics; car level not reloaded when player closes
+- Task 8: minor (deferred): Android stopped position slightly past runtime
+- Task 8: minor (deferred): fake server revoked set not under lock
+- Final review: Playlist toString includes server URL/user id (nothing logs it); same item id across two accounts on one server; reporter has no per-send timeout; Keychain items survive uninstall; CarLibrary.play returns true before reading the connection; stopped vs logout order on the server; Keystore uses apply().
+
+Owner checks still open: real Jellyfin/Emby servers (headers, api_key, URL-encoded header values, 10.11), transcode playback, car window Library tab, physical devices, iOS player title truncation (cosmetic).

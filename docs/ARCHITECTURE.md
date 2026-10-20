@@ -458,6 +458,43 @@ Design intent; not verified on the CarPlay display or in a car.
 (`--kind jellyfin|emby`, `--expire-tokens`, `--selftest`) with a fixture user and libraries. It never
 prints tokens or passwords. Real or public servers are never used for testing.
 
+### Xtream movies & series library (P2.3, 2026-10-20)
+
+**One browse model for both source types.** `MediaLibraryViewModel` and the car `CarLibrary` depend only on
+`LibrarySource` (`domain/library/LibrarySource.kt`). The `LibrarySources` resolver picks the media-server or
+the Xtream implementation by the playlist's `sourceType` and keeps one `XtreamLibrarySource` per playlist, so
+its caches survive navigation. Nothing from the catalogue is imported into the database.
+
+**Tree** (`XtreamLibrarySource`). The root shows Continue watching plus "Movies" (`vod`) and "Series"
+(`series`). Movies → `get_vod_categories` → `get_vod_streams&category_id=…`. Series →
+`get_series_categories` → `get_series&category_id=…` → `get_series_info&series_id=…` → seasons (map keys of
+`episodes`) → episodes, ordered by the P2.2 `orderForPlayback` rules. A movie or series list without a
+category is never requested, because big panels return the whole catalogue for it. Whole lists are paged
+on the client in slices of 100. `get_series_info` is cached per series, so opening a season makes no second
+call. `XtreamVodApi` reads every reply leniently (numbers or strings, `[]` for empty maps, missing fields).
+A reply with `user_info.auth` 0, or HTTP 401/403, becomes `ACCOUNT_REJECTED` ("The server rejected this
+account…"; car: "Check this source on your phone."). Other failures become fixed-message exceptions with no
+cause, as in P2.2.
+
+**Stream URLs** come from `XtreamUrlBuilder`: `{base}/movie/{user}/{pass}/{id}.{ext}` and
+`{base}/series/{user}/{pass}/{id}.{ext}` (`ext` from `container_extension`, `mp4` when missing). They carry
+the password and are never logged, shown or sent to analytics; analytics carries only `source_type = xtream`.
+Playback uses the local-video path with one candidate and native → compatibility recovery.
+
+**Local resume.** Xtream panels keep no watch position, so `XtreamResumeReporter` stores it in the
+`xtream_resume` table (`migrations/6.sqm`, key `playlist_id` + `item_id`) on start, progress and stop.
+`RoutingProgressReporter` sends each entry to the media-server reporter or the Xtream one by the playlist's
+source type. Continue watching is this playlist's rows that pass `resumeFrom` (at least 5 s in and more
+than 15 s from the end), newest first, at most 20. Deleting the playlist deletes its rows.
+
+**Entry points.** Phone: an Xtream playlist's Channels screen has a "Movies & Series" top-bar action that
+opens the Library. Car window: the Library tab lists media servers and Xtream sources
+(`observeLibrarySources`). The live channel import is unchanged.
+
+**Testing.** `tools/fake_media_server.py --kind xtream` serves `player_api.php` (auth, live, VOD and series
+actions) and `/movie|series|live/…` paths on `127.0.0.1:8096`, with a fixture account defined in the file.
+It never logs the user name, the password or a request path. Real Xtream panels are never used for testing.
+
 ### Live Activity (Phase 8d)
 
 While a car is connected, `CarLiveActivity` (iOS 16.2+) mirrors `CarPlayback` into a Live Activity

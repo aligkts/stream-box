@@ -1,20 +1,31 @@
-"""Repo-owned fake Jellyfin/Emby server for StreamBox P2.2 checks. Python 3 standard library only.
+"""Repo-owned fake Jellyfin/Emby/Xtream server for StreamBox P2.2/P2.3 checks. Python 3 standard library only.
 
-Never point StreamBox at a real or public media server for testing; use this instead.
+Never point StreamBox at a real or public media server or Xtream panel for testing; use this instead.
 
 Fixtures: user `demo` (password below), a Movies library (2 movies, one with a resume position) and a
 Shows library (one series: season 1 with 3 episodes returned deliberately out of order, plus a season 0 special).
 
+Xtream fixtures (`--kind xtream`, user and password in XTREAM_USER / XTREAM_PASSWORD below): one live channel,
+one movie category with 2 movies (one labelled `.mkv`), one series category with one series whose season 1 has
+3 episodes returned out of order and whose season 2 has 1 episode. Movie, episode and live paths
+(`/movie|series|live/<user>/<pass>/<id>.<ext>`) all serve the `--video` clip as is (default: the 60 s
+`build/av-sync-clip.mp4`, so a 10 s position counts as resumable) (the live `.m3u8` path too;
+there is no ffmpeg to cut HLS segments). Unfiltered `get_vod_streams` / `get_series` calls get HTTP 400, so
+the log shows if the app ever asks for a whole catalogue.
+
 Usage:
-  python3 tools/fake_media_server.py [--kind jellyfin|emby] [--video build/subtitle-media/subtitle-clip.mov]
+  python3 tools/fake_media_server.py [--kind jellyfin|emby|xtream] [--video build/subtitle-media/subtitle-clip.mov]
                                      [--port 8096] [--expire-tokens]
   python3 tools/fake_media_server.py --selftest
 
-  --kind           switches ProductName and the accepted stream key (`ApiKey` for Jellyfin, `api_key` for Emby).
+  --kind           switches ProductName and the accepted stream key (`ApiKey` for Jellyfin, `api_key` for Emby),
+                   or serves the Xtream `player_api.php` panel instead (`xtream`).
   --expire-tokens  rejects every token issued before this server process started (forces "Sign in again").
+                   Ignored by `xtream`.
 
 Stdout carries one line per notable request and never a token or password. Progress reports are logged as
-`<event> item=<id> ticks=<n> paused=<b>`. Tokens are HMAC-signed so they survive a server restart (the app
+`<event> item=<id> ticks=<n> paused=<b>`. The Xtream mode logs `xtream <action> ...` and
+`xtream stream kind=<k> id=<id>` lines, never the username, the password or a request path. Tokens are HMAC-signed so they survive a server restart (the app
 keeps its token across a fake restart, like a real server); `session=<x>` is a one-way fingerprint, not the token.
 """
 import argparse
@@ -42,6 +53,10 @@ SIGNING_KEY = b'streambox-fake-media-server'
 TICKS_PER_SECOND = 10_000_000
 CLIP_TICKS = 12 * TICKS_PER_SECOND
 DEFAULT_VIDEO = 'build/subtitle-media/subtitle-clip.mov'
+# Xtream resume needs a clip longer than 20 s: resumeFrom() drops positions under 5 s or in the last 15 s,
+# so the 12 s subtitle clip could never show Continue watching. The 60 s clip comes from
+# `swift tools/make_av_sync_clip.swift`; episode `duration_secs` below matches it.
+DEFAULT_XTREAM_VIDEO = 'build/av-sync-clip.mp4'
 
 MOVIES = 'a0000000000000000000000000000001'
 SHOWS = 'a0000000000000000000000000000002'
@@ -54,6 +69,58 @@ E1 = 'e0000000000000000000000000000001'
 E2 = 'e0000000000000000000000000000002'
 E3 = 'e0000000000000000000000000000003'
 SPECIAL = 'e0000000000000000000000000000000'
+
+# Xtream panel fixture account: letters and digits only (the simulator keyboard remaps symbols).
+XTREAM_USER = 'xtdemo'
+XTREAM_PASSWORD = 'xtfake2026'
+XT_LIVE_CATEGORY = '1'
+XT_LIVE_STREAM = 101
+XT_VOD_CATEGORY = '10'
+XT_SERIES_CATEGORY = '20'
+XT_SERIES = 301
+
+
+def xtream_fixtures():
+    """Ids are mixed numbers and strings on purpose: real panels do both, and the app reads them leniently."""
+    def episode(ep_id, num, title):
+        return {'id': ep_id, 'episode_num': num, 'title': title, 'container_extension': 'mp4',
+                'info': {'duration_secs': 60, 'duration': '00:01:00'}, 'season': None}
+
+    return {
+        'live_categories': [{'category_id': XT_LIVE_CATEGORY, 'category_name': 'Fake Live', 'parent_id': 0}],
+        'live_streams': [{'num': 1, 'name': 'Fake Live One', 'stream_type': 'live', 'stream_id': XT_LIVE_STREAM,
+                          'stream_icon': '', 'epg_channel_id': None, 'category_id': XT_LIVE_CATEGORY}],
+        'vod_categories': [{'category_id': XT_VOD_CATEGORY, 'category_name': 'Fake Movies', 'parent_id': 0}],
+        'vod_streams': {XT_VOD_CATEGORY: [
+            {'num': 1, 'name': 'Fake Xtream Movie', 'stream_type': 'movie', 'stream_id': 201,
+             'container_extension': 'mp4', 'category_id': XT_VOD_CATEGORY, 'rating': '', 'stream_icon': ''},
+            {'num': 2, 'name': 'Fake Xtream Mkv', 'stream_type': 'movie', 'stream_id': '202',
+             'container_extension': 'mkv', 'category_id': XT_VOD_CATEGORY, 'rating': '', 'stream_icon': ''},
+        ]},
+        'series_categories': [{'category_id': XT_SERIES_CATEGORY, 'category_name': 'Fake Shows', 'parent_id': 0}],
+        'series': {XT_SERIES_CATEGORY: [
+            {'num': 1, 'name': 'Fake Xtream Series', 'series_id': XT_SERIES, 'cover': '',
+             'category_id': XT_SERIES_CATEGORY},
+        ]},
+        'series_info': {str(XT_SERIES): {
+            'seasons': [{'season_number': 1, 'name': 'Season 1'}, {'season_number': '2', 'name': 'Season 2'}],
+            'info': {'name': 'Fake Xtream Series'},
+            # Season 1 deliberately out of order: the client must sort episodes itself.
+            'episodes': {
+                '1': [episode('403', '3', 'S1 E3 Third'), episode(401, 1, 'S1 E1 First'),
+                      episode('402', 2, 'S1 E2 Second')],
+                '2': [episode('404', 1, 'S2 E1 Return')],
+            },
+        }},
+    }
+
+
+def xtream_stream_ids():
+    fx = xtream_fixtures()
+    movies = {str(m['stream_id']) for ms in fx['vod_streams'].values() for m in ms}
+    episodes = {str(e['id']) for info in fx['series_info'].values() for eps in info['episodes'].values()
+                for e in eps}
+    return {'live': {str(XT_LIVE_STREAM)}, 'movie': movies, 'series': episodes}
 
 
 def fixture_items():
@@ -97,6 +164,8 @@ class State:
         self.lock = threading.Lock()
         self.log_lines = []
         self.quiet = False
+        self.xtream = xtream_fixtures()
+        self.xtream_ids = xtream_stream_ids()
 
     def log(self, line):
         with self.lock:
@@ -227,6 +296,8 @@ def make_handler(state):
             url = urllib.parse.urlsplit(self.path)
             path = url.path
             query = urllib.parse.parse_qs(url.query)
+            if state.kind == 'xtream':
+                return self.xtream_get(path, query)
             if path == '/System/Info/Public':
                 product = 'Jellyfin Server' if state.kind == 'jellyfin' else 'Emby Server'
                 return self.send_json(200, {'ProductName': product, 'ServerName': 'StreamBox Fake',
@@ -277,6 +348,10 @@ def make_handler(state):
                 return self.send_empty(404)
             if item_id not in state.items or (query.get('static') or [''])[0] != 'true':
                 return self.send_empty(404)
+            self.send_clip(lambda rng: state.log(f'stream item={item_id} session={tag} range={rng or "-"}'))
+
+        def send_clip(self, log_first):
+            """Serves the --video clip with Range support. `log_first(range)` runs once per GET from byte 0."""
             try:
                 data = state.video.read_bytes()
             except OSError:
@@ -304,7 +379,7 @@ def make_handler(state):
                     status = 206
             chunk = data[start:end + 1]
             if self.command == 'GET' and start == 0:
-                state.log(f'stream item={item_id} session={tag} range={rng or "-"}')
+                log_first(rng)
             self.send_response(status)
             ctype = 'video/quicktime' if state.video.suffix == '.mov' else 'video/mp4'
             self.send_header('Content-Type', ctype)
@@ -319,8 +394,80 @@ def make_handler(state):
                 except (BrokenPipeError, ConnectionResetError):
                     pass
 
+        # MARK: xtream
+
+        def xtream_get(self, path, query):
+            """`player_api.php` plus `/movie|series|live/<user>/<pass>/<id>.<ext>`. Never logs path or query."""
+            if path == '/player_api.php':
+                return self.xtream_api(query)
+            m = re.fullmatch(r'/(movie|series|live)/([^/]+)/([^/]+)/([^/]+)\.([A-Za-z0-9]+)', path)
+            if m:
+                kind, user, password, item_id, ext = m.groups()
+                if urllib.parse.unquote(user) != XTREAM_USER or urllib.parse.unquote(password) != XTREAM_PASSWORD:
+                    state.log(f'xtream 401 stream kind={kind}')
+                    return self.send_empty(401)
+                if item_id not in state.xtream_ids[kind]:
+                    state.log(f'xtream 404 stream kind={kind} id={item_id}')
+                    return self.send_empty(404)
+                return self.send_clip(lambda rng: state.log(
+                    f'xtream stream kind={kind} id={item_id} ext={ext} range={rng or "-"}'))
+            state.log('xtream 404 unknown path')
+            self.send_empty(404)
+
+        def xtream_api(self, query):
+            def arg(name):
+                return (query.get(name) or [None])[0]
+
+            action = arg('action') or 'auth'
+            if arg('username') != XTREAM_USER or arg('password') != XTREAM_PASSWORD:
+                # Real panels answer 200 with auth 0 for a wrong account.
+                state.log(f'xtream {action}: account rejected (auth 0)')
+                return self.send_json(200, {'user_info': {'auth': 0}})
+            fx = state.xtream
+            if action == 'auth':
+                state.log('xtream auth ok')
+                now = int(time.time())
+                return self.send_json(200, {
+                    'user_info': {'username': XTREAM_USER, 'auth': 1, 'status': 'Active', 'message': '',
+                                  'exp_date': str(now + 365 * 86400), 'is_trial': '0',
+                                  'active_cons': '0', 'max_connections': '1',
+                                  'allowed_output_formats': ['m3u8', 'ts']},
+                    'server_info': {'url': '127.0.0.1', 'port': '8096', 'https_port': '8443',
+                                    'server_protocol': 'http', 'timestamp_now': now}})
+            listed = {'get_live_categories': fx['live_categories'], 'get_live_streams': fx['live_streams'],
+                      'get_vod_categories': fx['vod_categories'],
+                      'get_series_categories': fx['series_categories']}
+            if action in listed:
+                body = listed[action]
+                state.log(f'xtream {action} count={len(body)}')
+                return self.send_json(200, body)
+            if action in ('get_vod_streams', 'get_series'):
+                category = arg('category_id')
+                if not category:
+                    state.log(f'xtream 400 {action} without category_id (whole catalogue asked)')
+                    return self.send_empty(400)
+                table = fx['vod_streams'] if action == 'get_vod_streams' else fx['series']
+                body = table.get(category, [])
+                state.log(f'xtream {action} category={category} count={len(body)}')
+                return self.send_json(200, body)
+            if action == 'get_series_info':
+                series_id = arg('series_id')
+                info = fx['series_info'].get(series_id or '')
+                if info is None:
+                    state.log(f'xtream get_series_info series={series_id} unknown')
+                    return self.send_json(200, [])
+                order = ';'.join(f'S{k}:' + ','.join(str(e['episode_num']) for e in v)
+                                 for k, v in info['episodes'].items())
+                state.log(f'xtream get_series_info series={series_id} order=[{order}]')
+                return self.send_json(200, info)
+            state.log(f'xtream {action}: unknown action')
+            return self.send_json(200, [])
+
         def do_POST(self):
             path = urllib.parse.urlsplit(self.path).path
+            if state.kind == 'xtream':
+                state.log('xtream 404 POST')
+                return self.send_empty(404)
             if path == '/Users/AuthenticateByName':
                 fields = self.auth_fields()
                 body = self.read_json()
@@ -388,6 +535,7 @@ def selftest():
     try:
         for kind in ('jellyfin', 'emby'):
             run_selftest(kind, tmp.name)
+        run_xtream_selftest(tmp.name)
     finally:
         os.unlink(tmp.name)
     print('selftest OK')
@@ -473,10 +621,80 @@ def run_selftest(kind, video):
         server.server_close()
 
 
+def run_xtream_selftest(video):
+    state = State('xtream', video, expire_tokens=False)
+    state.quiet = True
+    server = serve(state, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_address[1]}'
+
+    def get(path, headers=None, raw=False):
+        req = urllib.request.Request(base + path, headers=dict(headers or {}))
+        try:
+            with urllib.request.urlopen(req) as resp:
+                payload = resp.read()
+                ctype = resp.headers.get('Content-Type')
+                return resp.status, (payload if raw else json.loads(payload)), ctype
+        except urllib.error.HTTPError as e:
+            return e.code, None, None
+
+    def api(action=None, password=XTREAM_PASSWORD, **extra):
+        q = {'username': XTREAM_USER, 'password': password}
+        if action:
+            q['action'] = action
+        q.update(extra)
+        code, body, ctype = get('/player_api.php?' + urllib.parse.urlencode(q))
+        assert code != 200 or ctype == 'application/json', ctype
+        return code, body
+
+    try:
+        code, auth = api()
+        assert code == 200 and auth['user_info']['auth'] == 1 and auth['user_info']['status'] == 'Active', auth
+        code, bad = api(password='wrong')
+        assert code == 200 and bad['user_info']['auth'] == 0, bad
+        code, bad = api('get_vod_categories', password='wrong')
+        assert code == 200 and bad['user_info']['auth'] == 0, bad
+        code, cats = api('get_live_categories')
+        assert [c['category_name'] for c in cats] == ['Fake Live'], cats
+        code, live = api('get_live_streams')
+        assert len(live) == 1 and live[0]['stream_type'] == 'live', live
+        code, vcats = api('get_vod_categories')
+        assert [c['category_id'] for c in vcats] == [XT_VOD_CATEGORY], vcats
+        assert api('get_vod_streams')[0] == 400  # never the whole catalogue
+        code, movies = api('get_vod_streams', category_id=XT_VOD_CATEGORY)
+        assert sorted(m['container_extension'] for m in movies) == ['mkv', 'mp4'], movies
+        assert api('get_vod_streams', category_id='999')[1] == []
+        code, scats = api('get_series_categories')
+        assert [c['category_id'] for c in scats] == [XT_SERIES_CATEGORY], scats
+        assert api('get_series')[0] == 400
+        code, series = api('get_series', category_id=XT_SERIES_CATEGORY)
+        assert [s['series_id'] for s in series] == [XT_SERIES], series
+        code, info = api('get_series_info', series_id=str(XT_SERIES))
+        assert [str(e['episode_num']) for e in info['episodes']['1']] == ['3', '1', '2'], info  # out of order
+        assert len(info['episodes']['2']) == 1, info
+        assert api('get_series_info', series_id='999')[1] == []
+        cred = f'{XTREAM_USER}/{XTREAM_PASSWORD}'
+        code, body, ctype = get(f'/movie/{cred}/201.mp4', raw=True)
+        assert code == 200 and len(body) == 100 and ctype.startswith('video/'), code
+        code, body, _ = get(f'/movie/{cred}/202.mkv', headers={'Range': 'bytes=10-19'}, raw=True)
+        assert code == 206 and body == b'0123456789', (code, body)
+        assert get(f'/series/{cred}/401.mp4', raw=True)[0] == 200
+        assert get(f'/live/{cred}/{XT_LIVE_STREAM}.m3u8', raw=True)[0] == 200
+        assert get(f'/movie/{XTREAM_USER}/wrong/201.mp4', raw=True)[0] == 401
+        assert get(f'/series/{cred}/999.mp4', raw=True)[0] == 404
+        assert get(f'/live/{cred}/201.m3u8', raw=True)[0] == 404  # a movie id is not a live id
+        for secret in (XTREAM_USER, XTREAM_PASSWORD, 'player_api', '/movie/', '/series/', '/live/'):
+            assert not any(secret in line for line in state.log_lines), f'{secret!r} leaked into the log'
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    parser.add_argument('--kind', choices=('jellyfin', 'emby'), default='jellyfin')
-    parser.add_argument('--video', default=DEFAULT_VIDEO)
+    parser.add_argument('--kind', choices=('jellyfin', 'emby', 'xtream'), default='jellyfin')
+    parser.add_argument('--video', default=None,
+                        help=f'default {DEFAULT_VIDEO} ({DEFAULT_XTREAM_VIDEO} for xtream)')
     parser.add_argument('--port', type=int, default=8096)
     parser.add_argument('--expire-tokens', action='store_true')
     parser.add_argument('--selftest', action='store_true')
@@ -484,8 +702,11 @@ def main():
     if args.selftest:
         selftest()
         return
+    if args.video is None:
+        args.video = DEFAULT_XTREAM_VIDEO if args.kind == 'xtream' else DEFAULT_VIDEO
     if not Path(args.video).is_file():
-        sys.exit(f'video not found: {args.video} (run: swift tools/make_subtitle_clip.swift)')
+        tool = 'make_av_sync_clip' if args.video == DEFAULT_XTREAM_VIDEO else 'make_subtitle_clip'
+        sys.exit(f'video not found: {args.video} (run: swift tools/{tool}.swift)')
     state = State(args.kind, args.video, args.expire_tokens)
     server = serve(state, args.port)
     print(f'fake {args.kind} server on http://127.0.0.1:{args.port} expire_tokens={args.expire_tokens}', flush=True)

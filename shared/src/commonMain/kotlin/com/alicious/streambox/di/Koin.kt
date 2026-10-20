@@ -47,6 +47,8 @@ import com.alicious.streambox.platform.LocalVideoFiles
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.domain.repository.XtreamResumeRepository
+import com.alicious.streambox.domain.search.ChannelSearchBackfill
+import com.alicious.streambox.domain.search.SearchCatalog
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
 import com.alicious.streambox.platform.SecretStore
 import com.alicious.streambox.player.PlaybackSession
@@ -66,7 +68,9 @@ import com.alicious.streambox.presentation.screens.player.PlayerViewModel
 import com.alicious.streambox.presentation.screens.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.viewModel
@@ -100,6 +104,8 @@ fun appModule(
     single<ChannelHealthRepository> { SqlDelightChannelHealthRepository(get()) }
     single<LocalVideoRepository> { SqlDelightLocalVideoRepository(get()) }
     single<XtreamResumeRepository> { SqlDelightXtreamResumeRepository(get()) }
+    single { ChannelSearchBackfill(database = get(), io = Dispatchers.IO) }
+    single { SearchCatalog(repository = get(), localVideos = get(), health = get(), settings = get()) }
     single<StreamProbe> { HttpStreamProbe(get()) }
     single { XtreamHealthOptIn(get()) }
     single {
@@ -248,7 +254,12 @@ fun initKoin(
     playerFactory: StreamPlayerFactory,
     secretStore: SecretStore,
 ) {
-    startKoin {
+    val koin = startKoin {
         modules(appModule(driverFactory, playerFactory, secretStore))
+    }.koin
+    // Once per app start, in the background: opening the database may migrate it, and the backfill may touch many
+    // rows on an upgraded install. Nothing waits for it.
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        runCatching { koin.get<ChannelSearchBackfill>().run() }
     }
 }

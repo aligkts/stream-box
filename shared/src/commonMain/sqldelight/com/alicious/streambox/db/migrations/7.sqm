@@ -1,0 +1,3 @@
+-- Normalized name for cross-playlist search (see domain/search/SearchKey.kt).
+-- NULL until filled on insert or by ChannelSearchBackfill at app start.
+ALTER TABLE channel ADD COLUMN search_name TEXT;

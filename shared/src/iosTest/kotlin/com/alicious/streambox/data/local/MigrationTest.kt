@@ -50,8 +50,8 @@ class MigrationTest {
     }
 
     @Test
-    fun schemaVersionIsSeven() {
-        assertEquals(7, StreamBoxDatabase.Schema.version)
+    fun schemaVersionIsEight() {
+        assertEquals(8, StreamBoxDatabase.Schema.version)
     }
 
     @Test
@@ -60,8 +60,8 @@ class MigrationTest {
         schemaV1.forEach { driver.execute(null, it, 0) }
 
         StreamBoxDatabase.Schema.migrate(driver, 1, 2)
-        // The current playlist queries read the media-server columns added in v6.
-        StreamBoxDatabase.Schema.migrate(driver, 2, 6)
+        // The current queries read columns added later (media-server columns in v6, channel.search_name in v8).
+        StreamBoxDatabase.Schema.migrate(driver, 2, 8)
 
         val database = StreamBoxDatabase(driver)
         assertEquals(listOf("a"), database.channelQueries.selectFavorites().executeAsList().map { it.id })
@@ -77,9 +77,11 @@ class MigrationTest {
         StreamBoxDatabase.Schema.migrate(driver, 1, 3)
 
         val database = StreamBoxDatabase(driver)
-        assertEquals(listOf("a"), database.channelQueries.selectFavorites().executeAsList().map { it.id })
         database.channelHealthQueries.upsert("a", 0, 5)
         assertEquals(listOf("a"), database.channelHealthQueries.selectUnavailableIds().executeAsList())
+        // Channel queries read channel.search_name, added in v8.
+        StreamBoxDatabase.Schema.migrate(driver, 3, 8)
+        assertEquals(listOf("a"), database.channelQueries.selectFavorites().executeAsList().map { it.id })
     }
 
     @Test
@@ -141,9 +143,28 @@ class MigrationTest {
         val row = database.playlistQueries.selectById("p1").executeAsOne()
         assertEquals("List", row.name)
         assertEquals("M3U", row.source_type)
-        assertEquals(listOf("a"), database.channelQueries.selectFavorites().executeAsList().map { it.id })
         assertTrue(database.xtreamResumeQueries.selectByPlaylist("p1").executeAsList().isEmpty())
         database.xtreamResumeQueries.upsert("p1", "vod:1", "Movie", 60_000, 7_200_000, 5)
         assertEquals(listOf("vod:1"), database.xtreamResumeQueries.selectByPlaylist("p1").executeAsList().map { it.item_id })
+        // Channel queries read channel.search_name, added in v8.
+        StreamBoxDatabase.Schema.migrate(driver, 7, 8)
+        assertEquals(listOf("a"), database.channelQueries.selectFavorites().executeAsList().map { it.id })
+    }
+
+    @Test
+    fun migrate7to8_addsSearchName() {
+        val driver = inMemoryDriver(EmptySchema)
+        schemaV1.forEach { driver.execute(null, it, 0) }
+        StreamBoxDatabase.Schema.migrate(driver, 1, 7)
+        val database = StreamBoxDatabase(driver)
+
+        StreamBoxDatabase.Schema.migrate(driver, 7, 8)
+
+        val row = database.channelQueries.selectById("a").executeAsOne()
+        assertEquals("A", row.name)
+        assertEquals(1L, row.is_favorite)
+        // Filled by ChannelSearchBackfill at app start, not by the migration.
+        assertNull(row.search_name)
+        assertEquals(listOf("a"), database.channelQueries.selectMissingSearchName(10).executeAsList().map { it.id })
     }
 }

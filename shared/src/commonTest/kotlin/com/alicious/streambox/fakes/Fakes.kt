@@ -9,6 +9,7 @@ import com.alicious.streambox.domain.repository.ChannelHealthRepository
 import com.alicious.streambox.domain.repository.LocalVideoRepository
 import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
+import com.alicious.streambox.domain.search.searchKey
 import com.alicious.streambox.player.PlaybackErrorKind
 import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.StreamPlayer
@@ -117,6 +118,11 @@ class FakePlaylistRepository(
         channels.value = channels.value.map { if (it.id == channelId) it.copy(isFavorite = isFavorite) else it }
     }
     override suspend fun markWatched(channelId: String) { watched += channelId }
+    override suspend fun searchChannels(tokens: List<String>, limit: Int): List<Channel> =
+        channels.value.filter { channel ->
+            val key = searchKey(channel.name)
+            tokens.isNotEmpty() && tokens.all { key.contains(it) }
+        }.take(limit)
 }
 
 class FakeSettingsRepository(var defaultUserAgent: String = "") : SettingsRepository {

@@ -37,6 +37,12 @@ interface PlaylistRepository {
         preserveFavorites: Boolean = true,
     )
 
+    /**
+     * Channels across all playlists whose normalized name contains every token (at most 4 are used). Tokens must
+     * already be normalized with `searchKey`. Ordered: name starts with the tokens, then favorites, then name.
+     */
+    suspend fun searchChannels(tokens: List<String>, limit: Int): List<Channel>
+
     suspend fun setFavorite(channelId: String, isFavorite: Boolean)
 
     /** Records [channelId] as just watched. Unknown ids are ignored. */

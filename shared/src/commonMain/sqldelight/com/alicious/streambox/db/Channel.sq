@@ -29,8 +29,8 @@ ORDER BY sort_order ASC, name ASC;
 
 insert:
 INSERT INTO channel(
-  id, playlist_id, category_id, name, stream_url, logo_url, is_favorite, sort_order
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+  id, playlist_id, category_id, name, stream_url, logo_url, is_favorite, sort_order, search_name
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 setFavorite:
 UPDATE channel SET is_favorite = ?
@@ -48,3 +48,53 @@ countByPlaylist:
 SELECT COUNT(*)
 FROM channel
 WHERE playlist_id = ?;
+
+-- Cross-playlist search on the normalized name. Tokens come from searchKey(), so they hold no LIKE
+-- wildcards, and they are always bound parameters. One query per token count (1-4).
+searchAll1:
+SELECT *
+FROM channel
+WHERE search_name LIKE '%' || :t1 || '%'
+ORDER BY CASE WHEN search_name LIKE :prefix || '%' THEN 0 ELSE 1 END ASC,
+  is_favorite DESC, search_name ASC, name ASC
+LIMIT :limit;
+
+searchAll2:
+SELECT *
+FROM channel
+WHERE search_name LIKE '%' || :t1 || '%'
+  AND search_name LIKE '%' || :t2 || '%'
+ORDER BY CASE WHEN search_name LIKE :prefix || '%' THEN 0 ELSE 1 END ASC,
+  is_favorite DESC, search_name ASC, name ASC
+LIMIT :limit;
+
+searchAll3:
+SELECT *
+FROM channel
+WHERE search_name LIKE '%' || :t1 || '%'
+  AND search_name LIKE '%' || :t2 || '%'
+  AND search_name LIKE '%' || :t3 || '%'
+ORDER BY CASE WHEN search_name LIKE :prefix || '%' THEN 0 ELSE 1 END ASC,
+  is_favorite DESC, search_name ASC, name ASC
+LIMIT :limit;
+
+searchAll4:
+SELECT *
+FROM channel
+WHERE search_name LIKE '%' || :t1 || '%'
+  AND search_name LIKE '%' || :t2 || '%'
+  AND search_name LIKE '%' || :t3 || '%'
+  AND search_name LIKE '%' || :t4 || '%'
+ORDER BY CASE WHEN search_name LIKE :prefix || '%' THEN 0 ELSE 1 END ASC,
+  is_favorite DESC, search_name ASC, name ASC
+LIMIT :limit;
+
+selectMissingSearchName:
+SELECT id, name
+FROM channel
+WHERE search_name IS NULL
+LIMIT ?;
+
+setSearchName:
+UPDATE channel SET search_name = ?
+WHERE id = ?;

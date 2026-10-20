@@ -109,7 +109,7 @@ For this plan:
   - `class ChannelSearchBackfill(database/queries, io)` with `suspend fun run()`
   - `PlaylistRepository.searchChannels(tokens: List<String>, limit: Int): List<Channel>`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `SearchKeyTest.foldsCaseAccentsPunctuation`:
     - `searchKey("SKY-Sports  HD") == "sky sports hd"`
     - `searchKey("Télé Café") == "tele cafe"`
@@ -127,15 +127,15 @@ For this plan:
     - `reimportFillsSearchName`.
   - `ChannelSearchBackfillTest.batchesAndResumes`: 1,200 NULL rows are all filled; a second run does nothing; a run interrupted after one batch fills the rest the next time.
   - `migrate7to8_addsSearchName`: existing channels survive and `search_name` is NULL until the backfill runs.
-- [ ] **Step 2: Run them.**
+- [x] **Step 2: Run them.**
   - Command: `./gradlew :shared:iosSimulatorArm64Test --tests '*SearchKey*' --tests '*SearchCatalog*' --tests '*Backfill*' --tests '*Migration*'`
   - Expected: FAIL (compile).
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - Build the `LIKE` with the tokens as bound parameters; never concatenate them into SQL.
   - Tokens come from `searchKey`, so `%` and `_` are already removed.
   - For a variable token count, write fixed SQLDelight queries for 1–4 tokens. That is the simplest way to stay safe.
-- [ ] **Step 4: Run the full suite and the Android build.** Expected: PASS.
-- [ ] **Step 5: Commit:** `feat(search): normalized channel names, backfill and cross-playlist search catalog (P2.4)`.
+- [x] **Step 4: Run the full suite and the Android build.** Expected: PASS.
+- [x] **Step 5: Commit:** `feat(search): normalized channel names, backfill and cross-playlist search catalog (P2.4)`.
 
 ### Task 2: Phone search screen
 

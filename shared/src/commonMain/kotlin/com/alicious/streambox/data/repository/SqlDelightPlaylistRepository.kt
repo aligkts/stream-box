@@ -9,6 +9,7 @@ import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.Playlist
 import com.alicious.streambox.domain.repository.PlaylistRepository
+import com.alicious.streambox.domain.search.searchKey
 import com.alicious.streambox.util.nowEpochMs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -215,10 +216,25 @@ class SqlDelightPlaylistRepository(
                         logo_url = channel.logoUrl,
                         is_favorite = favorite,
                         sort_order = channel.sortOrder,
+                        search_name = searchKey(channel.name),
                     )
                 }
             }
         }
+    }
+
+    override suspend fun searchChannels(tokens: List<String>, limit: Int): List<Channel> = withContext(io) {
+        val t = tokens.filter { it.isNotEmpty() }.take(4)
+        if (t.isEmpty() || limit <= 0) return@withContext emptyList()
+        val prefix = t.joinToString(" ")
+        val max = limit.toLong()
+        val q = queries.channelQueries
+        when (t.size) {
+            1 -> q.searchAll1(t[0], prefix, max)
+            2 -> q.searchAll2(t[0], t[1], prefix, max)
+            3 -> q.searchAll3(t[0], t[1], t[2], prefix, max)
+            else -> q.searchAll4(t[0], t[1], t[2], t[3], prefix, max)
+        }.executeAsList().map { it.toDomain() }
     }
 
     override suspend fun setFavorite(channelId: String, isFavorite: Boolean) {

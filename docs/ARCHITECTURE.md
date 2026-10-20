@@ -634,3 +634,55 @@ API availability from iOS 12 but does not authorize categories; Apple's
 [CarPlay Developer Guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf)
 (2026-10-13, printed page 15) limits audio/video Search to iOS 27+. Unsupported templates throw at
 runtime. Reconsider template search only with an explicitly opened SDK/target update.
+
+### Phone browser (P2.5, 2026-10-20)
+
+`BrowserControl.open` is an optional platform hook. iOS installs it for the phone idiom only;
+Android and iPad show no Browser entry. Swift `BrowserController` owns one temporary WKWebView
+in the active phone application scene. Each presentation creates a fresh `.nonPersistent()`
+data store. Close releases the WebView/delegates/scripts and does not restore a page at reopen.
+No browser view is created in either car scene. All navigation is HTTP(S), rejects userinfo,
+control characters and ambiguous/local/executable schemes, and reuses one view for popups.
+
+`BrowserFavorites` is a Koin singleton over the existing `app_setting` key
+`browser_favorites_v1`; JSON version 1 stores at most 50 explicit URL/title pairs, URLs up to
+4,096 characters, titles up to 120, total UTF-8 JSON at most 256 KiB. A mutex serializes changes.
+Only the user-confirmed committed page URL is saved, including its query/fragment; the save
+sheet shows the exact URL. History, draft input, page HTML, detected media and cookies are never
+saved by StreamBox. Diagnostic descriptions redact favorite/candidate values. Generic playback
+metadata is “Browser video”; no page title or URL is forwarded to Now Playing.
+
+Find video invokes the bounded bundled `BrowserPage.scanScript` in the isolated
+`WKContentWorld.defaultClient`, inspecting currentSrc/src/source in the document and accessible
+same-origin frames. It omits encrypted/mediaKeys-marked elements and non-HTTP(S) sources.
+Results are bounded/deduplicated/validated again in Swift; there is no privileged JS message
+handler. Direct main-frame video/HLS MIME responses can be selected through Find video, rather
+than auto-played. Blob/MediaSource, cross-origin iframe-only players, protected streams and
+streams requiring browser cookies/custom headers/referrers are not promised to transfer.
+
+Opening/resuming a browser page pauses native playback. Native playback from another source or
+car disconnect suspends the browser, and backgrounding invalidates pending operations and
+suspends page playback. Reload is required after interruption. Handoff suspends all WebKit
+media and closes media presentations before dismissing/releasing the WebView and asking the
+shared session to play. `BrowserLifetime` tokens invalidate navigation, scan, background,
+process-termination, close and pending handoff callbacks; invalidation clears pending handoff
+state. App-active state and car connection are checked again after dismissal. The normal player
+adopts the session and its watch-on-phone choice. Actual audio overlap/lifecycle timing and
+car-screen output remain unverified; the code's barriers are not physical-device evidence.
+
+`PlaybackSession.playBrowser` marks `ExternalMedia.isBrowser`; it uses the existing native-only
+external recovery path, clears channel queues/subtitles and avoids DLNA quota callbacks and
+cast analytics. `CarNowPlaying.isBrowser` keeps the Live Activity media kind as video. Video on
+the car follows the existing ParkGate renderer branch; no web page reaches the car display.
+
+File uploads/downloads are unsupported. The public WKUIDelegate file-picker denial is available
+on iOS 18.4+; the isolated document-start script also suppresses ordinary file-input clicks and
+clears file-change events on older WebKit. That script is UI suppression, not an adversarial
+page sandbox; older iOS file-picker behavior has not been tested. Camera/microphone requests
+are explicitly denied. No TLS trust override, credential harvesting or cookie transfer is added.
+
+`tools/browser_fixture.py` serves owned loopback fixtures without logging request paths/headers.
+`tools/run_browser_webkit_probe.sh` exercises the exact bundled scripts in real iOS WebKit and
+proves same-origin extraction, protected/blob omission, dynamic additions, ordinary file-input
+suppression and new-store cookie/history isolation. It does not exercise the app's browser
+buttons, native handoff/audio, real DRM/providers, an older OS or a real car.

@@ -264,3 +264,23 @@ providers, media servers, or remote movie catalogs. Typed text lives in memory o
 not save search history, log the text, or send it to analytics. Search analytics contains only the
 phone/car surface and a result-count bucket (`0`, `1-10`, `>10`). This does not change OS keyboard
 behavior or a user's third-party keyboard settings.
+
+## Phone browser privacy and compatibility (P2.5)
+
+The iPhone Browser uses a fresh temporary WebKit website data store per presentation. StreamBox
+does not save typed address drafts, browser history, page content, cookies or detected video
+URLs, and adds no browser analytics. Only explicitly confirmed favorites (page URL and title)
+are stored as local app data with the app's existing backup behavior. The save sheet shows the
+exact URL, which may include private query parameters. The OS/third-party keyboard's own
+behavior is outside this app-level storage policy.
+
+Compatible videos can be selected for the normal StreamBox player. Websites using protected
+playback, blob/MediaSource, cross-origin embedded players, or browser-only cookies/headers may
+not transfer. The car receives only native-player media behind its existing parked-video gate;
+there is no car browser. Playback metadata is the generic “Browser video”. Upload/download,
+external-app launch, camera and microphone features are not enabled. Native file-picker denial
+uses the iOS18.4+ delegate; older ordinary file-input interactions are suppressed by the page
+script, with older OS behavior unverified. No general-purpose secure-sandbox guarantee is made.
+
+Verification status and remaining physical/car/UI checks are recorded in ROADMAP P2.5. Existing
+VLC and mirroring distribution owner gates remain unchanged.

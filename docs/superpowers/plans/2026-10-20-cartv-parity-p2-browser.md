@@ -40,21 +40,56 @@
 **Files:** new iosMain/browser/BrowserBridge.kt; new iosApp/iosApp/Browser/BrowserController.swift and BrowserPage.swift; add project source refs; modify iOSApp.swift, App.kt, HomeScreen.kt and PlayerViewModel.kt (read adopted session watchOnPhone intent).
 **Interfaces:** BrowserBridge singleton uses Koin BrowserFavorites and PlaybackSession; load/save/remove callbacks (fixed Boolean failure), prepare() pauses session, play(url,onCar):Boolean validates connection again, session watchOnPhone set by native callback route. Swift presenter installs BrowserControl.open before Compose UI, callback only after successful handoff. BrowserController owns WKWebView/ephemeral data store, controls, favorites/results sheets, native URL validation and generation counters. BrowserPage holds pure URL/result validation plus bounded detection script. Native allows only HTTP(S) navigation; direct recognized video/HLS MIME offered without autoplay. Reject custom schemes/downloads, default TLS handling, capture denied. User action scans currentSrc/src/source in main document/same-origin frames; mediaKeys/encrypted observation blocks protected candidates; generic labels; no privileged JS message handler.
 
-- [ ] Write a Swift executable policy harness for URL validation, dedup/cap, stale-generation invalidation, same-origin extraction script with owned fixture; observe FAIL before implementation.
-- [ ] Implement phone UI and platform hook. Native media paused on browser open. Suspend all page media and close presentations, invalidate page, dismiss/release webview, then play via bridge; recheck generation/app-active/car before final call. Background suspends page and cancels handoff; close cancels callbacks, releases delegates/observers/data store. No pending navigation restores content at reopen.
-- [ ] Register optional Browser Home entry only on iOS. Successful callback navigates PlayerDestination(resumeSession=true); route adopts watchOnPhone from session instead of restarting media.
-- [ ] Compile/test Swift harness, iOS Debug and shared tests → PASS; commit Task2.
+- [x] Write a Swift executable policy harness for URL validation, dedup/cap, stale-generation invalidation, same-origin extraction script with owned fixture; observe FAIL before implementation.
+- [x] Implement phone UI and platform hook. Native media paused on browser open. Suspend all page media and close presentations, invalidate page, dismiss/release webview, then play via bridge; recheck generation/app-active/car before final call. Background suspends page and cancels handoff; close cancels callbacks, releases delegates/observers/data store. No pending navigation restores content at reopen.
+- [x] Register optional Browser Home entry only on iOS. Successful callback navigates PlayerDestination(resumeSession=true); route adopts watchOnPhone from session instead of restarting media.
+- [x] Compile/test Swift harness, iOS Debug and shared tests → PASS; commit Task2.
 
 ### Task 3: Owned fixture, verification and docs
 
 **Files:** tools/browser_fixture.py, tools/test_browser_policy.swift, docs/ARCHITECTURE.md, docs/STORE.md, docs/ROADMAP.md and master-plan row.
 
-- [ ] Serve owned loopback HTML/MP4; selftest relative/dynamic/duplicate/same-origin/cross-origin/blob/encrypted candidate pages, navigation/cookie/failure cases. Fixture never logs request paths or headers.
-- [ ] Observe iOS entry/navigation/favorite save/open/remove/discovery/transfer/close/reopen/failure when UI automation permits. Record every unobserved criterion explicitly, particularly audio, car gate, physical devices.
-- [ ] Run shared full tests, Android assembleDebug, iOS Debug+Release26.5, VLC/mirror packaging, Release inspector and logging/diagnostic review → PASS.
-- [ ] Fresh independent whole-change code review, fix Important/Critical findings with tests, record minors.
-- [ ] Update docs/ROADMAP evidence; local commits on main; no push or distribution upload.
+- [x] Serve owned loopback HTML/MP4; selftest relative/dynamic/duplicate/same-origin/cross-origin/blob/encrypted candidate pages, navigation/cookie/failure cases. Fixture never logs request paths or headers.
+- [x] Observe iOS entry/navigation/favorite save/open/remove/discovery/transfer/close/reopen/failure when UI automation permits. Record every unobserved criterion explicitly, particularly audio, car gate, physical devices.
+- [x] Run shared full tests, Android assembleDebug, iOS Debug+Release26.5, VLC/mirror packaging, Release inspector and logging/diagnostic review → PASS.
+- [x] Fresh independent whole-change code review, fix Important/Critical findings with tests, record minors.
+- [x] Update docs/ROADMAP evidence; local commits on main; no push or distribution upload.
 
 ## Execution rulings
 
 Owner approved the full design and asked to implement in this ongoing session. Continue inline (same method as P2.4), with final independent review; no second approval for routine execution details. The single-main user instruction overrides worktree guidance. Design/plan docs do not constitute a promise of arbitrary-site transfer support.
+
+## Execution record
+
+- Owner approved design “okey”; shared implementation committed as b84c9f7.
+- Shared661 tests/Android build green. Initial missing shared API tests failed, then passed.
+- Swift policy harness initially failed on missing BrowserPage API; then passed. Final-review
+  regression initially failed on missing beginHandoff/state API, then passed: every lifetime
+  invalidation cancels pending handoff. No second reviewer needed for this tested fix pass.
+- Independent browser_review: one Important stuck-handoff issue fixed as above; iPad restriction
+  fixed with phone-idiom hook guard. Older WebKit file-input denial remains an explicitly
+  unverified compatibility limit; ordinary interactions are suppressed by the isolated script,
+  but it is not a security sandbox. No claim of hostile-page file-upload enforcement.
+- Actual iOS26.5 WebKit probe:9/9 checks passed, using the exact bundled isolated scripts:
+  same-origin/relative/dedup, encrypted/blob omission, dynamic insertion, ordinary file-input
+  suppression, temporary cookie creation and fresh-store cookie/history isolation. Fixtures
+  stayed on loopback; no browser request path, cookie or error was logged.
+- App UI: Browser Home hook, blank initial view and owned HTTP page loading observed.
+  Initial toolbar clipped; changed to equal-width icon buttons. Mac then locked, preventing
+  final layout and favorite/transfer UI acceptance. Owner was asked asynchronously to unlock;
+  implementation/automated gates continued. No unlock or lock-screen bypass was attempted.
+- Additional native ownership check: explicit page resume/Reload pauses any native source
+  that may have started during interruption before unsuspending WebKit.
+- All app/car/audio/older-OS unobserved acceptance cases are listed in ROADMAP, not marked as
+  device verified. Final build/packaging outcomes recorded alongside the final documentation.
+
+Final automatic gates:661 shared tests/0 failures/0 errors and Android assembleDebug pass;
+final Debug and Release simulator builds pass.11 VLC and3 mirror packaging tests pass;
+Release inspector reports “has the Release shape”. No new BrowserController compiler warnings
+remain after main-actor callback cleanup. Existing unrelated build warnings remain.
+Logging scan of new production browser code found no print/log/analytics calls. Standalone
+Swift policy/lifetime and Node extraction/file-input checks pass; real iOS WebKit probe9/9.
+UI observation step is complete only as an evidence record with the Mac-lock barrier and
+unobserved criteria documented; it does not claim the app acceptance checklist passed.
+
+Local implementation commits: b84c9f7 (shared favorites/origin),52a6ec5 (iPhone browser, bridge, lifecycle hardening and fixture/probes). No push or upload.

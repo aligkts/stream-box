@@ -7,7 +7,6 @@ import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.LocalVideo
 import com.alicious.streambox.domain.model.Playlist
 import com.alicious.streambox.domain.model.SourceType
-import com.alicious.streambox.fakes.FakeChannelHealthRepository
 import com.alicious.streambox.fakes.FakeLocalVideoRepository
 import com.alicious.streambox.fakes.FakeSettingsRepository
 import kotlinx.coroutines.test.runTest
@@ -19,9 +18,8 @@ class SearchCatalogTest {
     private val database = StreamBoxDatabase(inMemoryDriver(StreamBoxDatabase.Schema))
     private val repository = SqlDelightPlaylistRepository(database)
     private val videos = FakeLocalVideoRepository()
-    private val health = FakeChannelHealthRepository()
     private val settings = FakeSettingsRepository()
-    private val catalog = SearchCatalog(repository, videos, health, settings)
+    private val catalog = SearchCatalog(repository, videos, settings)
 
     private fun channel(id: String, name: String, playlistId: String = "p1", favorite: Boolean = false) =
         Channel(
@@ -83,6 +81,18 @@ class SearchCatalogTest {
         assertTrue(catalog.search(" -!- ", channelLimit = 200).channels.isEmpty())
     }
 
+    @Test fun shortTokensAreDropped() = runTest {
+        seed("p1", "List", channel("a", "Sky Sports"), channel("b", "A B C"))
+        videos.videos.value = listOf(video("v", "A B clip"))
+
+        val none = catalog.search("a b", channelLimit = 200)
+        assertTrue(none.channels.isEmpty())
+        assertTrue(none.videos.isEmpty())
+        // A one-letter token does not narrow the match.
+        assertEquals(listOf("a"), catalog.search("sky s", channelLimit = 200).channels.map { it.channel.id })
+        assertEquals(listOf("v"), catalog.search("clip x", channelLimit = 200).videos.map { it.id })
+    }
+
     @Test fun respectsLimit() = runTest {
         seed("p1", "List", *(1..30).map { channel("c$it", "Sports $it") }.toTypedArray())
 
@@ -92,7 +102,8 @@ class SearchCatalogTest {
 
     @Test fun hidesUnavailableWhenSettingOn() = runTest {
         seed("p1", "List", channel("a", "Sports A"), channel("b", "Sports B"), channel("c", "Sports C"))
-        health.record(mapOf("a" to false, "b" to true), atMillis = 1)
+        database.channelHealthQueries.upsert("a", 0, 1)
+        database.channelHealthQueries.upsert("b", 1, 1)
 
         settings.hideUnavailable.value = true
         // The limit still fills after hidden rows are dropped.

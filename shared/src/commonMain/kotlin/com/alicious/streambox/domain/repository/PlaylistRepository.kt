@@ -40,8 +40,9 @@ interface PlaylistRepository {
     /**
      * Channels across all playlists whose normalized name contains every token (at most 4 are used). Tokens must
      * already be normalized with `searchKey`. Ordered: name starts with the tokens, then favorites, then name.
+     * With [hideUnavailable], channels the health check marked unavailable are left out (in SQL, before the limit).
      */
-    suspend fun searchChannels(tokens: List<String>, limit: Int): List<Channel>
+    suspend fun searchChannels(tokens: List<String>, limit: Int, hideUnavailable: Boolean = false): List<Channel>
 
     suspend fun setFavorite(channelId: String, isFavorite: Boolean)
 

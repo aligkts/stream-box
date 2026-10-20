@@ -118,7 +118,7 @@ class FakePlaylistRepository(
         channels.value = channels.value.map { if (it.id == channelId) it.copy(isFavorite = isFavorite) else it }
     }
     override suspend fun markWatched(channelId: String) { watched += channelId }
-    override suspend fun searchChannels(tokens: List<String>, limit: Int): List<Channel> =
+    override suspend fun searchChannels(tokens: List<String>, limit: Int, hideUnavailable: Boolean): List<Channel> =
         channels.value.filter { channel ->
             val key = searchKey(channel.name)
             tokens.isNotEmpty() && tokens.all { key.contains(it) }

@@ -223,17 +223,22 @@ class SqlDelightPlaylistRepository(
         }
     }
 
-    override suspend fun searchChannels(tokens: List<String>, limit: Int): List<Channel> = withContext(io) {
+    override suspend fun searchChannels(
+        tokens: List<String>,
+        limit: Int,
+        hideUnavailable: Boolean,
+    ): List<Channel> = withContext(io) {
         val t = tokens.filter { it.isNotEmpty() }.take(4)
         if (t.isEmpty() || limit <= 0) return@withContext emptyList()
         val prefix = t.joinToString(" ")
         val max = limit.toLong()
+        val hide = if (hideUnavailable) 1L else 0L
         val q = queries.channelQueries
         when (t.size) {
-            1 -> q.searchAll1(t[0], prefix, max)
-            2 -> q.searchAll2(t[0], t[1], prefix, max)
-            3 -> q.searchAll3(t[0], t[1], t[2], prefix, max)
-            else -> q.searchAll4(t[0], t[1], t[2], t[3], prefix, max)
+            1 -> q.searchAll1(t[0], hide, prefix, max)
+            2 -> q.searchAll2(t[0], t[1], hide, prefix, max)
+            3 -> q.searchAll3(t[0], t[1], t[2], hide, prefix, max)
+            else -> q.searchAll4(t[0], t[1], t[2], t[3], hide, prefix, max)
         }.executeAsList().map { it.toDomain() }
     }
 

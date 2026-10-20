@@ -165,6 +165,6 @@ class MigrationTest {
         assertEquals(1L, row.is_favorite)
         // Filled by ChannelSearchBackfill at app start, not by the migration.
         assertNull(row.search_name)
-        assertEquals(listOf("a"), database.channelQueries.selectMissingSearchName(10).executeAsList().map { it.id })
+        assertEquals(listOf("a"), database.channelQueries.selectMissingSearchName(-1, 10).executeAsList().map { it.id })
     }
 }

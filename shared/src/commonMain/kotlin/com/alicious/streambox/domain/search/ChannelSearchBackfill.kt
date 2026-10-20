@@ -6,7 +6,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 
 /**
- * Fills `channel.search_name` for rows stored before it existed (schema v8). Works in batches inside transactions,
+ * Fills `channel.search_name` for rows stored before it existed (schema v8). Works in batches inside transactions, walking a rowid cursor so each batch is a cheap range scan,
  * on [io], so an upgraded install with a large playlist never makes the UI wait. Safe to re-run: only
  * NULL rows are touched, so an interrupted run resumes where it stopped. Launched once at app start by `initKoin`.
  */
@@ -18,14 +18,16 @@ class ChannelSearchBackfill(
 
     internal suspend fun run(maxBatches: Int) {
         var batches = 0
+        var cursor = -1L
         while (batches < maxBatches) {
-            val filled = withContext(io) {
+            val (filled, last) = withContext(io) {
                 database.transactionWithResult {
-                    val rows = database.channelQueries.selectMissingSearchName(BATCH_SIZE.toLong()).executeAsList()
+                    val rows = database.channelQueries.selectMissingSearchName(cursor, BATCH_SIZE.toLong()).executeAsList()
                     rows.forEach { database.channelQueries.setSearchName(searchKey(it.name), it.id) }
-                    rows.size
+                    rows.size to (rows.lastOrNull()?.row_id ?: cursor)
                 }
             }
+            cursor = last
             batches++
             if (filled < BATCH_SIZE) return
             yield()

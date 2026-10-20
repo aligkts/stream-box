@@ -105,7 +105,7 @@ fun appModule(
     single<LocalVideoRepository> { SqlDelightLocalVideoRepository(get()) }
     single<XtreamResumeRepository> { SqlDelightXtreamResumeRepository(get()) }
     single { ChannelSearchBackfill(database = get(), io = Dispatchers.IO) }
-    single { SearchCatalog(repository = get(), localVideos = get(), health = get(), settings = get()) }
+    single { SearchCatalog(repository = get(), localVideos = get(), settings = get()) }
     single<StreamProbe> { HttpStreamProbe(get()) }
     single { XtreamHealthOptIn(get()) }
     single {

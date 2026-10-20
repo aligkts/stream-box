@@ -25,7 +25,7 @@ class ChannelSearchBackfillTest {
         }
     }
 
-    private fun missing() = database.channelQueries.selectMissingSearchName(10_000).executeAsList().size
+    private fun missing() = database.channelQueries.selectMissingSearchName(-1, 10_000).executeAsList().size
 
     @Test fun batchesAndResumes() = runTest(testDispatcher) {
         seedNullRows(1_200)

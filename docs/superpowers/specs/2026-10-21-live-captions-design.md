@@ -1,6 +1,6 @@
 # P2.6 — on-device live captions: proposed first slice
 
-Status: proposed; owner approval required for the narrower media coverage. P2.6 remains unchecked.
+Status: narrower first slice approved by owner on 2026-10-21. P2.6 remains unchecked.
 
 ## Intent and feasibility
 
@@ -14,7 +14,7 @@ Sources:
 - https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition
 - Bundled MobileVLCKit Headers/vlc/libvlc_media_player.h and PrivateHeaders/VLCMediaPlayer+Internal.h.
 
-## Proposed scope (agent recommendation, not yet approved)
+## Approved scope
 
 Implement iOS captions for native file-based playback where a PCM tap actually produces audio. Start with local owned files; progressive remote media is enabled only after the same capture path is verified. Do not infer support merely from a URL extension. HLS, compatibility/VLC, mirroring, DRM, system PiP and external AirPlay caption presentation are unsupported. Android is unaffected. Browser-origin playback follows the same native capability checks; it gains no special capture permissions.
 

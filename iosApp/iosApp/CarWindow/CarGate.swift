@@ -40,6 +40,7 @@ final class CarGate: NSObject, ObservableObject, CLLocationManagerDelegate, CPSe
         manager.stopUpdatingLocation()
         sessionConfiguration = nil
         videoAllowed = false
+        LiveCaptionsBridge.shared.setCarVideoAllowed(allowed: false)
         block = .noLocation
     }
 
@@ -52,7 +53,10 @@ final class CarGate: NSObject, ObservableObject, CLLocationManagerDelegate, CPSe
         let reason = gate.videoBlock(nowMillis: Self.nowMillis())
         if reason != block { block = reason }
         let allowed = reason == nil
-        if allowed != videoAllowed { videoAllowed = allowed }
+        if allowed != videoAllowed {
+            videoAllowed = allowed
+            LiveCaptionsBridge.shared.setCarVideoAllowed(allowed: allowed)
+        }
     }
 
     private static func nowMillis() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }

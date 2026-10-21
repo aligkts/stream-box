@@ -38,6 +38,7 @@ data class CarSubtitles(
     val tracks: List<SubtitleTrack>,
     val selectedId: String?,
     val cue: String?,
+    val live: Boolean = false,
 )
 
 class CarPlayback(
@@ -83,8 +84,8 @@ class CarPlayback(
     /** Kept apart from [observe] so a cue change never re-runs the Now Playing logic. */
     fun observeSubtitles(onChange: (CarSubtitles) -> Unit): Cancellable {
         val job = scope.launch {
-            combine(session.subtitleTracks, session.selectedSubtitleId, session.subtitleCue) { tracks, selected, cue ->
-                CarSubtitles(tracks, selected, cue)
+            combine(session.subtitleTracks, session.selectedSubtitleId, session.subtitleCue, session.liveCaptionState) { tracks, selected, cue, live ->
+                CarSubtitles(tracks, selected, cue, live.active)
             }.distinctUntilChanged().collect { onChange(it) }
         }
         return Cancellable { job.cancel() }

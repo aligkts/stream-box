@@ -17,6 +17,8 @@ import com.alicious.streambox.player.PlaybackState
 import com.alicious.streambox.player.PlaybackSurface
 import com.alicious.streambox.player.PipSession
 import com.alicious.streambox.player.StreamPlayer
+import com.alicious.streambox.player.LiveCaptionPlatform
+import com.alicious.streambox.player.LiveCaptionState
 import com.alicious.streambox.player.SubtitleTrack
 import com.alicious.streambox.player.enterPictureInPicture
 import com.alicious.streambox.player.isPictureInPictureSupported
@@ -125,6 +127,8 @@ data class PlayerUiState(
     /** Current line of the user's subtitle file; null while none shows. */
     val subtitleCue: String? = null,
     val subtitleMenuVisible: Boolean = false,
+    val liveCaptionState: LiveCaptionState = LiveCaptionState(),
+    val canStartLiveCaptions: Boolean = false,
     /** A local video, and the platform has a file picker. */
     val canAddSubtitles: Boolean = false,
     val hasSubtitleFile: Boolean = false,
@@ -255,6 +259,11 @@ class PlayerViewModel(
             }
         }
         viewModelScope.launch {
+            session.liveCaptionState.collect { state ->
+                _ui.update { it.copy(liveCaptionState = state, canStartLiveCaptions = session.canStartLiveCaptions) }
+            }
+        }
+        viewModelScope.launch {
             LocalSubtitleImport.outcomes.collect { outcome ->
                 // Only the video on screen; a pick for another video (e.g. after Next) is stale.
                 if (outcome.videoId != session.external.value?.localVideoId) return@collect
@@ -302,12 +311,13 @@ class PlayerViewModel(
     fun seekTo(millis: Long) {
         val duration = _ui.value.durationMillis ?: return
         if ((_ui.value.localVideoId == null && _ui.value.serverItemId == null) || session.state.value is PlaybackState.Error) return
-        player.seekTo(millis.coerceIn(0, duration))
+        session.seekWithCaptionsReset(millis.coerceIn(0, duration))
         syncProgress()
         showControls()
     }
 
     private fun syncEngineUi() {
+        _ui.update { it.copy(canStartLiveCaptions = session.canStartLiveCaptions) }
         val compatible = session.usingCompatibilityEngine
         _ui.update {
             val next = it.copy(
@@ -415,7 +425,11 @@ class PlayerViewModel(
     private fun canAddSubtitles(localVideoId: String?): Boolean =
         localVideoId != null && subtitleAttacher != null && LocalSubtitleImport.pick != null
 
+    fun startLiveCaptions(locale: String) { session.startLiveCaptions(locale) }
+    fun stopLiveCaptions() { session.stopLiveCaptions() }
+
     fun openSubtitleMenu() {
+        syncEngineUi()
         val localVideoId = session.external.value?.localVideoId
         _ui.update { it.copy(subtitleMenuVisible = true, controlsVisible = true, canAddSubtitles = canAddSubtitles(localVideoId)) }
     }

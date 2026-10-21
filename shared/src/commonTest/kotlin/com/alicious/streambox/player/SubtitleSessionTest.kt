@@ -76,6 +76,54 @@ class SubtitleSessionTest {
 
     private val player get() = players.last()
 
+    @Test fun liveCaptionsExcludeSubtitlesAndStopOnPauseSeekAndMediaChange() = runTest {
+        var token = ""
+        LiveCaptionPlatform.start = { _, value -> token = value }
+        LiveCaptionPlatform.stop = {}
+        try {
+            val session = session()
+            session.playLocalVideo("v1", PlaybackSurface.PHONE)
+            player.play()
+            assertTrue(session.startLiveCaptions("en-US"))
+            assertNull(session.selectedSubtitleId.value)
+            session.reportLiveCaptions(token, LiveCaptionStatus.Running, "Words")
+            assertEquals("Words", session.subtitleCue.value)
+            session.pause()
+            session.reportLiveCaptions(token, LiveCaptionStatus.Running, "Stale")
+            assertNull(session.subtitleCue.value)
+            player.play()
+            session.startLiveCaptions("en-US")
+            session.seekWithCaptionsReset(1000)
+            assertFalse(session.liveCaptionState.value.active)
+            session.startLiveCaptions("en-US")
+            session.selectSubtitle(EXTERNAL_SUBTITLE_ID)
+            assertFalse(session.liveCaptionState.value.active)
+            session.startLiveCaptions("en-US")
+            session.playLocalVideo("v2", PlaybackSurface.PHONE)
+            assertFalse(session.liveCaptionState.value.active)
+        } finally { LiveCaptionPlatform.start = null; LiveCaptionPlatform.stop = null }
+    }
+
+    @Test fun carCaptionCaptureRequiresGateAndStopsWhenGateCloses() = runTest {
+        LiveCaptionPlatform.start = { _, _ -> }
+        LiveCaptionPlatform.stop = {}
+        try {
+            val session = session()
+            session.playLocalVideo("v2", PlaybackSurface.PHONE)
+            player.play()
+            session.carConnected = true
+            assertFalse(session.startLiveCaptions("en-US"))
+            session.carVideoAllowedForCaptions = true
+            assertTrue(session.startLiveCaptions("en-US"))
+            session.carVideoAllowedForCaptions = false
+            assertFalse(session.liveCaptionState.value.active)
+            session.watchOnPhone = true
+            assertTrue(session.startLiveCaptions("en-US"))
+            session.watchOnPhone = false
+            assertFalse(session.liveCaptionState.value.active)
+        } finally { LiveCaptionPlatform.start = null; LiveCaptionPlatform.stop = null }
+    }
+
     @Test fun embeddedTracksAreExposedAndSelectionIsForwarded() = runTest {
         val session = session()
         session.play("c", listOf("c"), PlaybackSurface.PHONE)

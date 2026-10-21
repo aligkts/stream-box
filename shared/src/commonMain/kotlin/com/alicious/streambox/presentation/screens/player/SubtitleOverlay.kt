@@ -27,7 +27,7 @@ fun subtitleBottomPaddingDp(controlsVisible: Boolean, hasSeekBar: Boolean): Int 
 
 /** Text of the user's subtitle file over the picture: white on a translucent box, centred at the bottom. */
 @Composable
-fun SubtitleOverlay(text: String?, controlsVisible: Boolean, hasSeekBar: Boolean, modifier: Modifier = Modifier) {
+fun SubtitleOverlay(text: String?, controlsVisible: Boolean, hasSeekBar: Boolean, modifier: Modifier = Modifier, maxLines: Int = 3) {
     if (text.isNullOrEmpty()) return
     BoxWithConstraints(modifier.fillMaxSize()) {
         Text(
@@ -35,7 +35,7 @@ fun SubtitleOverlay(text: String?, controlsVisible: Boolean, hasSeekBar: Boolean
             color = Color.White,
             fontSize = subtitleFontSizeSp(maxHeight.value).sp,
             textAlign = TextAlign.Center,
-            maxLines = 3,
+            maxLines = maxLines,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()

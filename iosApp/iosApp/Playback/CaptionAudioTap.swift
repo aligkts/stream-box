@@ -81,7 +81,8 @@ final class CaptionAudioTap {
     func attach(to item: AVPlayerItem) throws {
         guard mix == nil, let asset = item.asset as? AVURLAsset, asset.url.isFileURL,
               !asset.hasProtectedContent, item.audioMix == nil,
-              let track = asset.tracks(withMediaType: .audio).first else { throw Failure.unsupported }
+              let track = asset.tracks(withMediaType: .audio).first,
+              asset.tracks(withMediaType: .audio).count == 1 else { throw Failure.unsupported }
         let retained = Unmanaged.passRetained(context)
         var callbacks = MTAudioProcessingTapCallbacks(version: kMTAudioProcessingTapCallbacksVersion_0,
             clientInfo: retained.toOpaque(), init: { _, info, storage in storage.pointee = info },

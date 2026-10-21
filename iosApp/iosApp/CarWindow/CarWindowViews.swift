@@ -673,7 +673,7 @@ struct CarPlayerView: View {
                     } else if let player = CarPlayBridge.shared.currentAVPlayer() {
                         CarVideoLayer(player: player).id(snapshot?.renderRevision)
                     }
-                    CarSubtitleText(text: model.subtitles?.cue, raised: controlsShown)
+                    CarSubtitleText(text: model.subtitles?.cue, raised: controlsShown, live: model.subtitles?.live == true)
                 }
                 if subtitlePickerVisible, let subtitles = model.subtitles {
                     CarSubtitlePicker(subtitles: subtitles) { id in
@@ -804,6 +804,7 @@ private struct CarSubtitleText: View {
     let text: String?
     /// True while the player controls show, so the text sits above them.
     let raised: Bool
+    let live: Bool
 
     var body: some View {
         if let text, !text.isEmpty {
@@ -811,7 +812,7 @@ private struct CarSubtitleText: View {
                 .font(.system(size: 26, weight: .semibold))
                 .foregroundColor(.white)
                 .multilineTextAlignment(.center)
-                .lineLimit(3)
+                .lineLimit(live ? 2 : 3)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 .background(Color.black.opacity(0.6))

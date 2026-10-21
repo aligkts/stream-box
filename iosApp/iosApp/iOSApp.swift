@@ -13,6 +13,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         configurePlaybackAudioSession()
         VLCBackend.install()
+        LiveCaptionsService.install()
         // Dependencies must exist before anything can play, whichever scene launched the app.
         CarPlayBridge.shared.ensureStarted()
         NowPlayingCenter.shared.start()

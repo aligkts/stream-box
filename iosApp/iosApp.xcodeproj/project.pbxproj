@@ -59,6 +59,9 @@
 		F604FCF1F33AB38D7AFE0CC6 /* CarPlaybackAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26777D3D62A2C30B57786569 /* CarPlaybackAttributes.swift */; };
 		B20510000000000000000001 /* BrowserController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20500000000000000000001 /* BrowserController.swift */; };
 		B20510000000000000000002 /* BrowserPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20500000000000000000002 /* BrowserPage.swift */; };
+		B20610000000000000000001 /* CaptionAudioTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20600000000000000000001 /* CaptionAudioTap.swift */; };
+		B20610000000000000000002 /* CaptionRecognitionLifetime.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20600000000000000000002 /* CaptionRecognitionLifetime.swift */; };
+		B20610000000000000000003 /* LiveCaptionsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20600000000000000000003 /* LiveCaptionsService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -150,6 +153,9 @@
 		F9C669F806BE8DA8B09AAC79 /* MirrorMetrics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MirrorMetrics.swift; sourceTree = "<group>"; };
 		B20500000000000000000001 /* BrowserController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Browser/BrowserController.swift; sourceTree = "<group>"; };
 		B20500000000000000000002 /* BrowserPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Browser/BrowserPage.swift; sourceTree = "<group>"; };
+		B20600000000000000000001 /* CaptionAudioTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playback/CaptionAudioTap.swift; sourceTree = "<group>"; };
+		B20600000000000000000002 /* CaptionRecognitionLifetime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playback/CaptionRecognitionLifetime.swift; sourceTree = "<group>"; };
+		B20600000000000000000003 /* LiveCaptionsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playback/LiveCaptionsService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -279,6 +285,9 @@
 				C0A1004027A0000000CA0001 /* CarPlay.strings */,
 				7555FF82242A565900829871 /* ContentView.swift */,
 				B20500000000000000000002 /* BrowserPage.swift */,
+				B20600000000000000000001 /* CaptionAudioTap.swift */,
+				B20600000000000000000002 /* CaptionRecognitionLifetime.swift */,
+				B20600000000000000000003 /* LiveCaptionsService.swift */,
 				B20500000000000000000001 /* BrowserController.swift */,
 				C0A1000027A0000000CA0002 /* iosApp.entitlements */,
 				C0A1000027A0000000CA0003 /* iosApp-simulator.entitlements */,
@@ -587,6 +596,9 @@
 				C0A1006127A0000000CA0001 /* LocalInterfaces.swift in Sources */,
 				7555FF83242A565900829871 /* ContentView.swift in Sources */,
 				B20510000000000000000002 /* BrowserPage.swift in Sources */,
+				B20610000000000000000001 /* CaptionAudioTap.swift in Sources */,
+				B20610000000000000000002 /* CaptionRecognitionLifetime.swift in Sources */,
+				B20610000000000000000003 /* LiveCaptionsService.swift in Sources */,
 				B20510000000000000000001 /* BrowserController.swift in Sources */,
 				93ABDA6F262AF3BEEE57D512 /* CarPlaybackAttributes.swift in Sources */,
 				C0A100A127A0000000CA0002 /* CarPlaybackIntents.swift in Sources */,

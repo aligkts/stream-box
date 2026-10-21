@@ -114,6 +114,7 @@ class PlaybackSession internal constructor(
         get() = _carConnected.value
         set(value) {
             if (value != _carConnected.value) {
+                stopLiveCaptions()
                 activePlayer?.useNativeEngine()
                 autoCompatibilityCandidate = NO_AUTO_COMPATIBILITY // one fresh automatic attempt per connection change
             }
@@ -126,7 +127,16 @@ class PlaybackSession internal constructor(
      * picture belongs to the car, so automatic engine switches are not made then.
      */
     var watchOnPhone: Boolean = false
-        set(value) { field = value && _carConnected.value }
+        set(value) {
+            field = value && _carConnected.value
+            if (!field && carConnected && !carVideoAllowedForCaptions) stopLiveCaptions()
+        }
+
+    var carVideoAllowedForCaptions: Boolean = false
+        set(value) {
+            field = value
+            if (!value && carConnected && !watchOnPhone) stopLiveCaptions()
+        }
 
     private val _sleepTimer = MutableStateFlow(SleepTimerState())
     val sleepTimer: StateFlow<SleepTimerState> = _sleepTimer.asStateFlow()
@@ -206,6 +216,20 @@ class PlaybackSession internal constructor(
     val subtitleCue: StateFlow<String?> = _subtitleCue.asStateFlow()
     /** The user's choice for the current media; null follows the engine default. Survives engine, backup and Retry. */
     private var subtitleIntent: SubtitleIntent? = null
+    private val liveCaptions = LiveCaptionController(onChanged = ::updateCue)
+    val liveCaptionState get() = liveCaptions.state
+    val canStartLiveCaptions: Boolean get() = LiveCaptionPlatform.isSupported &&
+        _external.value?.localVideoId != null && !usingCompatibilityEngine && _state.value == PlaybackState.Playing &&
+        (!carConnected || watchOnPhone || carVideoAllowedForCaptions)
+
+    fun startLiveCaptions(locale: String): Boolean {
+        if (!canStartLiveCaptions) return liveCaptions.start(locale, false)
+        selectSubtitle(null)
+        return liveCaptions.start(locale, true)
+    }
+    fun stopLiveCaptions() = liveCaptions.stop()
+    fun reportLiveCaptions(token: String, status: LiveCaptionStatus, text: String?) = liveCaptions.report(token, status, text)
+    fun seekWithCaptionsReset(millis: Long) { stopLiveCaptions(); activePlayer?.seekTo(millis) }
     private var externalCues: SubtitleCues? = null
     /** Bumped on every subtitle reset, so a late [reloadExternalSubtitles] cannot apply to newer media. */
     private var subtitleGeneration = 0
@@ -224,7 +248,7 @@ class PlaybackSession internal constructor(
         get() = activePlayer ?: createPlayer().also { created ->
             activePlayer = created
             stateJob = scope.launch { created.state.collect(::onPlayerState) }
-            renderJob = scope.launch { created.renderRevision.collect { _renderRevision.value++ } }
+            renderJob = scope.launch { created.renderRevision.collect { stopLiveCaptions(); _renderRevision.value++ } }
             subtitleJob = scope.launch {
                 launch { created.subtitleTracks.collect { syncSubtitles() } }
                 created.selectedSubtitleId.collect { syncSubtitles() }
@@ -429,6 +453,7 @@ class PlaybackSession internal constructor(
     }
 
     fun pause() {
+        stopLiveCaptions()
         playbackRequested = false
         activePlayer?.pause()
     }
@@ -455,6 +480,7 @@ class PlaybackSession internal constructor(
     }
 
     fun retry() {
+        stopLiveCaptions()
         playbackRequested = true
         val active = activePlayer ?: return
         val channel = _current.value
@@ -607,6 +633,7 @@ class PlaybackSession internal constructor(
     }
 
     private fun onPlayerState(state: PlaybackState) {
+        if (state != PlaybackState.Playing && liveCaptionState.value.active) stopLiveCaptions()
         if (state is PlaybackState.Error && recover(state)) return
         // The player moved on (paused, recovered, released) while an error waited for the lookup.
         heldError = null
@@ -790,6 +817,7 @@ class PlaybackSession internal constructor(
      * when the new engine reports its tracks.
      */
     fun selectSubtitle(id: String?) {
+        stopLiveCaptions()
         val active = activePlayer ?: return
         subtitleIntent = when (id) {
             null -> SubtitleIntent.Off
@@ -825,6 +853,7 @@ class PlaybackSession internal constructor(
         val cues = withContext(subtitleDispatcher) { localSubtitleText(fileName)?.let(::parseSubtitles) }
             ?.takeIf { it.size > 0 } ?: return false
         if (generation != subtitleGeneration) return false // newer media was requested while the file was read
+        stopLiveCaptions()
         externalCues = cues
         subtitleIntent = SubtitleIntent.External
         syncSubtitles()
@@ -854,6 +883,7 @@ class PlaybackSession internal constructor(
 
     /** New media follows the engine default again. */
     private fun resetSubtitles() {
+        stopLiveCaptions()
         subtitleGeneration++
         subtitleIntent = null
         externalCues = null
@@ -867,6 +897,7 @@ class PlaybackSession internal constructor(
 
     /** A (re)loaded stream reports its own default, so the choice may be applied again. */
     private fun subtitleMediaReloaded() {
+        stopLiveCaptions()
         lastSubtitleRequest = null
         subtitleRequestCount = 0
     }
@@ -907,6 +938,7 @@ class PlaybackSession internal constructor(
     private fun updateCue() {
         val cues = externalCues
         _subtitleCue.value = when {
+            liveCaptionState.value.active -> liveCaptionState.value.text
             cues == null || subtitleIntent != SubtitleIntent.External -> null
             pendingSeekMillis > 0 -> null // before the resume seek the engine still reports the start
             else -> cues.textAt(activePlayer?.positionMillis() ?: 0)

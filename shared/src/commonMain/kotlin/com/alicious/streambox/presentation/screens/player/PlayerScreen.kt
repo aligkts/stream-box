@@ -96,6 +96,7 @@ import com.alicious.streambox.resources.player_subtitles_file
 import com.alicious.streambox.resources.player_subtitles_off
 import com.alicious.streambox.resources.player_subtitles_remove
 import com.alicious.streambox.resources.player_unmute
+import com.alicious.streambox.player.LiveCaptionPlatform
 import com.alicious.streambox.player.SubtitleTrack
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -186,6 +187,7 @@ fun PlayerScreen(
                 text = ui.subtitleCue,
                 controlsVisible = overlayChrome.transport,
                 hasSeekBar = ui.seekable,
+                maxLines = if (ui.liveCaptionState.active) 2 else 3,
             )
         }
 
@@ -292,12 +294,12 @@ fun PlayerScreen(
                         tint = if (ui.landscapeLocked) StreamBoxColors.Teal else Color.White,
                     )
                 }
-                if (ui.subtitleTracks.isNotEmpty() || ui.canAddSubtitles) {
+                if (ui.subtitleTracks.isNotEmpty() || ui.canAddSubtitles || LiveCaptionPlatform.isSupported) {
                     IconButton(onClick = viewModel::openSubtitleMenu) {
                         Icon(
                             imageVector = Icons.Filled.ClosedCaption,
                             contentDescription = stringResource(Res.string.player_subtitles),
-                            tint = if (ui.selectedSubtitleId != null) StreamBoxColors.Teal else Color.White,
+                            tint = if (ui.selectedSubtitleId != null || ui.liveCaptionState.active) StreamBoxColors.Teal else Color.White,
                         )
                     }
                 }
@@ -500,13 +502,21 @@ private fun statusLabel(status: PlayerStatus): String = when (status) {
 /** Built like the sleep menu: Off, the tracks (selected in Teal), then add/remove for a local video. */
 @Composable
 private fun SubtitleMenu(ui: PlayerUiState, viewModel: PlayerViewModel) {
+    var liveMenu by remember { mutableStateOf(false) }
+    if (liveMenu) {
+        LiveCaptionMenu(ui, viewModel) { liveMenu = false }
+        return
+    }
     AlertDialog(
         onDismissRequest = viewModel::dismissSubtitleMenu,
         title = { Text(stringResource(Res.string.player_subtitles)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                SubtitleMenuRow(stringResource(Res.string.player_subtitles_off), ui.selectedSubtitleId == null) {
+                SubtitleMenuRow(stringResource(Res.string.player_subtitles_off), ui.selectedSubtitleId == null && !ui.liveCaptionState.active) {
                     viewModel.selectSubtitle(null)
+                }
+                if (LiveCaptionPlatform.isSupported) {
+                    SubtitleMenuRow("Live captions", ui.liveCaptionState.active) { liveMenu = true }
                 }
                 ui.subtitleTracks.forEach { track ->
                     SubtitleMenuRow(subtitleTrackLabel(track), ui.selectedSubtitleId == track.id) {

@@ -2,6 +2,7 @@ package com.alicious.streambox.presentation.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.alicious.streambox.domain.playlist.StartupPlaylistRefresh
 import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
 import com.alicious.streambox.domain.model.Playlist
 import com.alicious.streambox.domain.model.SourceType
@@ -18,6 +19,7 @@ class HomeViewModel(
     private val repository: PlaylistRepository,
     private val mediaServerAccounts: MediaServerAccounts,
     private val session: PlaybackSession,
+    private val startupRefresh: StartupPlaylistRefresh,
 ) : ViewModel() {
     val playlists: StateFlow<List<Playlist>> = repository
         .observePlaylists()
@@ -26,6 +28,9 @@ class HomeViewModel(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList(),
         )
+
+    val startupRefreshState = startupRefresh.state
+    fun dismissStartupRefresh() = startupRefresh.dismiss()
 
     private val _pendingDelete = MutableStateFlow<Playlist?>(null)
     val pendingDelete: StateFlow<Playlist?> = _pendingDelete.asStateFlow()

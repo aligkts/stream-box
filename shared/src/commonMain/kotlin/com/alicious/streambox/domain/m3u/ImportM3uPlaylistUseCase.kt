@@ -2,6 +2,7 @@ package com.alicious.streambox.domain.m3u
 
 import com.alicious.streambox.config.UserAgentDefaults
 import com.alicious.streambox.data.m3u.M3uParser
+import kotlinx.coroutines.CancellationException
 import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.Playlist
@@ -29,6 +30,7 @@ class ImportM3uPlaylistUseCase(
         name: String? = null,
         userAgent: String? = null,
         playlistId: String = randomId(),
+        refreshExisting: Boolean = false,
     ): M3uImportResult {
         val trimmedUrl = sanitizeUrl(url)
         if (!isValidHttpUrl(trimmedUrl)) {
@@ -50,6 +52,7 @@ class ImportM3uPlaylistUseCase(
             }
             response.bodyAsText()
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
             return M3uImportResult.Failure(
                 M3uImportError.Network(t.message ?: t::class.simpleName),
             )
@@ -58,6 +61,7 @@ class ImportM3uPlaylistUseCase(
         val parsed = try {
             parser.parse(body, baseUrl = trimmedUrl)
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
             return M3uImportResult.Failure(M3uImportError.Unexpected(t.message))
         }
 
@@ -111,19 +115,26 @@ class ImportM3uPlaylistUseCase(
         }
 
         return try {
-            repository.upsertPlaylist(playlist)
-            repository.replacePlaylistContent(
-                playlistId = playlistId,
-                categories = categories,
-                channels = channels,
-                preserveFavorites = true,
-            )
+            if (refreshExisting) {
+                if (!repository.replaceExistingPlaylistContent(playlist, categories, channels)) {
+                    return M3uImportResult.Failure(M3uImportError.Unexpected(null))
+                }
+            } else {
+                repository.upsertPlaylist(playlist)
+                repository.replacePlaylistContent(
+                    playlistId = playlistId,
+                    categories = categories,
+                    channels = channels,
+                    preserveFavorites = true,
+                )
+            }
             M3uImportResult.Success(
                 playlistId = playlistId,
                 channelCount = channels.size,
                 categoryCount = categories.size,
             )
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
             M3uImportResult.Failure(M3uImportError.Unexpected(t.message))
         }
     }

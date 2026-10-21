@@ -129,6 +129,13 @@ fun SettingsScreen(
             SettingsSectionLabel(stringResource(Res.string.settings_section_data))
             Spacer(modifier = Modifier.height(8.dp))
             SettingsGroup {
+                SettingsSwitchRow(
+                    title = "Refresh playlists on app open",
+                    body = "Off by default. When enabled, updates saved playlists once on the next app launch, after playback stops.",
+                    checked = ui.refreshOnOpen,
+                    onCheckedChange = viewModel::setRefreshOnOpen,
+                )
+                SettingsDivider()
                 SettingsNavRow(
                     title = stringResource(Res.string.settings_refresh),
                     trailing = if (ui.isRefreshing) {
@@ -456,6 +463,8 @@ private fun statusLabel(status: SettingsStatus): String = when (status) {
     SettingsStatus.UserAgentSaved -> stringResource(Res.string.settings_ua_saved)
     SettingsStatus.UserAgentCleared -> stringResource(Res.string.settings_ua_cleared)
     SettingsStatus.CacheCleared -> stringResource(Res.string.settings_cache_cleared)
+    SettingsStatus.RefreshError -> "Couldn’t refresh playlists. Saved channels are still available."
+    SettingsStatus.RefreshBusy -> "Playlists are already being refreshed."
     SettingsStatus.RefreshEmpty -> stringResource(Res.string.settings_refresh_empty)
     is SettingsStatus.RefreshOk -> stringResource(Res.string.settings_refresh_ok, status.count)
     is SettingsStatus.RefreshFailed ->

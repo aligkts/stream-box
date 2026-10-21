@@ -39,6 +39,7 @@ import com.alicious.streambox.dlna.DlnaRenderer
 import com.alicious.streambox.domain.m3u.ImportM3uPlaylistUseCase
 import com.alicious.streambox.domain.playlist.ChannelHealthChecker
 import com.alicious.streambox.domain.playlist.ChannelHealthMonitor
+import com.alicious.streambox.domain.playlist.StartupPlaylistRefresh
 import com.alicious.streambox.domain.playlist.RefreshAllPlaylistsUseCase
 import com.alicious.streambox.domain.playlist.XtreamHealthOptIn
 import com.alicious.streambox.domain.repository.ChannelHealthRepository
@@ -195,7 +196,11 @@ fun appModule(
     single { XtreamVodApi(get()) }
     factoryOf(::ImportM3uPlaylistUseCase)
     factoryOf(::ImportXtreamPlaylistUseCase)
-    factoryOf(::RefreshAllPlaylistsUseCase)
+    single { RefreshAllPlaylistsUseCase(get(), get(), get()) }
+    single {
+        StartupPlaylistRefresh(settings = get(), playbackIdle = get<PlaybackSession>().playbackIdle,
+            refresh = { get<RefreshAllPlaylistsUseCase>()() })
+    }
 
     viewModelOf(::HomeViewModel)
     viewModelOf(::MainViewModel)

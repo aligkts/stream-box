@@ -37,6 +37,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddSourceMediaServerTest {
     private val testDispatcher = StandardTestDispatcher()
+    private var networkCalls = 0
     private var signInStatus = HttpStatusCode.OK
     private val repository = FakePlaylistRepository()
     private val settings = FakeSettingsRepository()
@@ -44,6 +45,7 @@ class AddSourceMediaServerTest {
 
     private val client = HttpClient(
         mockEngineOn(testDispatcher) { request ->
+            networkCalls++
             val path = request.url.encodedPath
             val (status, body) = when {
                 path.endsWith("/System/Info/Public") ->
@@ -69,6 +71,21 @@ class AddSourceMediaServerTest {
             mediaServerAccounts = MediaServerAccounts(api, repository, InMemorySecretStore(), settings, clock = { 0L }),
             initialTab = AddSourceTab.MEDIA_SERVER,
         )
+    }
+
+    @Test fun pastedM3uOnlyFillsFormAndInvalidPastePreservesTypedLink() = runTest(testDispatcher) {
+        val model = model()
+        model.onMediaServerPasswordChange("not-retained")
+        model.onPasteM3u("https://media.test/list.m3u?token=example")
+        advanceUntilIdle()
+        assertEquals(AddSourceTab.M3U, model.state.value.tab)
+        assertEquals("https://media.test/list.m3u?token=example", model.state.value.m3uUrl)
+        assertEquals("", model.state.value.mediaServerPassword)
+        assertEquals(0, networkCalls)
+        assertFalse(model.state.value.toString().contains("token="))
+        model.onPasteM3u("ordinary clipboard text")
+        assertEquals("https://media.test/list.m3u?token=example", model.state.value.m3uUrl)
+        assertNotNull(model.state.value.errorMessage)
     }
 
     private fun AddSourceViewModel.fill(password: String = "s3cret-pw") {

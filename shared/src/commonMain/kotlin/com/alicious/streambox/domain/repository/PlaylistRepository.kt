@@ -37,6 +37,9 @@ interface PlaylistRepository {
         preserveFavorites: Boolean = true,
     )
 
+    /** Atomically refreshes an existing source and its content; a late result cannot recreate a deleted source. */
+    suspend fun replaceExistingPlaylistContent(playlist: Playlist, categories: List<Category>, channels: List<Channel>): Boolean
+
     /**
      * Channels across all playlists whose normalized name contains every token (at most 4 are used). Tokens must
      * already be normalized with `searchKey`. Ordered: name starts with the tokens, then favorites, then name.

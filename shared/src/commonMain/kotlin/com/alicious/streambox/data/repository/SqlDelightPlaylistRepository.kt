@@ -114,44 +114,43 @@ class SqlDelightPlaylistRepository(
         queries.channelQueries.selectById(id).executeAsOneOrNull()?.toDomain()
     }
 
-    override suspend fun upsertPlaylist(playlist: Playlist) {
-        withContext(io) {
-            val existing = queries.playlistQueries.selectById(playlist.id).executeAsOneOrNull()
-            if (existing == null) {
-                queries.playlistQueries.insert(
-                    id = playlist.id,
-                    name = playlist.name,
-                    source_type = playlist.sourceType.name,
-                    m3u_url = playlist.m3uUrl,
-                    user_agent = playlist.userAgent,
-                    xtream_server_url = playlist.xtreamServerUrl,
-                    xtream_username = playlist.xtreamUsername,
-                    xtream_password = playlist.xtreamPassword,
-                    media_server_kind = playlist.mediaServerKind?.name,
-                    media_server_url = playlist.mediaServerUrl,
-                    media_server_user_id = playlist.mediaServerUserId,
-                    media_server_user_name = playlist.mediaServerUserName,
-                    created_at = playlist.createdAt,
-                    updated_at = playlist.updatedAt,
-                )
-            } else {
-                queries.playlistQueries.update(
-                    name = playlist.name,
-                    source_type = playlist.sourceType.name,
-                    m3u_url = playlist.m3uUrl,
-                    user_agent = playlist.userAgent,
-                    xtream_server_url = playlist.xtreamServerUrl,
-                    xtream_username = playlist.xtreamUsername,
-                    xtream_password = playlist.xtreamPassword,
-                    media_server_kind = playlist.mediaServerKind?.name,
-                    media_server_url = playlist.mediaServerUrl,
-                    media_server_user_id = playlist.mediaServerUserId,
-                    media_server_user_name = playlist.mediaServerUserName,
-                    updated_at = playlist.updatedAt,
-                    id = playlist.id,
-                )
-            }
-            Unit
+    override suspend fun upsertPlaylist(playlist: Playlist) = withContext(io) { upsertPlaylistRows(playlist) }
+
+    private fun upsertPlaylistRows(playlist: Playlist) {
+        val existing = queries.playlistQueries.selectById(playlist.id).executeAsOneOrNull()
+        if (existing == null) {
+            queries.playlistQueries.insert(
+                id = playlist.id,
+                name = playlist.name,
+                source_type = playlist.sourceType.name,
+                m3u_url = playlist.m3uUrl,
+                user_agent = playlist.userAgent,
+                xtream_server_url = playlist.xtreamServerUrl,
+                xtream_username = playlist.xtreamUsername,
+                xtream_password = playlist.xtreamPassword,
+                media_server_kind = playlist.mediaServerKind?.name,
+                media_server_url = playlist.mediaServerUrl,
+                media_server_user_id = playlist.mediaServerUserId,
+                media_server_user_name = playlist.mediaServerUserName,
+                created_at = playlist.createdAt,
+                updated_at = playlist.updatedAt,
+            )
+        } else {
+            queries.playlistQueries.update(
+                name = playlist.name,
+                source_type = playlist.sourceType.name,
+                m3u_url = playlist.m3uUrl,
+                user_agent = playlist.userAgent,
+                xtream_server_url = playlist.xtreamServerUrl,
+                xtream_username = playlist.xtreamUsername,
+                xtream_password = playlist.xtreamPassword,
+                media_server_kind = playlist.mediaServerKind?.name,
+                media_server_url = playlist.mediaServerUrl,
+                media_server_user_id = playlist.mediaServerUserId,
+                media_server_user_name = playlist.mediaServerUserName,
+                updated_at = playlist.updatedAt,
+                id = playlist.id,
+            )
         }
     }
 
@@ -169,57 +168,67 @@ class SqlDelightPlaylistRepository(
     }
 
     override suspend fun replacePlaylistContent(
-        playlistId: String,
-        categories: List<Category>,
-        channels: List<Channel>,
-        preserveFavorites: Boolean,
-    ) {
-        withContext(io) {
-            database.transaction {
-                val favoriteIds = if (preserveFavorites) {
-                    queries.channelQueries
-                        .selectByPlaylist(playlistId)
-                        .executeAsList()
-                        .filter { it.is_favorite != 0L }
-                        .map { it.id }
-                        .toSet()
-                } else {
-                    emptySet()
-                }
+        playlistId: String, categories: List<Category>, channels: List<Channel>, preserveFavorites: Boolean,
+    ) = withContext(io) {
+        database.transaction { replaceContentRows(playlistId, categories, channels, preserveFavorites) }
+    }
 
-                queries.channelQueries.deleteByPlaylist(playlistId)
-                queries.categoryQueries.deleteByPlaylist(playlistId)
-
-                categories.forEach { category ->
-                    queries.categoryQueries.insert(
-                        id = category.id,
-                        playlist_id = category.playlistId,
-                        name = category.name,
-                        sort_order = category.sortOrder,
-                    )
-                }
-
-                channels.forEach { channel ->
-                    val favorite = if (preserveFavorites && channel.id in favoriteIds) {
-                        1L
-                    } else if (channel.isFavorite) {
-                        1L
-                    } else {
-                        0L
-                    }
-                    queries.channelQueries.insert(
-                        id = channel.id,
-                        playlist_id = channel.playlistId,
-                        category_id = channel.categoryId,
-                        name = channel.name,
-                        stream_url = channel.streamUrl,
-                        logo_url = channel.logoUrl,
-                        is_favorite = favorite,
-                        sort_order = channel.sortOrder,
-                        search_name = searchKey(channel.name),
-                    )
-                }
+    override suspend fun replaceExistingPlaylistContent(
+        playlist: Playlist, categories: List<Category>, channels: List<Channel>,
+    ): Boolean = withContext(io) {
+        database.transactionWithResult {
+            if (queries.playlistQueries.selectById(playlist.id).executeAsOneOrNull() == null) false
+            else {
+                upsertPlaylistRows(playlist)
+                replaceContentRows(playlist.id, categories, channels, true)
+                true
             }
+        }
+    }
+
+    private fun replaceContentRows(playlistId: String, categories: List<Category>, channels: List<Channel>, preserveFavorites: Boolean) {
+        val favoriteIds = if (preserveFavorites) {
+            queries.channelQueries
+                .selectByPlaylist(playlistId)
+                .executeAsList()
+                .filter { it.is_favorite != 0L }
+                .map { it.id }
+                .toSet()
+        } else {
+            emptySet()
+        }
+
+        queries.channelQueries.deleteByPlaylist(playlistId)
+        queries.categoryQueries.deleteByPlaylist(playlistId)
+
+        categories.forEach { category ->
+            queries.categoryQueries.insert(
+                id = category.id,
+                playlist_id = category.playlistId,
+                name = category.name,
+                sort_order = category.sortOrder,
+            )
+        }
+
+        channels.forEach { channel ->
+            val favorite = if (preserveFavorites && channel.id in favoriteIds) {
+                1L
+            } else if (channel.isFavorite) {
+                1L
+            } else {
+                0L
+            }
+            queries.channelQueries.insert(
+                id = channel.id,
+                playlist_id = channel.playlistId,
+                category_id = channel.categoryId,
+                name = channel.name,
+                stream_url = channel.streamUrl,
+                logo_url = channel.logoUrl,
+                is_favorite = favorite,
+                sort_order = channel.sortOrder,
+                search_name = searchKey(channel.name),
+            )
         }
     }
 

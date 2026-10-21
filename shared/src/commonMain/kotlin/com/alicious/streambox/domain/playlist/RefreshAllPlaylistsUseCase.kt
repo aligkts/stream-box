@@ -7,9 +7,11 @@ import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
 import com.alicious.streambox.domain.xtream.XtreamImportResult
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
 
 sealed interface RefreshAllResult {
     data class Success(val updatedCount: Int) : RefreshAllResult
+    data object Busy : RefreshAllResult
     data object Empty : RefreshAllResult
     data class PartialFailure(
         val updatedCount: Int,
@@ -23,7 +25,12 @@ class RefreshAllPlaylistsUseCase(
     private val importM3u: ImportM3uPlaylistUseCase,
     private val importXtream: ImportXtreamPlaylistUseCase,
 ) {
+    private val mutex = Mutex()
     suspend operator fun invoke(): RefreshAllResult {
+        if (!mutex.tryLock()) return RefreshAllResult.Busy
+        return try { refresh() } finally { mutex.unlock() }
+    }
+    private suspend fun refresh(): RefreshAllResult {
         // Media-server sources hold no channels, so there is nothing to refresh.
         val playlists = repository.observePlaylists().first().filter { it.sourceType != SourceType.MEDIA_SERVER }
         if (playlists.isEmpty()) return RefreshAllResult.Empty
@@ -46,6 +53,7 @@ class RefreshAllPlaylistsUseCase(
                             name = playlist.name,
                             userAgent = playlist.userAgent,
                             playlistId = playlist.id,
+                            refreshExisting = true,
                         )
                     ) {
                         is M3uImportResult.Success -> updated++
@@ -77,6 +85,7 @@ class RefreshAllPlaylistsUseCase(
                             password = pass,
                             name = playlist.name,
                             playlistId = playlist.id,
+                            refreshExisting = true,
                         )
                     ) {
                         is XtreamImportResult.Success -> updated++

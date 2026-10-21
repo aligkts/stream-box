@@ -78,6 +78,15 @@ class SqlDelightSettingsRepository(
         upsert(KEY_HIDE_UNAVAILABLE, if (enabled) "1" else "0")
     }
 
+    override fun observeRefreshOnOpen(): Flow<Boolean> = database.appSettingQueries
+        .select(KEY_REFRESH_ON_OPEN).asFlow().mapToOneOrNull(io).map { it == "1" }
+    override suspend fun getRefreshOnOpen(): Boolean = withContext(io) {
+        database.appSettingQueries.select(KEY_REFRESH_ON_OPEN).executeAsOneOrNull() == "1"
+    }
+    override suspend fun setRefreshOnOpen(enabled: Boolean) = withContext(io) {
+        upsert(KEY_REFRESH_ON_OPEN, if (enabled) "1" else "0")
+    }
+
     override suspend fun getValue(key: String): String? = withContext(io) {
         database.appSettingQueries.select(key).executeAsOneOrNull()
     }
@@ -91,6 +100,7 @@ class SqlDelightSettingsRepository(
     }
 
     private companion object {
+        const val KEY_REFRESH_ON_OPEN = "refresh_playlists_on_open"
         const val KEY_ONBOARDING = "onboarding_completed"
         const val KEY_DEFAULT_USER_AGENT = "default_user_agent"
         const val KEY_AUTO_PIP = "auto_pip"

@@ -6,6 +6,7 @@ import com.alicious.streambox.analytics.Analytics
 import com.alicious.streambox.analytics.AnalyticsEvents
 import com.alicious.streambox.data.mediaserver.MediaServerError
 import com.alicious.streambox.data.mediaserver.MediaServerUrls
+import com.alicious.streambox.domain.playlist.copiedM3uUrl
 import com.alicious.streambox.domain.m3u.ImportM3uPlaylistUseCase
 import com.alicious.streambox.domain.m3u.M3uImportError
 import com.alicious.streambox.domain.m3u.M3uImportResult
@@ -92,6 +93,16 @@ class AddSourceViewModel(
     /** Leaving or entering a tab drops a typed media-server password: it only lives for one attempt. */
     fun onTabChange(tab: AddSourceTab) =
         _state.update { it.copy(tab = tab, errorMessage = null, mediaServerError = null, mediaServerPassword = "") }
+
+    /** Explicit gesture only: populate the form, never fetch or retain rejected clipboard contents. */
+    fun onPasteM3u(text: String?) {
+        if (_state.value.isLoading) return
+        val url = copiedM3uUrl(text)
+        _state.update { current ->
+            if (url == null) current.copy(errorMessage = "Copy a single HTTP(S) M3U playlist link, then try Paste again.")
+            else current.copy(tab = AddSourceTab.M3U, m3uUrl = url, mediaServerPassword = "", errorMessage = null, mediaServerError = null)
+        }
+    }
 
     fun onNameChange(value: String) = _state.update { it.copy(name = value, errorMessage = null) }
     fun onM3uUrlChange(value: String) = _state.update { it.copy(m3uUrl = value, errorMessage = null) }

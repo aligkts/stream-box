@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.alicious.streambox.analytics.Analytics
 import com.alicious.streambox.analytics.AnalyticsEvents
+import com.alicious.streambox.domain.playlist.StartupPlaylistRefresh
 import com.alicious.streambox.domain.playlist.ChannelHealthMonitor
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.player.PipSession
@@ -19,6 +20,7 @@ class MainViewModel(
     private val settingsRepository: SettingsRepository,
     private val analytics: Analytics,
     healthMonitor: ChannelHealthMonitor,
+    startupRefresh: StartupPlaylistRefresh,
 ) : ViewModel() {
 
     val onboardingCompleted: StateFlow<Boolean?> = settingsRepository
@@ -30,6 +32,7 @@ class MainViewModel(
 
     init {
         healthMonitor.requestCheck()
+        viewModelScope.launch { startupRefresh.runOnce() }
         viewModelScope.launch {
             PipSession.autoEnabled = settingsRepository.getAutoPip()
         }

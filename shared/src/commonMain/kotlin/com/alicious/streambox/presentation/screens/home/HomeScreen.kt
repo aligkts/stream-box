@@ -59,6 +59,7 @@ import com.alicious.streambox.resources.videos_title
 import com.alicious.streambox.resources.no_playlists_body
 import com.alicious.streambox.resources.no_playlists_title
 import org.jetbrains.compose.resources.stringResource
+import com.alicious.streambox.domain.playlist.StartupRefreshState
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -75,6 +76,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val startupRefresh by viewModel.startupRefreshState.collectAsStateWithLifecycle()
     val pendingDelete by viewModel.pendingDelete.collectAsStateWithLifecycle()
 
     pendingDelete?.let { playlist ->
@@ -136,6 +138,23 @@ fun HomeScreen(
                 }
             }
 
+            if (startupRefresh != StartupRefreshState.Idle) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when (val status = startupRefresh) {
+                            StartupRefreshState.WaitingForPlayback -> "Playlists will update after playback stops."
+                            StartupRefreshState.Refreshing -> "Refreshing playlists…"
+                            is StartupRefreshState.Updated -> "Updated ${status.count} playlists."
+                            StartupRefreshState.Failed -> "Couldn’t update playlists. Saved channels are still available."
+                            StartupRefreshState.Idle -> ""
+                        }, modifier = Modifier.weight(1f), color = StreamBoxColors.Sub,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (startupRefresh is StartupRefreshState.Updated || startupRefresh == StartupRefreshState.Failed) {
+                        TextButton(onClick = viewModel::dismissStartupRefresh) { Text("Dismiss", color = StreamBoxColors.Teal) }
+                    }
+                }
+            }
             onOpenVideos?.let { open -> VideosEntryRow(onClick = open) }
 
             if (playlists.isEmpty()) {

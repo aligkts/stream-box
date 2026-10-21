@@ -4,6 +4,7 @@ import com.alicious.streambox.data.xtream.XtreamApi
 import com.alicious.streambox.data.xtream.XtreamHttpException
 import com.alicious.streambox.data.xtream.XtreamUrlBuilder
 import com.alicious.streambox.data.xtream.asLooseString
+import kotlinx.coroutines.CancellationException
 import com.alicious.streambox.domain.model.Category
 import com.alicious.streambox.domain.model.Channel
 import com.alicious.streambox.domain.model.Playlist
@@ -22,6 +23,7 @@ class ImportXtreamPlaylistUseCase(
         password: String,
         name: String? = null,
         playlistId: String = randomId(),
+        refreshExisting: Boolean = false,
     ): XtreamImportResult {
         val base = XtreamUrlBuilder.normalizeBaseUrl(serverUrl)
         val user = username.trim()
@@ -35,6 +37,7 @@ class ImportXtreamPlaylistUseCase(
         } catch (e: XtreamHttpException) {
             return XtreamImportResult.Failure(XtreamImportError.HttpStatus(e.code))
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
             return XtreamImportResult.Failure(XtreamImportError.Network(t.message))
         }
 
@@ -47,6 +50,7 @@ class ImportXtreamPlaylistUseCase(
         } catch (e: XtreamHttpException) {
             return XtreamImportResult.Failure(XtreamImportError.HttpStatus(e.code))
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
             return XtreamImportResult.Failure(XtreamImportError.Network(t.message))
         }
 
@@ -55,6 +59,7 @@ class ImportXtreamPlaylistUseCase(
         } catch (e: XtreamHttpException) {
             return XtreamImportResult.Failure(XtreamImportError.HttpStatus(e.code))
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
             return XtreamImportResult.Failure(XtreamImportError.Network(t.message))
         }
 
@@ -141,19 +146,26 @@ class ImportXtreamPlaylistUseCase(
         }
 
         return try {
-            repository.upsertPlaylist(playlist)
-            repository.replacePlaylistContent(
-                playlistId = playlistId,
-                categories = finalCategories,
-                channels = channels,
-                preserveFavorites = true,
-            )
+            if (refreshExisting) {
+                if (!repository.replaceExistingPlaylistContent(playlist, categories, channels)) {
+                    return XtreamImportResult.Failure(XtreamImportError.Unexpected(null))
+                }
+            } else {
+                repository.upsertPlaylist(playlist)
+                repository.replacePlaylistContent(
+                    playlistId = playlistId,
+                    categories = finalCategories,
+                    channels = channels,
+                    preserveFavorites = true,
+                )
+            }
             XtreamImportResult.Success(
                 playlistId = playlistId,
                 channelCount = channels.size,
                 categoryCount = finalCategories.size,
             )
         } catch (t: Throwable) {
+            if (t is CancellationException) throw t
             XtreamImportResult.Failure(XtreamImportError.Unexpected(t.message))
         }
     }

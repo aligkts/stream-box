@@ -67,6 +67,7 @@ import com.alicious.streambox.resources.username
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.ui.platform.LocalClipboardManager
 import org.koin.core.parameter.parametersOf
 
 @Composable
@@ -78,6 +79,7 @@ fun AddSourceScreen(
     viewModel: AddSourceViewModel = koinViewModel { parametersOf(initialTab) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
 
     LaunchedEffect(state.successPlaylistId) {
         val id = state.successPlaylistId ?: return@LaunchedEffect
@@ -153,6 +155,10 @@ fun AddSourceScreen(
 
         when (state.tab) {
             AddSourceTab.M3U -> {
+                TextButton(enabled = !state.isLoading, onClick = {
+                    val text = try { clipboard.getText()?.text } catch (_: Exception) { null }
+                    viewModel.onPasteM3u(text)
+                }) { Text("Paste playlist link", color = StreamBoxColors.Teal) }
                 OutlinedTextField(
                     value = state.m3uUrl,
                     onValueChange = viewModel::onM3uUrlChange,

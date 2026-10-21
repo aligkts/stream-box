@@ -114,6 +114,13 @@ class FakePlaylistRepository(
         this.categories.value = this.categories.value.filterNot { it.playlistId == playlistId } + categories
         this.channels.value = this.channels.value.filterNot { it.playlistId == playlistId } + channels
     }
+    override suspend fun replaceExistingPlaylistContent(playlist: Playlist, categories: List<Category>, channels: List<Channel>): Boolean {
+        if (getPlaylist(playlist.id) == null) return false
+        val favorites = this.channels.value.filter { it.isFavorite }.map { it.id }.toSet()
+        upsertPlaylist(playlist)
+        replacePlaylistContent(playlist.id, categories, channels.map { it.copy(isFavorite = it.isFavorite || it.id in favorites) }, true)
+        return true
+    }
     override suspend fun setFavorite(channelId: String, isFavorite: Boolean) {
         channels.value = channels.value.map { if (it.id == channelId) it.copy(isFavorite = isFavorite) else it }
     }
@@ -138,6 +145,10 @@ class FakeSettingsRepository(var defaultUserAgent: String = "") : SettingsReposi
     override fun observeHideUnavailable(): Flow<Boolean> = hideUnavailable
     override suspend fun setHideUnavailable(enabled: Boolean) { hideUnavailable.value = enabled }
 
+    private val refreshOnOpen = MutableStateFlow(false)
+    override fun observeRefreshOnOpen(): Flow<Boolean> = refreshOnOpen
+    override suspend fun getRefreshOnOpen(): Boolean = refreshOnOpen.value
+    override suspend fun setRefreshOnOpen(enabled: Boolean) { refreshOnOpen.value = enabled }
     val values = mutableMapOf<String, String>()
     override suspend fun getValue(key: String): String? = values[key]
     override suspend fun setValue(key: String, value: String) { values[key] = value }

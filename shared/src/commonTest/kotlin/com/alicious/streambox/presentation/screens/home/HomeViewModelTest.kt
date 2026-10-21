@@ -1,6 +1,8 @@
 package com.alicious.streambox.presentation.screens.home
 
 import com.alicious.streambox.data.mediaserver.MediaServerApi
+import com.alicious.streambox.domain.playlist.StartupPlaylistRefresh
+import com.alicious.streambox.domain.playlist.RefreshAllResult
 import com.alicious.streambox.domain.mediaserver.MediaServerAccounts
 import com.alicious.streambox.domain.model.MediaServerKind
 import com.alicious.streambox.domain.model.Playlist
@@ -86,7 +88,7 @@ class HomeViewModelTest {
 
     private fun TestScope.model(session: PlaybackSession): HomeViewModel {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
-        return HomeViewModel(repository, accounts, session)
+        return HomeViewModel(repository, accounts, session, StartupPlaylistRefresh(FakeSettingsRepository(), session.playbackIdle, { RefreshAllResult.Empty }))
     }
 
     private fun TestScope.playServerItem(session: PlaybackSession, playlistId: String) {

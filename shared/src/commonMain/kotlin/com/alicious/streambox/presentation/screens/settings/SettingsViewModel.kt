@@ -9,6 +9,7 @@ import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.platform.clearImageCache
 import com.alicious.streambox.platform.platformAppVersion
 import com.alicious.streambox.player.PipSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,8 @@ sealed interface SettingsStatus {
     data object UserAgentSaved : SettingsStatus
     data object UserAgentCleared : SettingsStatus
     data object CacheCleared : SettingsStatus
+    data object RefreshError : SettingsStatus
+    data object RefreshBusy : SettingsStatus
     data object RefreshEmpty : SettingsStatus
     data class RefreshOk(val count: Int) : SettingsStatus
     data class RefreshFailed(val playlistName: String) : SettingsStatus
@@ -31,6 +34,7 @@ sealed interface SettingsStatus {
 data class SettingsUiState(
     val defaultUserAgent: String = "",
     val autoPip: Boolean = true,
+    val refreshOnOpen: Boolean = false,
     val hideUnavailable: Boolean = true,
     val version: String = platformAppVersion(),
     val isRefreshing: Boolean = false,
@@ -71,7 +75,7 @@ class SettingsViewModel(
             clearCacheConfirmVisible = dialogState.clearConfirm,
             status = busyState.status,
         )
-    }.stateIn(
+    }.combine(settingsRepository.observeRefreshOnOpen()) { state, enabled -> state.copy(refreshOnOpen = enabled) }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState(),
@@ -116,6 +120,8 @@ class SettingsViewModel(
         }
     }
 
+    fun setRefreshOnOpen(enabled: Boolean) { viewModelScope.launch { settingsRepository.setRefreshOnOpen(enabled) } }
+
     fun setAutoPip(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setAutoPip(enabled)
@@ -134,14 +140,16 @@ class SettingsViewModel(
         if (busy.value.refreshing) return
         viewModelScope.launch {
             busy.update { it.copy(refreshing = true, status = null) }
-            val status = when (val result = refreshAllPlaylists()) {
+            val status = try { when (val result = refreshAllPlaylists()) {
+                RefreshAllResult.Busy -> SettingsStatus.RefreshBusy
                 RefreshAllResult.Empty -> SettingsStatus.RefreshEmpty
                 is RefreshAllResult.Success -> SettingsStatus.RefreshOk(result.updatedCount)
                 is RefreshAllResult.PartialFailure ->
                     SettingsStatus.RefreshFailed(result.failedName)
-            }
-            busy.update { it.copy(refreshing = false) }
-            healthMonitor.requestCheck()
+            } } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { SettingsStatus.RefreshError }
+            finally { busy.update { it.copy(refreshing = false) } }
+            if (status != SettingsStatus.RefreshBusy) healthMonitor.requestCheck()
             flashStatus(status)
         }
     }

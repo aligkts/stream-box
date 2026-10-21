@@ -33,6 +33,7 @@ class NowPlayingBarTest {
         assertNull(bar.channelId)
         assertFalse(bar.playing)
         assertEquals("Clip", bar.title)
+        assertFalse(bar.canOpenPlayer)
     }
     @Test fun importedVideoCanBeReopenedWithoutChannelQueue() {
         val bar = nowPlayingBar(null, ExternalMedia("Holiday", "v1"), PlaybackState.Paused, onCar = false, hasNext = false)
@@ -51,4 +52,14 @@ class NowPlayingBarTest {
         assertNull(bar.channelId)
         assertEquals("Pilot", bar.title)
     }
+    @Test fun browserVideoReopensItsRunningSession() {
+        val bar = nowPlayingBar(null, ExternalMedia("Browser video", isBrowser = true), PlaybackState.Playing, onCar = false, hasNext = false)
+        assertTrue(bar.canOpenPlayer)
+        assertTrue(bar.isBrowser)
+        assertNull(bar.serverItemId)
+        assertNull(bar.localVideoId)
+        assertNull(bar.channelId)
+        assertFalse(bar.hasNext)
+    }
+
 }

@@ -19,10 +19,11 @@ PAGE = '''<!doctype html><meta name="viewport" content="width=device-width,initi
 document.cookie='fixture=temporary; SameSite=Lax';</script>'''
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    clip = ROOT/'build/av-sync-clip.mp4'
     def log_message(self, *args): pass
     def do_GET(self):
         if self.path in ('/clip.mp4','/dynamic.mp4','/protected.mp4'):
-            path = ROOT/'build/av-sync-clip.mp4'
+            path = self.clip
             if not path.exists(): self.send_error(404); return
             # Small owned fixture supports byte ranges so AVPlayer can inspect and seek.
             total = path.stat().st_size
@@ -62,7 +63,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
 
 def main():
-    parser=argparse.ArgumentParser(); parser.add_argument('--selftest',action='store_true'); args=parser.parse_args()
+    parser=argparse.ArgumentParser(); parser.add_argument('--selftest',action='store_true')
+    parser.add_argument('--clip',type=pathlib.Path,help='Owned visible fixture video; defaults to the A/V sync clip')
+    args=parser.parse_args()
+    if args.clip is not None:
+        if not args.clip.is_file(): parser.error('fixture video does not exist')
+        Handler.clip=args.clip.resolve()
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0 if args.selftest else 8766),Handler)
     if args.selftest:
         threading.Thread(target=server.serve_forever,daemon=True).start()

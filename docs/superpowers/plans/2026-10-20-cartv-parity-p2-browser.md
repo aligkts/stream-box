@@ -93,3 +93,28 @@ UI observation step is complete only as an evidence record with the Mac-lock bar
 unobserved criteria documented; it does not claim the app acceptance checklist passed.
 
 Local implementation commits: b84c9f7 (shared favorites/origin),52a6ec5 (iPhone browser, bridge, lifecycle hardening and fixture/probes). No push or upload.
+
+## Phone acceptance follow-up — 2026-10-21
+
+Owner unlocked the Mac. Observed final toolbar fit and labels; favorite save/open/remove with
+exact-URL confirmation, preserved favorite after Browser close and blank reopen; Find video
+listing two candidates; disabled car action with no car; successful phone handoff and native
+picture from an owned colored H.264 fixture. Test fixture gained an optional `--clip` so its
+mostly-black A/V-sync default need not be mistaken for absent picture; four fixture selftests
+passed with the owned subtitle movie. The default clip and physical sync artifact were unchanged.
+
+Observed a browser mini-player navigation defect: title disabled because no channel/local/server
+ID exists. Added explicit isBrowser state and canOpenPlayer, reusing the existing adopted-session
+callback. Regression first failed on missing state/policy, then full662 shared tests and Android
+assembleDebug passed. New Debug app showed enabled mini-player title and it reopened the phone
+player. Existing incoming casts retain their previous non-navigable behavior (asserted).
+
+Stopped loopback server: Reload showed “Couldn’t load this page. Tap Reload to retry.” Reopened
+server and Reload restored normal state. Removed only the newly created Browser test favorite;
+Favorites displayed empty. Native test playback stopped and local fixture stopped.
+
+Home/background simulation did not yield an observed transition; no such acceptance is claimed.
+Mac locked again at the end. Acoustic no-overlap, real car/gate, physical devices, older OS and
+page Back/Forward remain unverified. No request to unlock again is needed for completed checks.
+
+Follow-up final gates: iOS Debug/Release26.5 builds and Release inspector pass on the mini-player fix. Workspace diff check clean. Test app terminated after the Mac relocked to release the temporary browser session. No push or upload.

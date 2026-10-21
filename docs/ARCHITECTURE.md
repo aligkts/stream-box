@@ -686,3 +686,12 @@ are explicitly denied. No TLS trust override, credential harvesting or cookie tr
 proves same-origin extraction, protected/blob omission, dynamic additions, ordinary file-input
 suppression and new-store cookie/history isolation. It does not exercise the app's browser
 buttons, native handoff/audio, real DRM/providers, an older OS or a real car.
+
+P2.5 phone acceptance follow-up (2026-10-21): the six icon controls, favorite save/open/remove,
+blank Browser reopen with persisted favorites, Find video selection, car-disabled state, phone
+native picture, and fixed load-error/Reload recovery were observed in the iOS26.5 app. Browser
+mini-player navigation now carries `isBrowser` and uses `canOpenPlayer` to adopt the running
+session, keeping ordinary incoming casts non-navigable. The regression is covered by
+`NowPlayingBarTest.browserVideoReopensItsRunningSession` and the actual mini-player tap was
+observed after the fix. Acoustic overlap, background timing and real car acceptance remain open.
+The loopback fixture accepts `--clip <owned video>` for visible-picture testing.

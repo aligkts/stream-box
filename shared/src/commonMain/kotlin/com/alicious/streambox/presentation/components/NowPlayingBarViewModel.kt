@@ -18,12 +18,15 @@ data class NowPlayingBarState(
     val localVideoId: String? = null,
     /** A media-server item; it reopens the player on the running session. */
     val serverItemId: String? = null,
+    val isBrowser: Boolean = false,
     val title: String? = null,
     val logoUrl: String? = null,
     val playing: Boolean = false,
     val onCar: Boolean = false,
     val hasNext: Boolean = false,
-)
+) {
+    val canOpenPlayer: Boolean get() = channelId != null || localVideoId != null || serverItemId != null || isBrowser
+}
 
 internal fun nowPlayingBar(
     channel: Channel?,
@@ -38,6 +41,7 @@ internal fun nowPlayingBar(
         channelId = channel?.id,
         localVideoId = external?.localVideoId,
         serverItemId = external?.serverItemId,
+        isBrowser = external?.isBrowser == true,
         title = channel?.name ?: external?.title,
         logoUrl = channel?.logoUrl,
         playing = state == PlaybackState.Playing,

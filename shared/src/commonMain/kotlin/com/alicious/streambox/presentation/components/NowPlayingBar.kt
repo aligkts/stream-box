@@ -45,7 +45,7 @@ fun NowPlayingBar(
     modifier: Modifier = Modifier,
     viewModel: NowPlayingBarViewModel = koinViewModel(),
     onOpenLocalVideo: (String) -> Unit = {},
-    /** Opens the player on the running media-server item (it is adopted, not restarted). */
+    /** Adopts the running media-server or browser session without restarting it. */
     onOpenServerItem: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -60,10 +60,10 @@ fun NowPlayingBar(
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(StreamBoxColors.Surface2)
-            .clickable(enabled = channelId != null || localVideoId != null || serverItemId != null) {
+            .clickable(enabled = state.canOpenPlayer) {
                 when {
                     localVideoId != null -> onOpenLocalVideo(localVideoId)
-                    serverItemId != null -> onOpenServerItem()
+                    serverItemId != null || state.isBrowser -> onOpenServerItem()
                     else -> channelId?.let(onOpenChannel)
                 }
             }

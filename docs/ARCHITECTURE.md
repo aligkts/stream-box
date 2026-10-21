@@ -695,3 +695,36 @@ session, keeping ordinary incoming casts non-navigable. The regression is covere
 `NowPlayingBarTest.browserVideoReopensItsRunningSession` and the actual mini-player tap was
 observed after the fix. Acoustic overlap, background timing and real car acceptance remain open.
 The loopback fixture accepts `--clip <owned video>` for visible-picture testing.
+
+
+### On-device captions: native local-file slice (P2.6, 2026-10-21)
+
+`LiveCaptionPlatform` installs optional iOS hooks before the session is created; Android has no hook.
+`PlaybackSession` owns a `LiveCaptionController` with ephemeral state, a bounded160-character cue
+and generation tokens. Starting eligible local playback captions turns off embedded/external
+subtitles; choosing any other subtitle stops captions. Pause, buffering, seek, retry, source/engine
+changes, connection changes and native interruption/background callbacks invalidate recognition.
+`carVideoAllowedForCaptions` is fed by `CarGate`; car-owned capture requires its permission,
+while phone viewing remains independent. Car text still lives inside the existing ParkGate branch.
+
+`LiveCaptionsService` uses only the session's native AVPlayer and local AVURLAsset. Speech
+permission follows explicit Start, locale support and Pro eligibility. It always requires on-device
+recognition, checks model availability and never requests microphone access. Delayed permission
+and Speech callbacks carry generations. Task renewal occurs after45s of active capture; silent
+text clears after3s, and startup without PCM ends after5s. Errors map to fixed states without logs.
+Recognition and audio samples never persist or enter analytics. Physical Speech/permission/audio
+acceptance remains unverified; helper tests exercise generations, not the full Speech framework.
+
+`CaptionAudioTap` attaches a read-only post-effects MTAudioProcessingTap to one native local
+single-audio-track asset without an existing mix. Eight preallocated PCM slots and try-locks keep
+the render callback bounded and nonblocking; a50ms main-thread timer drains at most eight slots
+into Speech. Tap contexts are retained until audio-system finalization. AVPlayerItem.audioMix is a
+copy property: teardown recognizes the unique tap inside the copied mix and preserves unrelated
+mixes. Application queue bounds do not prove Speech-framework internal buffering/release timing.
+Phone TextMeasurer and car UIFont bounds select a suffix that fits two lines, keeping newest words
+visible instead of clipping them below older text. External subtitle layout is unchanged.
+
+Apple excludes HLS from AVPlayerItem.audioMix. The bundled VLC callbacks replace its existing
+audio output and expose the player pointer through a private VLCKit category. Neither path is used
+for streaming captions. Remote progressive, HLS/VLC, DRM, mirroring and external/system caption
+surfaces remain unsupported. P2.6 stays open beyond this approved first slice.

@@ -6,7 +6,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,13 +30,34 @@ fun subtitleBottomPaddingDp(controlsVisible: Boolean, hasSeekBar: Boolean): Int 
     else -> 64
 }
 
+/** Drop older speech until the actual renderer can display the latest words. */
+internal fun captionTailToFit(text: String, fits: (String) -> Boolean): String {
+    var candidate = text
+    while (candidate.isNotEmpty() && !fits(candidate)) {
+        val space = candidate.indexOf(' ')
+        candidate = candidate.drop(if (space >= 0) space + 1 else 1)
+    }
+    return candidate
+}
+
 /** Text of the user's subtitle file over the picture: white on a translucent box, centred at the bottom. */
 @Composable
 fun SubtitleOverlay(text: String?, controlsVisible: Boolean, hasSeekBar: Boolean, modifier: Modifier = Modifier, maxLines: Int = 3) {
     if (text.isNullOrEmpty()) return
     BoxWithConstraints(modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val style = LocalTextStyle.current.copy(fontSize = subtitleFontSizeSp(maxHeight.value).sp, textAlign = TextAlign.Center)
+        val measurer = rememberTextMeasurer()
+        val availableWidth = with(density) { (maxWidth - 68.dp).roundToPx().coerceAtLeast(1) }
+        val visible = remember(text, availableWidth, style, maxLines) {
+            if (maxLines == 2) captionTailToFit(text) { candidate ->
+                !measurer.measure(candidate, style = style, maxLines = 2,
+                    constraints = Constraints(maxWidth = availableWidth)).hasVisualOverflow
+            } else text
+        }
         Text(
-            text = text,
+            text = visible,
+            style = style,
             color = Color.White,
             fontSize = subtitleFontSizeSp(maxHeight.value).sp,
             textAlign = TextAlign.Center,

@@ -808,18 +808,46 @@ private struct CarSubtitleText: View {
 
     var body: some View {
         if let text, !text.isEmpty {
-            Text(text)
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundColor(.white)
-                .multilineTextAlignment(.center)
-                .lineLimit(live ? 2 : 3)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Color.black.opacity(0.6))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .padding(.horizontal, 32)
-                .padding(.bottom, raised ? 88 : 20)
-                .allowsHitTesting(false)
+            Group {
+                if live {
+                    GeometryReader { geometry in
+                        let font = UIFont.systemFont(ofSize: 26, weight: .semibold)
+                        let fitted = CaptionTextTail.fit(text) { candidate in
+                            let bounds = (candidate as NSString).boundingRect(
+                                with: CGSize(width: max(1, geometry.size.width - 20), height: .greatestFiniteMagnitude),
+                                options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
+                            return ceil(bounds.height) <= ceil(font.lineHeight * 2)
+                        }
+                        Text(fitted)
+                            .font(.system(size: 26, weight: .semibold))
+                            .foregroundColor(.white)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color.black.opacity(0.6))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .frame(height: 72)
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, raised ? 88 : 20)
+                    .allowsHitTesting(false)
+                } else {
+                    Text(text)
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundColor(.white)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Color.black.opacity(0.6))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .padding(.horizontal, 32)
+                        .padding(.bottom, raised ? 88 : 20)
+                        .allowsHitTesting(false)
+                }
+            }
         }
     }
 }

@@ -12,6 +12,21 @@ import AVFoundation
     }
     private func run() async {
         var checks: [String:Bool] = [:]
+        let phrase = "Older captions must leave room while the speaker keeps talking and the newest spoken words arrive"
+        let font = UIFont.systemFont(ofSize: 26, weight: .semibold)
+        var fitsEveryWidth = true, preservesEnd = true
+        for width in [150.0, 220.0, 700.0] {
+            let fits: (String) -> Bool = { value in
+                let bounds = (value as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                    options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
+                return ceil(bounds.height) <= ceil(font.lineHeight * 2)
+            }
+            let visible = CaptionTextTail.fit(phrase, fits: fits)
+            fitsEveryWidth = fitsEveryWidth && fits(visible)
+            preservesEnd = preservesEnd && visible.hasSuffix("words arrive") && phrase.hasSuffix(visible)
+        }
+        checks["caption_tail_fits_two_lines"] = fitsEveryWidth
+        checks["caption_tail_keeps_newest_words"] = preservesEnd
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback)
             try AVAudioSession.sharedInstance().setActive(true)
@@ -45,7 +60,7 @@ import AVFoundation
             self.tap = nil; self.player = nil
         } catch { checks["capture_setup"] = false }
         let result: [String:Any] = ["runID":CommandLine.arguments.dropFirst().first ?? "", "checks": checks,
-                                  "allPassed": checks.count == 6 && checks.values.allSatisfy { $0 }]
+                                  "allPassed": checks.count == 8 && checks.values.allSatisfy { $0 }]
         let documents = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
         if let data = try? JSONSerialization.data(withJSONObject: result, options:[.prettyPrinted,.sortedKeys]) {
             try? data.write(to: documents.appendingPathComponent("results.json"),options:.atomic)

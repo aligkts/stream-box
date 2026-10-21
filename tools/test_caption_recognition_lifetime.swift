@@ -1,6 +1,9 @@
 import Foundation
 @main struct CaptionLifetimeTests {
     static func main() {
+        let phrase = "older words should leave room for the newest spoken words"
+        assert(CaptionTextTail.fit(phrase) { $0.count <= 20 } == "newest spoken words")
+        assert(CaptionTextTail.fit("unbrokenlatestword") { $0.count <= 6 } == "stword")
         let life = CaptionRecognitionLifetime()
         let first = life.begin()
         assert(life.accepts(first))

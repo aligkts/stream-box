@@ -39,18 +39,20 @@
 **Files:** shared/src/commonMain/kotlin/com/alicious/streambox/player/LiveCaptions.kt; PlaybackSession.kt; shared/src/iosMain/kotlin/com/alicious/streambox/platform/LiveCaptionsBridge.kt; iosApp/iosApp/Playback/LiveCaptionsService.swift; Info.plist; iOSApp.swift; project.pbxproj; common tests.
 **Interfaces:** LiveCaptions state/status/locale and platform start/stop hooks; session.startLiveCaptions(locale), stopLiveCaptions(); session owns cue generation and invalidation. Swift service uses current native AVPlayer only.
 
-- [ ] Write failing shared tests for subtitle exclusion, stale generations, unsupported platforms, pause/seek/media-switch invalidation and bounded text.
-- [ ] Implement the shared state and session transitions, preserving external/embedded subtitle behavior.
-- [ ] Add Speech permission usage text; register the native service. Require authorization and on-device locale support, strict native/local eligibility, bounded PCM polling, five-second startup timeout and task refresh; fixed errors only.
-- [ ] Add Swift tests for delayed authorization, service generations, supported locales and stale result suppression; run focused tests and commit.
+- [x] Write failing shared tests for subtitle exclusion, stale generations, unsupported platforms, pause/seek/media-switch invalidation and bounded text.
+- [x] Implement the shared state and session transitions, preserving external/embedded subtitle behavior.
+- [x] Add Speech permission usage text; register the native service. Require authorization and on-device locale support, strict native/local eligibility, bounded PCM polling, five-second startup timeout and task refresh; fixed errors only.
+- [x] Add Swift generation/allowlist regressions and run focused tests. Actual delayed authorization and Speech callbacks remain physical acceptance work; helper tests do not prove service integration.
 
 ### Task 3: Controls, integration and verification
 
 **Files:** PlayerScreen.kt, PlayerViewModel.kt; car subtitle bridge/views as needed; docs/ROADMAP.md and docs/ARCHITECTURE.md.
 **Interfaces:** Existing subtitle picker adds Live captions configuration; Start/Stop and English/Turkish recognition choice. Existing subtitleCue flow remains the single overlay source.
 
-- [ ] Add tests for control state, premium gating and selecting Off/another subtitle while recognition is active.
-- [ ] Add compact configuration/status UI; unsupported media shows fixed unavailability, with no enabled fake Start action. Car text remains inside ParkGate.
-- [ ] Run shared suite and Android assembleDebug; build iOS Debug/Release and inspect Release packaging. Expected: all checks pass.
-- [ ] Perform available simulator acceptance; explicitly list physical Speech/audio/car checks that remain unverified.
-- [ ] Dispatch fresh final code review, fix Important/Critical findings with regressions, update ROADMAP with partial scope and test evidence, commit. Do not push/upload.
+- [x] Test shared active/unavailable state and selecting Off/another subtitle. Premium uses the existing billing facade; physical native gating acceptance remains unverified.
+- [x] Add compact configuration/status UI; unsupported media shows fixed unavailability, with no enabled fake Start action. Car text remains inside ParkGate.
+- [x] Run shared suite and Android assembleDebug; build iOS Debug/Release and inspect Release packaging. Expected: all checks pass.
+- [x] Real iOS PCM/layout probe8/8; attempted app menu acceptance but phone accessibility stopped exposing content after Photos picker. Record UI and physical Speech/audio/car acceptance as unverified.
+- [x] Dispatch fresh final code review, fix Important/Critical findings with regressions, update ROADMAP with partial scope and test evidence, commit. Do not push/upload.
+
+Execution evidence (2026-10-21): full shared669/0, Android Debug, iOS Debug/Release, Release inspector; Swift PCM/lifetime/locale/tail checks; real iOS AVPlayer + UIKit layout8/8. Important final review finding fixed with regressions; Minor stale Start while ParkGate opens deferred. Main only per owner; no push/upload.

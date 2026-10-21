@@ -10,7 +10,7 @@ export BUILD APP SIMULATOR_UDID
 mkdir -p "$APP"
 SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 xcrun --sdk iphonesimulator swiftc -swift-version 5 -parse-as-library -sdk "$SDK" -target arm64-apple-ios15.3-simulator \
-  "$ROOT/iosApp/iosApp/Playback/CaptionAudioTap.swift" "$ROOT/tools/live_captions_probe.swift" \
+  "$ROOT/iosApp/iosApp/Playback/CaptionAudioTap.swift" "$ROOT/iosApp/iosApp/Playback/CaptionTextTail.swift" "$ROOT/tools/live_captions_probe.swift" \
   -module-cache-path "$BUILD/module-cache" -o "$APP/LiveCaptionsProbe"
 cp "$ROOT/build/live-captions-media/spoken-video.mov" "$APP/spoken-video.mov"
 python3 - <<'PY'

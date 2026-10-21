@@ -4,6 +4,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SubtitleOverlayTest {
+    @Test fun liveCaptionKeepsNewestWordsAtNarrowWidths() {
+        val phrase = "older words should leave room for the newest spoken words"
+        assertEquals("newest spoken words", captionTailToFit(phrase) { it.length <= 20 })
+        assertEquals("words", captionTailToFit(phrase) { it.length <= 5 })
+        assertEquals("stword", captionTailToFit("unbrokenlatestword") { it.length <= 6 })
+        assertEquals(phrase, captionTailToFit(phrase) { true })
+    }
     @Test fun fontScalesWithHeightWithinBounds() {
         assertEquals(16f, subtitleFontSizeSp(200f))
         assertEquals(18f, subtitleFontSizeSp(400f))

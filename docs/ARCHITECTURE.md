@@ -728,3 +728,28 @@ Apple excludes HLS from AVPlayerItem.audioMix. The bundled VLC callbacks replace
 audio output and expose the player pointer through a private VLCKit category. Neither path is used
 for streaming captions. Remote progressive, HLS/VLC, DRM, mirroring and external/system caption
 surfaces remain unsupported. P2.6 stays open beyond this approved first slice.
+
+
+### Playlist conveniences (P2.8, 2026-10-21)
+
+`copiedM3uUrl` recognizes one HTTP(S) M3U/M3U8 path or explicit `type=m3u/m3u_plus`
+export link, at most4096 characters, rejecting controls, whitespace, userinfo, prose/multiple links
+and oversized data. Add Source reads the clipboard only inside its Paste button, updates the
+existing redacted form and never starts import automatically. Invalid paste preserves the typed URL.
+No clipboard content is persisted independently, logged, or passed through navigation arguments.
+
+`refresh_playlists_on_open` is a default-off `app_setting`, observed by Settings. The root phone
+`MainViewModel` calls the singleton `StartupPlaylistRefresh.runOnce()`. Its in-memory attempt flag
+survives view-model recreation but resets on process restart. Before network work it checks the
+preference/onboarding, then waits for `PlaybackSession.playbackIdle` or preference disablement.
+The refresh call has a cooperative30s coroutine timeout; synchronous parsing/SQL cannot promise
+an exact wall-clock deadline. It does not modify playback. Home observes its content-free state.
+Foreground/tab navigation does not initiate more attempts; physical lifecycle acceptance is pending.
+
+`RefreshAllPlaylistsUseCase` is now a singleton with a try-lock mutex shared by manual and startup
+refresh. It still skips media servers. Both M3U and XTREAM importers accept `refreshExisting=true`
+only on this path, and propagate `CancellationException`. Successful refresh calls the repository's
+`replaceExistingPlaylistContent`, checking existence, updating metadata and replacing content in one
+SQLite transaction. Existing favorites remain attached to matching channel IDs; rollback preserves
+previous content. Add Source keeps its existing insertion path. Deleting a source during a pending
+fetch cannot recreate it or its channels when the response arrives. No DB schema migration is needed.

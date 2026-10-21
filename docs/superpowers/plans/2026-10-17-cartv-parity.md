@@ -66,7 +66,7 @@ Each item ends Release-ready (not Debug-only) or is explicitly marked as staying
 | P2.5 | In-app browser | Phone-only `WKWebView` with favorites; video found in the page can be sent to the car through the existing session (parked gate applies); nothing typed is stored except favorites; no browser on the car screen | `p2-browser` — implemented; iPhone temporary browser/favorites/native handoff, real-WebKit subsystem checks passed; phone UI acceptance observed2026-10-21; acoustic/background/car acceptance pending, see ROADMAP |
 | P2.6 | Real-time subtitles (partial native local-file slice implemented 2026-10-21; HLS/VLC and physical acceptance pending) | On-device speech recognition (`SFSpeechRecognizer`, on-device only) of the playing audio, shown as captions on the car screen; Pro feature like CarTV | `p2-live-captions` |
 | P2.7 | Sender-app guides | Guides shipped, all unverified until P1.9 | folded into P1.2 |
-| P2.8 | Playlist conveniences | Paste-detect M3U link on the clipboard, “refresh on open” option, show full list from a hidden-channels header (done) | `p2-playlist-ux` |
+| P2.8 | Playlist conveniences (implemented 2026-10-21; UI/physical acceptance pending) | Paste-detect M3U link on the clipboard, “refresh on open” option, show full list from a hidden-channels header (done) | `p2-playlist-ux` |
 
 ## Phase 3 — Product, business and reach
 

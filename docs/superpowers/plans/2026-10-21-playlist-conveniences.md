@@ -28,25 +28,27 @@
 **Files:** domain/playlist/PlaylistConveniences.kt; SettingsRepository.kt and SqlDelightSettingsRepository.kt; fake repository; AddSourceViewModel.kt; common tests.
 **Interfaces:** copiedM3uUrl(text: String?): String?; SettingsRepository.observeRefreshOnOpen/getRefreshOnOpen/setRefreshOnOpen; AddSourceViewModel.onPasteM3u(text).
 
-- [ ] Write failing tests for valid extension/export links, query preservation, malformed/oversized/control/unsupported/multi-URL input, redacted state and no form replacement on rejection.
-- [ ] Implement bounded detection, explicit Paste form update with fixed errors, and default-off persisted preference.
-- [ ] Verify focused tests and commit.
+- [x] Write failing tests for valid extension/export links, query preservation, malformed/oversized/control/unsupported/multi-URL input, redacted state and no form replacement on rejection.
+- [x] Implement bounded detection, explicit Paste form update with fixed errors, and default-off persisted preference.
+- [x] Verify focused tests and commit.
 
 ### Task 2: Safe single-flight startup refresh
 
 **Files:** RefreshAllPlaylistsUseCase.kt; StartupPlaylistRefresh.kt; importers; PlaylistRepository and SQL/fake implementations; repository/use-case tests; DI and MainViewModel.
 **Interfaces:** RefreshAllResult.Busy and shared singleton refresh; StartupPlaylistRefresh.runOnce() and observable state; replaceExistingPlaylistContent(playlist,categories,channels): Boolean commits only if the source is still present in one transaction.
 
-- [ ] Write failing tests for disabled/once-only/wait-for-idle/timeout/cancellation/single-flight behavior and deletion during fetch/commit; verify old content/favorites survive errors and successful refresh preserves favorites.
-- [ ] Add transactional existing-only refresh commits and importer refreshExisting flag; propagate CancellationException.
-- [ ] Implement singleton startup state machine, idle wait,30s timeout, fixed error states, and shared manual/automatic single flight. Wire root phone view-model.
-- [ ] Verify focused and SQL-backed tests; commit.
+- [x] Write failing tests for disabled/once-only/wait-for-idle/timeout/cancellation/single-flight behavior and deletion during fetch/commit; verify old content/favorites survive errors and successful refresh preserves favorites.
+- [x] Add transactional existing-only refresh commits and importer refreshExisting flag; propagate CancellationException.
+- [x] Implement singleton startup state machine, idle wait,30s timeout, fixed error states, and shared manual/automatic single flight. Wire root phone view-model.
+- [x] Verify focused and SQL-backed tests; commit.
 
 ### Task 3: User controls and final verification
 
 **Files:** AddSourceScreen.kt, SettingsScreen/ViewModel.kt, HomeScreen/ViewModel.kt, English resources, docs/ROADMAP.md and docs/ARCHITECTURE.md.
 **Interfaces:** Paste button reads LocalClipboardManager only in its click handler; Settings opt-in; Home progress/fixed failure state with dismiss; existing import button remains the only network-triggering Paste follow-up.
 
-- [ ] Add UI controls using existing component styles; regression-test form/setting/state transitions.
-- [ ] Run full shared suite + Android Debug, iOS Debug/Release and Release inspector. Verify phone UI where simulator access permits; document exact gaps.
-- [ ] Dispatch a fresh whole-change review; fix Important/Critical findings with regressions, record deferred minors, mark P2.8 implementation and acceptance honestly; commit with no push/upload.
+- [x] Add UI controls using existing component styles; regression-test form/setting/state transitions.
+- [x] Run full shared suite + Android Debug, iOS Debug/Release and Release inspector. Verify phone UI where simulator access permits; document exact gaps.
+- [x] Dispatch a fresh whole-change review; fix Important/Critical findings with regressions, record deferred minors, mark P2.8 implementation and acceptance honestly; commit with no push/upload.
+
+Execution evidence (2026-10-21): shared/native686/0, Android Debug, iOS Debug/Release, Release inspector. Fresh final review found no actionable findings. CUA UI was attempted but did not expose usable phone input; clipboard permissions/layout and physical lifecycle remain unverified.30s timeout is cooperative during synchronous parsing/SQL. Owner main-only rule honored; no push/upload.

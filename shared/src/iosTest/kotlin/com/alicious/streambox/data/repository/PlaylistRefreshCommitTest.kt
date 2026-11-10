@@ -1,6 +1,6 @@
 package com.alicious.streambox.data.repository
 
-import app.cash.sqldelight.driver.native.inMemoryDriver
+import com.alicious.streambox.data.local.quietInMemoryDriver
 import com.alicious.streambox.db.StreamBoxDatabase
 import com.alicious.streambox.domain.model.*
 import kotlinx.coroutines.flow.first
@@ -8,7 +8,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
 class PlaylistRefreshCommitTest {
-    private val db = StreamBoxDatabase(inMemoryDriver(StreamBoxDatabase.Schema))
+    private val db = StreamBoxDatabase(quietInMemoryDriver(StreamBoxDatabase.Schema))
     private val repository = SqlDelightPlaylistRepository(db)
     private val playlist = Playlist("p", "Saved", SourceType.M3U, m3uUrl = "https://media.test/list.m3u", createdAt = 0, updatedAt = 0)
     private val channel = Channel("c", "p", name = "Saved channel", streamUrl = "https://media.test/live")

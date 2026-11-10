@@ -62,14 +62,6 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
         ]
         renderCast(status: "stopped")
         castObserver = DlnaReceiver.shared.addObserver { [weak self] status in self?.renderCast(status: status) }
-
-        #if DEBUG
-        // TEMPORARY for in-car cast testing: open on the Cast tab. Revert this block when testing ends.
-        if rootTemplates.contains(where: { $0 === castTemplate }) {
-            tabBar.select(castTemplate)
-            DlnaReceiver.shared.start(for: .carTab)
-        }
-        #endif
     }
 
     func stop() {
@@ -273,7 +265,7 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
 
     private func renderCast(status: String) {
         let title: String
-        var detail: String?
+        let detail: String?
         switch status {
         case "waiting":
             title = carString("cast.waiting.title")
@@ -294,12 +286,6 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
             title = carString("cast.failed.title")
             detail = carString("cast.failed.generic")
         }
-        #if DEBUG
-        // TEMPORARY for in-car cast testing: show where the receiver listens.
-        if let base = DlnaReceiver.shared.baseURL {
-            detail = [detail, base].compactMap { $0 }.joined(separator: "  ")
-        }
-        #endif
         let item = CPListItem(
             text: title,
             detailText: detail,

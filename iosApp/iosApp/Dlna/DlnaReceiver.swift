@@ -13,8 +13,6 @@ final class DlnaReceiver {
     private let ssdp = SsdpSocket()
     private var statusSubscription: Cancellable?
     private(set) var isRunning = false
-    /// "http://<ip>:<port>" while running; shown on the Cast tab in debug builds for manual tests.
-    private(set) var baseURL: String?
 
     private var observers: [UUID: (String) -> Void] = [:]
     private var lastStatus = "stopped"
@@ -74,8 +72,6 @@ final class DlnaReceiver {
                 self.fail("could not open a port")
                 return
             }
-            // Every local network this phone is on, e.g. "http://172.20.10.1:5000 http://192.168.0.2:5000".
-            self.baseURL = interfaces.map { "http://\($0.address):\(port)" }.joined(separator: " ")
             DlnaBridge.shared.configure(baseUrl: "http://\(primary.address):\(port)") { [weak self] in
                 guard let self, self.isRunning else { return }
                 self.statusSubscription = DlnaBridge.shared.observeStatus { [weak self] kind, title in
@@ -101,7 +97,6 @@ final class DlnaReceiver {
 
     private func teardown() {
         isRunning = false
-        baseURL = nil
         statusSubscription?.cancel()
         statusSubscription = nil
         ssdp.stop()

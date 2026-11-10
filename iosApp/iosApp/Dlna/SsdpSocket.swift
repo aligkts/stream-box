@@ -75,9 +75,6 @@ final class SsdpSocket {
                 joined += 1
             }
         }
-        #if DEBUG
-        dlnaDiagnostic("ssdp socket bound, joined \(joined)/\(interfaces.count): \(interfaces.map { "\($0.name)=\($0.address)" })")
-        #endif
         guard joined > 0 else { return false }
 
         let flags = fcntl(descriptor, F_GETFL)
@@ -111,11 +108,6 @@ final class SsdpSocket {
             guard let interface = LocalInterfaces.interface(reaching: sender.sin_addr.s_addr, among: interfaces)
                 ?? interfaces.first else { continue }
             let responses = DlnaBridge.shared.handleSearch(datagram: datagram, baseUrl: baseURL(interface))
-            #if DEBUG
-            if datagram.hasPrefix("M-SEARCH") {
-                dlnaDiagnostic("search via \(interface.name), \(responses.count) responses")
-            }
-            #endif
             for response in responses {
                 var target = sender
                 let bytes = Array(response.utf8)
@@ -156,17 +148,3 @@ final class SsdpSocket {
     }
 }
 
-#if DEBUG
-/// TEMPORARY debug trail for in-car DLNA checks (tmp/dlna-diagnostics.txt in the app container).
-func dlnaDiagnostic(_ text: String) {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("dlna-diagnostics.txt")
-    let line = "\(ISO8601DateFormatter().string(from: Date())) \(text)\n"
-    if let handle = try? FileHandle(forWritingTo: url) {
-        handle.seekToEndOfFile()
-        handle.write(Data(line.utf8))
-        try? handle.close()
-    } else {
-        try? Data(line.utf8).write(to: url)
-    }
-}
-#endif

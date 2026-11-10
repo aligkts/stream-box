@@ -75,7 +75,7 @@ Each item ends Release-ready (not Debug-only) or is explicitly marked as staying
 | P3.1 | Car mode as Pro | Gate decided with P1.3 pricing |
 | P3.2 | Onboarding for car features | First run explains car, cast, mirroring, videos; location + local network permission prompts asked in context |
 | P3.3 | App Store presence | Screenshots, “passengers only / parked” copy, review notes; privacy labels for location, camera, local network |
-| P3.4 | Remove Debug test scaffolding | Open-on-Cast-tab (25a523e), address row (4ac8f9c), `dlnaDiagnostic` |
+| P3.4 | Remove Debug test scaffolding (done 2026-11-10) | Open-on-Cast-tab (25a523e), address row (4ac8f9c), `dlnaDiagnostic` |
 | P3.5 | Pricing parity | Weekly (with intro week), yearly, lifetime; offer codes; partner/affiliate codes via App Store offer codes — owner decides prices |
 | P3.6 | Languages | Turkish complete first, then the CarTV set of 21 languages via string catalogs |
 

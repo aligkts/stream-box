@@ -214,6 +214,10 @@ Research: `docs/superpowers/specs/2026-10-16-mirroring-decoder-feasibility.md`
   - Verified: shared/native suite686/0, Android assembleDebug, iOS Debug. New tests cover URL rejection/query preservation, form-only Paste/no network, preference persistence, disabled/onboarding/once-only/idle/disable-while-waiting, timeout/cancellation, single-flight, deletion during fetch/commit, favorite preservation and SQLite rollback. An initial Native runner “Index120 out of bounds for length2” disappeared on focused and then full standalone rerun; no product failure is inferred or concealed.
   - Independent final review: no Critical/Important/Minor findings. UI/clipboard permission prompts are unverified: Android emulator was not exposed in Studio's running-device panel; iOS displayed Home but phone AX content was empty and coordinate input did not navigate despite unlock/rebind/raise attempts. Physical lifecycle/CarPlay and large-provider parsing performance remain unverified. iOS Release build and Release packaging inspector passed. No push/upload.
 
+### 8d — Phase 3: release preparation (opened 2026-11-10)
+
+- [x] P3.4 Remove Debug test scaffolding — removed the Debug-only open-on-Cast-tab block (25a523e), the receiver address on the Cast tab (4ac8f9c, with the `DlnaReceiver.baseURL` property it needed) and the `dlnaDiagnostic` file trail in `SsdpSocket`. Verified: iOS Debug and Release simulator builds (Xcode 26.5). The car Cast tab now opens on the first tab like Release builds; receiver start is unchanged (it starts when the Cast tab is selected).
+
 ## Deferred (do not start unless opened)
 
 - Localization pass (decided 2026-10-11): new work is written in English only; Turkish and any other languages are added in one pass at the end. Existing TR strings stay as they are until then.

@@ -25,6 +25,14 @@ class CarSetupStore(private val settings: SettingsRepository) {
         _shown.value = _shown.value == true || settings.getValue(KEY_SHOWN) == TRUE
     }
 
+    /**
+     * In memory only: called as the main screen opens the screen by itself, so the main screen does not
+     * open it again while the first one is still animating out. [markShown] persists it on dismissal.
+     */
+    fun consumeAutoShow() {
+        _shown.value = true
+    }
+
     suspend fun markShown() {
         _shown.value = true
         settings.setValue(KEY_SHOWN, TRUE)

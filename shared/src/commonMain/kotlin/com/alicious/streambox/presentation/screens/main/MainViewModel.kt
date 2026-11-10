@@ -25,7 +25,7 @@ class MainViewModel(
     private val analytics: Analytics,
     healthMonitor: ChannelHealthMonitor,
     startupRefresh: StartupPlaylistRefresh,
-    carSetupStore: CarSetupStore,
+    private val carSetupStore: CarSetupStore,
     carSetupPlatform: CarSetupPlatform,
     playbackIdle: Flow<Boolean>,
 ) : ViewModel() {
@@ -52,6 +52,9 @@ class MainViewModel(
             PipSession.autoEnabled = settingsRepository.getAutoPip()
         }
     }
+    /** Call just before navigating to the car setup screen because [showCarSetup] turned true. */
+    fun onCarSetupAutoOpened() = carSetupStore.consumeAutoShow()
+
     fun selectTab(tab: MainTab) {
         _tab.value = tab
     }

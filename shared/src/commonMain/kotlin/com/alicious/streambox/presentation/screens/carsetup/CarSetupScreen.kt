@@ -60,7 +60,6 @@ fun CarSetupScreen(
     DisposableEffect(viewModel) {
         onDispose { viewModel.dismiss() }
     }
-    val close = onClose
 
     Column(
         modifier = Modifier
@@ -70,7 +69,7 @@ fun CarSetupScreen(
             .navigationBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
-        StreamBoxBackButton(onClick = close)
+        StreamBoxBackButton(onClick = onClose)
         Text(
             text = stringResource(Res.string.car_setup_title),
             style = MaterialTheme.typography.headlineMedium,
@@ -104,7 +103,7 @@ fun CarSetupScreen(
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
-        StreamBoxPrimaryButton(text = stringResource(Res.string.car_setup_done), onClick = close)
+        StreamBoxPrimaryButton(text = stringResource(Res.string.car_setup_done), onClick = onClose)
         Spacer(modifier = Modifier.height(16.dp))
     }
 }

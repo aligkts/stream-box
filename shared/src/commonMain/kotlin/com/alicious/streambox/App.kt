@@ -149,7 +149,10 @@ fun App() {
                 val tab by mainViewModel.tab.collectAsStateWithLifecycle()
                 val showCarSetup by mainViewModel.showCarSetup.collectAsStateWithLifecycle()
                 LaunchedEffect(showCarSetup) {
-                    if (showCarSetup) navController.navigate(CarSetupDestination)
+                    if (showCarSetup) {
+                        mainViewModel.onCarSetupAutoOpened()
+                        navController.navigate(CarSetupDestination)
+                    }
                 }
                 Column(
                     modifier = Modifier

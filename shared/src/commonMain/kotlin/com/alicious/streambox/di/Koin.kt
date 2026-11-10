@@ -49,6 +49,7 @@ import com.alicious.streambox.domain.repository.PlaylistRepository
 import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.domain.repository.XtreamResumeRepository
 import com.alicious.streambox.domain.search.ChannelSearchBackfill
+import com.alicious.streambox.domain.carsetup.CarSetupStore
 import com.alicious.streambox.domain.search.SearchCatalog
 import com.alicious.streambox.presentation.screens.search.SearchViewModel
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
@@ -107,6 +108,7 @@ fun appModule(
     single<LocalVideoRepository> { SqlDelightLocalVideoRepository(get()) }
     single<XtreamResumeRepository> { SqlDelightXtreamResumeRepository(get()) }
     single { ChannelSearchBackfill(database = get(), io = Dispatchers.IO) }
+    single { CarSetupStore(settings = get()) }
     single { com.alicious.streambox.domain.browser.BrowserFavorites(get()) }
     single { SearchCatalog(repository = get(), localVideos = get(), settings = get()) }
     single<StreamProbe> { HttpStreamProbe(get()) }
@@ -269,5 +271,8 @@ fun initKoin(
     // rows on an upgraded install. Nothing waits for it.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         runCatching { koin.get<ChannelSearchBackfill>().run() }
+    }
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        runCatching { koin.get<CarSetupStore>().load() }
     }
 }

@@ -15,8 +15,6 @@ import org.koin.mp.KoinPlatform
  * queue; all protocol decisions are made by the shared code behind this object.
  */
 object DlnaBridge {
-    private const val KEY_UDN = "dlna_udn"
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var device: DlnaDevice? = null
 
@@ -33,7 +31,7 @@ object DlnaBridge {
         scope.launch {
             CarPlayBridge.ensureStarted()
             val settings: SettingsRepository = KoinPlatform.getKoin().get()
-            val udn = settings.getValue(KEY_UDN) ?: randomId().also { settings.setValue(KEY_UDN, it) }
+            val udn = settings.getValue(DlnaKeys.UDN) ?: randomId().also { settings.setValue(DlnaKeys.UDN, it) }
             device = DlnaDevice(udn = udn, baseUrl = baseUrl)
             completion()
         }

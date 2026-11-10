@@ -219,4 +219,23 @@
     <string name="search_empty">No matches</string>
     <string name="search_too_short">Type at least 2 letters</string>
     <string name="browser_title">Browser</string>
+    <string name="car_setup_title">Car setup</string>
+    <string name="car_setup_watch_title">Watch on the car screen</string>
+    <string name="car_setup_watch_body">Video plays on the car display only while parked. Audio keeps playing while you drive.</string>
+    <string name="car_setup_cast_title">Cast</string>
+    <string name="car_setup_cast_body">Send videos from other apps to StreamBox and play them in the car.</string>
+    <string name="car_setup_mirror_title">Mirror</string>
+    <string name="car_setup_mirror_body">Show your iPhone screen on the car display.</string>
+    <string name="car_setup_videos_title">My videos</string>
+    <string name="car_setup_videos_body">Add your own videos and watch them in the car.</string>
+    <string name="car_setup_location_title">Location</string>
+    <string name="car_setup_location_body">Used only to tell whether the car is parked.</string>
+    <string name="car_setup_network_title">Local network</string>
+    <string name="car_setup_network_body">Lets other apps find StreamBox to send videos.</string>
+    <string name="car_setup_allow">Allow</string>
+    <string name="car_setup_open_settings">Open Settings</string>
+    <string name="car_setup_asked">Asked</string>
+    <string name="car_setup_allowed">Allowed</string>
+    <string name="car_setup_done">Done</string>
+    <string name="settings_car_setup">Car setup</string>
 </resources>

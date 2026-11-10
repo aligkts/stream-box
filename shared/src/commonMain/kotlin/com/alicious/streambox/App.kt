@@ -36,6 +36,8 @@ import com.alicious.streambox.presentation.screens.home.HomeScreen
 import com.alicious.streambox.presentation.screens.library.MediaLibraryScreen
 import com.alicious.streambox.presentation.screens.main.MainViewModel
 import com.alicious.streambox.presentation.screens.onboarding.OnboardingScreen
+import com.alicious.streambox.presentation.screens.carsetup.CarSetupScreen
+import com.alicious.streambox.platform.CarSetupControl
 import com.alicious.streambox.presentation.screens.paywall.PaywallScreen
 import com.alicious.streambox.presentation.screens.player.PlayerScreen
 import com.alicious.streambox.presentation.screens.privacy.PrivacyScreen
@@ -60,6 +62,9 @@ data object OnboardingDestination
 
 @Serializable
 data object PrivacyDestination
+
+@Serializable
+data object CarSetupDestination
 
 @Serializable
 data object AboutDestination
@@ -142,6 +147,10 @@ fun App() {
             }
             composable<MainDestination> {
                 val tab by mainViewModel.tab.collectAsStateWithLifecycle()
+                val showCarSetup by mainViewModel.showCarSetup.collectAsStateWithLifecycle()
+                LaunchedEffect(showCarSetup) {
+                    if (showCarSetup) navController.navigate(CarSetupDestination)
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -183,6 +192,9 @@ fun App() {
                                 onOpenAbout = {
                                     navController.navigate(AboutDestination)
                                 },
+                                onOpenCarSetup = if (CarSetupControl.isSupported) {
+                                    { navController.navigate(CarSetupDestination) }
+                                } else null,
                             )
                         }
                     }
@@ -292,6 +304,11 @@ fun App() {
                     onOpenChannel = { id -> navController.navigate(PlayerDestination(id)) },
                     onOpenLocalVideo = { id -> navController.navigate(PlayerDestination(localVideoId = id)) },
                     onOpenServerItem = { navController.navigate(PlayerDestination(resumeSession = true)) },
+                )
+            }
+            composable<CarSetupDestination> {
+                CarSetupScreen(
+                    onClose = { navController.popBackStack() },
                 )
             }
             composable<PrivacyDestination> {

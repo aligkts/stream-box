@@ -21,6 +21,8 @@ object AnalyticsEvents {
     const val SEARCH_USED = "search_used"
     /** Params: [PARAM_SURFACE] and [PARAM_RESULT_COUNT] (a [countBucket]). Never the query. */
     const val SEARCH_PERFORMED = "search_performed"
+    const val CAR_SETUP_SHOWN = "car_setup_shown"
+    const val CAR_SETUP_DONE = "car_setup_done"
     const val PRIVACY_OPENED = "privacy_opened"
     const val PAYWALL_SHOWN = "paywall_shown"
     const val PURCHASE_STARTED = "purchase_started"

@@ -50,6 +50,9 @@ import com.alicious.streambox.domain.repository.SettingsRepository
 import com.alicious.streambox.domain.repository.XtreamResumeRepository
 import com.alicious.streambox.domain.search.ChannelSearchBackfill
 import com.alicious.streambox.domain.carsetup.CarSetupStore
+import com.alicious.streambox.platform.CarSetupControl
+import com.alicious.streambox.platform.CarSetupPlatform
+import com.alicious.streambox.presentation.screens.carsetup.CarSetupViewModel
 import com.alicious.streambox.domain.search.SearchCatalog
 import com.alicious.streambox.presentation.screens.search.SearchViewModel
 import com.alicious.streambox.domain.xtream.ImportXtreamPlaylistUseCase
@@ -109,6 +112,7 @@ fun appModule(
     single<XtreamResumeRepository> { SqlDelightXtreamResumeRepository(get()) }
     single { ChannelSearchBackfill(database = get(), io = Dispatchers.IO) }
     single { CarSetupStore(settings = get()) }
+    single<CarSetupPlatform> { CarSetupControl }
     single { com.alicious.streambox.domain.browser.BrowserFavorites(get()) }
     single { SearchCatalog(repository = get(), localVideos = get(), settings = get()) }
     single<StreamProbe> { HttpStreamProbe(get()) }
@@ -205,7 +209,17 @@ fun appModule(
     }
 
     viewModelOf(::HomeViewModel)
-    viewModelOf(::MainViewModel)
+    viewModel {
+        MainViewModel(
+            settingsRepository = get(),
+            analytics = get(),
+            healthMonitor = get(),
+            startupRefresh = get(),
+            carSetupStore = get(),
+            carSetupPlatform = get(),
+            playbackIdle = get<PlaybackSession>().playbackIdle,
+        )
+    }
     viewModelOf(::FavoritesViewModel)
     viewModelOf(::PaywallViewModel)
     viewModelOf(::SettingsViewModel)
@@ -214,6 +228,7 @@ fun appModule(
     // Explicit: viewModelOf would try to resolve the deleteFile function parameter from Koin and crash.
     viewModel { VideosViewModel(repository = get(), session = get()) }
     viewModel { SearchViewModel(catalog = get(), session = get(), analytics = get()) }
+    viewModel { CarSetupViewModel(store = get(), platform = get(), analytics = get()) }
     viewModel { parameters ->
         val initialTab = runCatching { parameters.get<AddSourceTab>() }
             .getOrDefault(AddSourceTab.M3U)

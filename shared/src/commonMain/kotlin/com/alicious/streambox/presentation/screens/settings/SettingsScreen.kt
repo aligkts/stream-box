@@ -54,6 +54,7 @@ import com.alicious.streambox.resources.settings_clear_cache_confirm_body
 import com.alicious.streambox.resources.settings_clear_cache_confirm_title
 import com.alicious.streambox.resources.settings_contact
 import com.alicious.streambox.resources.settings_contact_subject
+import com.alicious.streambox.resources.settings_car_setup
 import com.alicious.streambox.resources.settings_privacy
 import com.alicious.streambox.resources.settings_refresh
 import com.alicious.streambox.resources.settings_refresh_empty
@@ -78,6 +79,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun SettingsScreen(
     onOpenPrivacy: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenCarSetup: (() -> Unit)? = null,
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -107,6 +109,16 @@ fun SettingsScreen(
             ui.status?.let { status ->
                 SettingsStatusPill(text = statusLabel(status))
                 Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            if (onOpenCarSetup != null) {
+                SettingsGroup {
+                    SettingsNavRow(
+                        title = stringResource(Res.string.settings_car_setup),
+                        onClick = onOpenCarSetup,
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
             }
 
             SettingsSectionLabel(stringResource(Res.string.settings_section_playback))

@@ -36,8 +36,6 @@ class CarSetupViewModel(
 
     init {
         analytics.track(AnalyticsEvents.CAR_SETUP_SHOWN)
-        // Opening counts as shown, so leaving by the back gesture (or the app closing) never shows it again.
-        persist { store.markShown() }
     }
 
     fun allowLocation() = platform.requestLocation()
@@ -49,6 +47,7 @@ class CarSetupViewModel(
         persist { store.markLocalNetworkAsked() }
     }
 
+    /** Called once when the screen leaves composition, whether by Done, the back button or the back gesture. */
     fun dismiss() {
         analytics.track(AnalyticsEvents.CAR_SETUP_DONE)
         persist { store.markShown() }

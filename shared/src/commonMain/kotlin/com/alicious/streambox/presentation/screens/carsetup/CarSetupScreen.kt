@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,10 +56,11 @@ fun CarSetupScreen(
     viewModel: CarSetupViewModel = koinViewModel(),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    val close = {
-        viewModel.dismiss()
-        onClose()
+    // Every way out (Done, back button, back gesture) removes the screen, so this records it exactly once.
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.dismiss() }
     }
+    val close = onClose
 
     Column(
         modifier = Modifier

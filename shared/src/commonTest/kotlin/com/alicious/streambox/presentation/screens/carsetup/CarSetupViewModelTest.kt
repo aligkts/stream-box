@@ -68,10 +68,9 @@ class CarSetupViewModelTest {
         assertEquals("true", settings.values["local_network_asked"])
     }
 
-    @Test fun openingMarksShownSoBackGestureCounts() {
+    @Test fun openingWritesNothingUntilDismissed() {
         viewModel()
-        assertEquals(true, store.shown.value)
-        assertEquals("true", settings.values["car_setup_shown"])
+        assertEquals(null, settings.values["car_setup_shown"])
     }
 
     @Test fun dismissMarksShown() {

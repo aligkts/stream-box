@@ -636,6 +636,7 @@ private struct CarCastView: View {
             case let s where s.hasPrefix("receiving"): return ("Receiving", s.hasPrefix("receiving:") ? String(s.dropFirst("receiving:".count)) : "")
             case "quotaExceeded": return ("Free casts used", "Upgrade to Pro on your iPhone")
             case "failed: no local network": return ("Cast is unavailable", "Connect to Wi-Fi or a hotspot")
+            case CarCastGate.needsLocalNetwork: return ("Cast is unavailable", CarCastGate.message)
             default: return ("Cast is unavailable", "Allow Local Network access for StreamBox in Settings")
             }
         }()
@@ -726,7 +727,7 @@ struct CarPlayerView: View {
 
     private static func message(for block: VideoBlock?) -> String {
         switch block {
-        case .noPermission: return "Allow Location for StreamBox in iPhone Settings to show video"
+        case .noPermission: return "Open StreamBox on your iPhone → Car setup to allow Location"
         case .noLocation: return "Checking that the car is parked…"
         default: return "Video is available when parked"
         }

@@ -38,7 +38,11 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         DlnaReceiver.shared.addObserver { status in
             CastReceiverControl.shared.reportStatus(text: status)
         }
-        CastReceiverControl.shared.start = { DlnaReceiver.shared.start(for: .phoneScreen) }
+        CastReceiverControl.shared.start = {
+            // Opening the phone Cast screen is in context, so it counts as having asked for local network access.
+            CarSetupBridge.shared.markLocalNetworkAsked()
+            DlnaReceiver.shared.start(for: .phoneScreen)
+        }
         CastReceiverControl.shared.stop = { DlnaReceiver.shared.stop(for: .phoneScreen) }
         // Screen mirroring to the car: the Cast screen reads `ScreenMirrorControl.isSupported` once
         // when it is composed, so these hooks are installed here, before any Compose UI exists.
@@ -50,6 +54,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         LocalVideoImporter.shared.install()
         QrScannerController.install()
         BrowserController.install()
+        CarSetupHooks.install()
         orientationObserver = NotificationCenter.default.addObserver(
             forName: NSNotification.Name("StreamBoxOrientationLockChanged"),
             object: nil,

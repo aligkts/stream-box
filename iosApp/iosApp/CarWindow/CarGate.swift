@@ -19,11 +19,9 @@ final class CarGate: NSObject, ObservableObject, CLLocationManagerDelegate, CPSe
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.distanceFilter = kCLDistanceFilterNone
         manager.pausesLocationUpdatesAutomatically = false
-        if manager.authorizationStatus == .notDetermined {
-            manager.requestWhenInUseAuthorization()
-        }
+        // Never ask here: the prompt would appear on the phone while the user is in the car.
+        // Permission comes from Car setup on the phone; until then video stays off (noPermission).
         updateAuthorization()
-        manager.startUpdatingLocation()
 
         let configuration = CPSessionConfiguration(delegate: self)
         sessionConfiguration = configuration
@@ -44,9 +42,12 @@ final class CarGate: NSObject, ObservableObject, CLLocationManagerDelegate, CPSe
         block = .noLocation
     }
 
+    /// Granting on the phone while the car is connected starts readings without reconnecting.
     private func updateAuthorization() {
         let status = manager.authorizationStatus
-        gate.onAuthorization(granted: status == .authorizedWhenInUse || status == .authorizedAlways)
+        let granted = status == .authorizedWhenInUse || status == .authorizedAlways
+        gate.onAuthorization(granted: granted)
+        if granted { manager.startUpdatingLocation() } else { manager.stopUpdatingLocation() }
     }
 
     private func evaluate() {

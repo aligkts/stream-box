@@ -204,7 +204,11 @@ final class CarWindowModel: ObservableObject {
 
     private func tabChanged(from old: Tab) {
         guard old != tab else { return }
-        if tab == .cast { DlnaReceiver.shared.start(for: .carTab) } else if old == .cast { DlnaReceiver.shared.stop(for: .carTab) }
+        if tab == .cast {
+            if CarCastGate.mayStartReceiver { DlnaReceiver.shared.start(for: .carTab) } else { castStatus = CarCastGate.needsLocalNetwork }
+        } else if old == .cast {
+            DlnaReceiver.shared.stop(for: .carTab)
+        }
         // Back on the tab: show the level again with current progress (for example after playback).
         if tab == .library, libraryServerId != nil { loadLibrary(keeping: libraryItems) }
     }

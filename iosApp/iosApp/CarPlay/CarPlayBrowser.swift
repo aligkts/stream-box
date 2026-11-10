@@ -85,7 +85,11 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
     func tabBarTemplate(_ tabBarTemplate: CPTabBarTemplate, didSelect selectedTemplate: CPTemplate) {
         // The receiver is only on the network while the Cast tab is the one on screen.
         if selectedTemplate === castTemplate {
-            DlnaReceiver.shared.start(for: .carTab)
+            if CarCastGate.mayStartReceiver {
+                DlnaReceiver.shared.start(for: .carTab)
+            } else {
+                renderCast(status: CarCastGate.needsLocalNetwork)
+            }
         } else {
             DlnaReceiver.shared.stop(for: .carTab)
         }
@@ -282,6 +286,9 @@ final class CarPlayBrowser: NSObject, CPTabBarTemplateDelegate, CPInterfaceContr
         case "failed: no local network":
             title = carString("cast.failed.title")
             detail = carString("cast.failed.network")
+        case CarCastGate.needsLocalNetwork:
+            title = carString("cast.failed.title")
+            detail = CarCastGate.message
         default:
             title = carString("cast.failed.title")
             detail = carString("cast.failed.generic")
